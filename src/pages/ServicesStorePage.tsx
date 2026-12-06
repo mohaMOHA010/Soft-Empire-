@@ -1,701 +1,669 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
+  RotateCcw,
   Search,
   Sparkles,
-  Timer,
-  XCircle,
   Zap,
 } from 'lucide-react';
-import {
-  FadeSlideUp,
-  StaggerGrid,
-  StaggerItem,
-} from '../components/MotionPrimitives';
-import {
-  ServiceCategoryIcon,
-  STORE_SECTION_CARDS,
-} from '../components/ServiceIcon';
+import { ServiceCategoryIcon } from '../components/ServiceIcon';
 import { ServiceOrderModal } from '../components/ServiceOrderModal';
-import { apiRequest } from '../lib/api';
-import { ServiceCategory, ServiceMetadata, StoreService } from '../types';
+import { applySeoMetadata } from '../lib/seo';
+import {
+  type CatalogSection,
+  type CatalogService,
+  type ServicesCatalog,
+  classifyDuration,
+  estimateDeliveryMinutes,
+  formatCardPriceEgp,
+  getDisplayDeliveryTime,
+  isSafeImageUrl,
+  loadServicesCatalog,
+} from '../lib/servicesCatalog';
 
-const FRP_BRANDS = [
-  'Samsung',
-  'Xiaomi',
-  'Oppo',
-  'Realme',
-  'Infinix',
-  'Tecno',
-  'Vivo',
-  'Huawei',
-  'Honor',
-  'Motorola',
-];
+const PAGE_SIZE = 48;
 
-const ANDROID_VERSIONS = [
-  'Android 11',
-  'Android 12',
-  'Android 13',
-  'Android 14',
-  'Android 15',
-];
+const LEGACY_SLUG_MAP: Record<string, { sectionId?: number; query?: string }> = {
+  frp: { query: 'FRP' },
+  icloud: { sectionId: 3 },
+  unlock: { sectionId: 162 },
+  'software-tools': { sectionId: 11 },
+  'hardware-tools': { sectionId: 5 },
+  'gaming-cards': { sectionId: 9 },
+};
 
-const SECURITY_PATCHES = ['All Binary', 'تحديث 2024', 'تحديث 2025', 'تحديث 2026'];
+function ServiceThumb({
+  imageUrl,
+  serviceName,
+  sectionIcon,
+  sectionAccent,
+}: {
+  imageUrl: string | null;
+  serviceName: string;
+  sectionIcon: string;
+  sectionAccent: string;
+}) {
+  const [failed, setFailed] = useState(false);
 
-const IPHONE_MODELS = [
-  'جميع موديلات iPhone & iPad',
-  'iPhone 11 - 16 Pro Max',
-  'iPhone X - XS Max',
-  'iPad',
-];
+  if (!isSafeImageUrl(imageUrl) || failed) {
+    return (
+      <div
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-800"
+        style={{ backgroundColor: `${sectionAccent}1f` }}
+      >
+        <ServiceCategoryIcon
+          name={sectionIcon}
+          color={sectionAccent}
+          className="h-5 w-5"
+        />
+      </div>
+    );
+  }
 
-const ICLOUD_TYPES = [
-  { id: 'all', label: 'كل خدمات iCloud' },
-  { id: 'check', label: 'فحص GSX & التقرير' },
-  { id: 'activation_status', label: 'حالة التفعيل' },
-  { id: 'fmi_off', label: 'إزالة FMI Off Clean' },
-];
-
-const UNLOCK_NETWORKS = [
-  'AT&T USA',
-  'T-Mobile USA',
-  'Vodafone UK',
-  'STC / Mobily الخليج',
-  'أوروبا العام',
-];
-
-const SUBSCRIPTION_TYPES = ['يومي', 'شهري', 'سنوي', 'كريديت'];
-
-const CHIPSETS = ['Qualcomm', 'MediaTek', 'Apple Silicon', 'Exynos', 'UFS / NAND'];
-
-const GAMING_PLATFORMS = [
-  'PUBG Mobile',
-  'Free Fire',
-  'Call of Duty Mobile',
-  'Roblox',
-  'Google Play',
-  'Apple iTunes',
-  'Steam & PlayStation & Xbox',
-];
+  return (
+    <img
+      src={imageUrl!}
+      alt={serviceName}
+      width={40}
+      height={40}
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+      className="h-10 w-10 shrink-0 rounded-xl border border-slate-800 bg-[#0A0E1A] object-cover"
+    />
+  );
+}
 
 export function ServicesStorePage({
   sectionSlug,
+  initialSectionId,
+  initialQuery = '',
   onNavigate,
 }: {
   sectionSlug?: string;
+  initialSectionId?: number;
+  initialQuery?: string;
   onNavigate: (path: string) => void;
 }) {
-  const [categories, setCategories] = useState<ServiceCategory[]>([]);
-  const [services, setServices] = useState<StoreService[]>([]);
+  const legacyMap = sectionSlug ? LEGACY_SLUG_MAP[sectionSlug] : undefined;
+  const parsedNumericSlug =
+    sectionSlug && /^\d+$/.test(sectionSlug) ? Number(sectionSlug) : undefined;
+
+  const resolvedInitialSectionId =
+    initialSectionId ?? legacyMap?.sectionId ?? parsedNumericSlug ?? null;
+  const resolvedInitialQuery = initialQuery || legacyMap?.query || '';
+
+  const [catalog, setCatalog] = useState<ServicesCatalog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Common Filters
-  const [currency, setCurrency] = useState<'EGP' | 'USD'>('EGP');
-  const [search, setSearch] = useState('');
-  const [brandFilter, setBrandFilter] = useState('all');
-  const [serviceTypeFilter, setServiceTypeFilter] = useState('all');
-  const [priceRange, setPriceRange] = useState<'all' | 'under300' | '300to1000' | 'over1000'>('all');
-  const [deliveryFilter, setDeliveryFilter] = useState<'all' | 'instant' | 'fast'>('all');
-  const [sortBy, setSortBy] = useState<'popular' | 'cheapest' | 'fastest'>('popular');
+  const [activeSectionId, setActiveSectionId] = useState<number | null>(
+    resolvedInitialSectionId
+  );
+  const [activeCategoryId, setActiveCategoryId] = useState<number | null>(null);
+  const [searchInput, setSearchInput] = useState<string>(resolvedInitialQuery);
+  const [debouncedSearch, setDebouncedSearch] = useState<string>(
+    resolvedInitialQuery
+  );
+  const [priceFilter, setPriceFilter] = useState<
+    'all' | 'under50' | '50to500' | 'over500'
+  >('all');
+  const [durationFilter, setDurationFilter] = useState<
+    'all' | 'instant' | 'hours' | 'days'
+  >('all');
+  const [sortBy, setSortBy] = useState<
+    'default' | 'cheapest' | 'expensive' | 'fastest'
+  >('default');
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
 
-  // Section-specific filters
-  const [androidFilter, setAndroidFilter] = useState('all');
-  const [patchFilter, setPatchFilter] = useState('all');
-  const [iphoneModelFilter, setIphoneModelFilter] = useState('all');
-  const [icloudTypeFilter, setIcloudTypeFilter] = useState('all');
-  const [networkRegionFilter, setNetworkRegionFilter] = useState('all');
-  const [subTypeFilter, setSubTypeFilter] = useState('all');
-  const [chipsetFilter, setChipsetFilter] = useState('all');
+  const [selectedService, setSelectedService] = useState<CatalogService | null>(
+    null
+  );
 
-  // Order Modal
-  const [selectedService, setSelectedService] = useState<StoreService | null>(null);
+  const sectionsStripRef = useRef<HTMLDivElement | null>(null);
 
-  const activeCategory = useMemo(() => {
-    if (!sectionSlug) return null;
-    return (
-      categories.find((c) => c.slug === sectionSlug) ||
-      STORE_SECTION_CARDS.find((c) => c.slug === sectionSlug) ||
-      null
+  // Sync URL prop changes (e.g. clicking a section card or searching)
+  useEffect(() => {
+    const nextLegacy = sectionSlug ? LEGACY_SLUG_MAP[sectionSlug] : undefined;
+    const nextNum =
+      sectionSlug && /^\d+$/.test(sectionSlug) ? Number(sectionSlug) : undefined;
+    setActiveSectionId(
+      initialSectionId ?? nextLegacy?.sectionId ?? nextNum ?? null
     );
-  }, [sectionSlug, categories]);
-
-  // Reset section-specific filters on section change & update dynamic SEO tags
-  useEffect(() => {
-    setBrandFilter('all');
-    setServiceTypeFilter('all');
-    setAndroidFilter('all');
-    setPatchFilter('all');
-    setIphoneModelFilter('all');
-    setIcloudTypeFilter('all');
-    setNetworkRegionFilter('all');
-    setSubTypeFilter('all');
-    setChipsetFilter('all');
-  }, [sectionSlug]);
-
-  useEffect(() => {
-    const titleText = activeCategory
-      ? `${activeCategory.name} – متجر خدمات Soft Empire (إمبراطورية السوفت)`
-      : 'متجر الخدمات الرقمية – Soft Empire (إمبراطورية السوفت)';
-    const descText = activeCategory
-      ? activeCategory.description
-      : 'خدمات FRP، خدمات iCloud، فك الشفرة، تفعيلات أدوات السوفت وير والهارد وير، وشحن الألعاب والبطاقات بأفضل أسعار السوق المصري.';
-
-    document.title = titleText;
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) metaDesc.setAttribute('content', descText);
-  }, [activeCategory]);
-
-  useEffect(() => {
-    apiRequest<ServiceCategory[]>('/api/store/categories')
-      .then(setCategories)
-      .catch(() => {});
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    const params = new URLSearchParams();
-    if (sectionSlug) params.set('category', sectionSlug);
-    if (brandFilter !== 'all') params.set('brand', brandFilter);
-    if (serviceTypeFilter !== 'all') params.set('type', serviceTypeFilter);
-    if (deliveryFilter !== 'all') params.set('delivery', deliveryFilter);
-    if (sortBy) params.set('sort', sortBy);
-    if (search.trim()) params.set('search', search.trim());
-    if (priceRange === 'under300') params.set('maxPrice', '300');
-    if (priceRange === '300to1000') {
-      params.set('minPrice', '300');
-      params.set('maxPrice', '1000');
+    setActiveCategoryId(null);
+    setVisibleCount(PAGE_SIZE);
+    if (initialQuery || nextLegacy?.query) {
+      const q = initialQuery || nextLegacy?.query || '';
+      setSearchInput(q);
+      setDebouncedSearch(q);
+    } else if (!sectionSlug && initialSectionId === undefined) {
+      setSearchInput('');
+      setDebouncedSearch('');
     }
-    if (priceRange === 'over1000') params.set('minPrice', '1000');
+  }, [sectionSlug, initialSectionId, initialQuery]);
 
-    apiRequest<StoreService[]>(`/api/store/services?${params.toString()}`)
+  // 200ms search debounce
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setVisibleCount(PAGE_SIZE);
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    let mounted = true;
+    setLoading(true);
+    loadServicesCatalog()
       .then((data) => {
-        if (!active) return;
-        setServices(data);
+        if (!mounted) return;
+        setCatalog(data);
         setError(null);
       })
       .catch((err) => {
-        if (!active) return;
-        setError(err instanceof Error ? err.message : 'تعذر تحميل الخدمات');
+        if (!mounted) return;
+        setError(
+          err instanceof Error ? err.message : 'تعذر تحميل كتالوج الخدمات.'
+        );
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (mounted) setLoading(false);
       });
-
     return () => {
-      active = false;
+      mounted = false;
     };
-  }, [
-    sectionSlug,
-    brandFilter,
-    serviceTypeFilter,
-    priceRange,
-    deliveryFilter,
-    sortBy,
-    search,
-  ]);
+  }, []);
+
+  const sectionsMap = useMemo(() => {
+    const map = new Map<number, CatalogSection>();
+    if (catalog) {
+      for (const s of catalog.sections) map.set(s.id, s);
+    }
+    return map;
+  }, [catalog]);
+
+  const activeSection = useMemo(
+    () => (activeSectionId ? sectionsMap.get(activeSectionId) ?? null : null),
+    [activeSectionId, sectionsMap]
+  );
+
+  useEffect(() => {
+    const title = activeSection
+      ? `${activeSection.display_name_ar} – خدمات Soft Empire (إمبراطورية السوفت)`
+      : 'الخدمات – Soft Empire (إمبراطورية السوفت)';
+    const description = activeSection
+      ? activeSection.tagline_ar
+      : 'تصفح جميع خدمات السوفت وير والأدوات والتفعيلات وشحن الألعاب بأسعار واضحة بالجنيه المصري.';
+    applySeoMetadata({
+      title,
+      description,
+      path: activeSection ? `/services?section=${activeSection.id}` : '/services',
+    });
+  }, [activeSection]);
+
+  const subcategories = useMemo(() => {
+    if (!catalog || !activeSectionId) return [];
+    const directIds = new Set(
+      catalog.services
+        .filter((s) => s.section_id === activeSectionId)
+        .map((s) => s.category_id)
+    );
+    return catalog.categories.filter(
+      (cat) =>
+        cat.section_id === activeSectionId &&
+        cat.id !== activeSectionId &&
+        cat.parent_id !== 0 &&
+        directIds.has(cat.id)
+    );
+  }, [catalog, activeSectionId]);
 
   const filteredServices = useMemo(() => {
-    return services.filter((srv) => {
-      let meta: ServiceMetadata = {};
-      try {
-        meta = JSON.parse(srv.metadataJson || '{}') as ServiceMetadata;
-      } catch {
-        meta = {};
+    if (!catalog) return [];
+    const q = debouncedSearch.trim().toLowerCase();
+
+    const list = catalog.services.filter((srv) => {
+      if (activeSectionId !== null && srv.section_id !== activeSectionId) {
+        return false;
       }
-      if (
-        sectionSlug === 'frp' &&
-        androidFilter !== 'all' &&
-        !meta.androidVersions?.includes(androidFilter)
-      ) {
+      if (activeCategoryId !== null && srv.category_id !== activeCategoryId) {
+        return false;
+      }
+      if (q && !srv.name.toLowerCase().includes(q)) {
+        return false;
+      }
+      if (priceFilter === 'under50' && !(srv.price_egp < 50)) {
         return false;
       }
       if (
-        sectionSlug === 'frp' &&
-        patchFilter !== 'all' &&
-        !meta.securityPatches?.includes(patchFilter)
+        priceFilter === '50to500' &&
+        !(srv.price_egp >= 50 && srv.price_egp <= 500)
       ) {
         return false;
       }
-      if (
-        sectionSlug === 'icloud' &&
-        iphoneModelFilter !== 'all' &&
-        !meta.iphoneModels?.includes(iphoneModelFilter)
-      ) {
+      if (priceFilter === 'over500' && !(srv.price_egp > 500)) {
         return false;
       }
-      if (
-        sectionSlug === 'icloud' &&
-        icloudTypeFilter !== 'all' &&
-        meta.icloudServiceType !== icloudTypeFilter
-      ) {
-        return false;
-      }
-      if (
-        sectionSlug === 'unlock' &&
-        networkRegionFilter !== 'all' &&
-        !meta.networkRegions?.includes(networkRegionFilter)
-      ) {
-        return false;
-      }
-      if (
-        (sectionSlug === 'software-tools' || sectionSlug === 'hardware-tools') &&
-        subTypeFilter !== 'all' &&
-        !meta.subscriptionTypes?.includes(subTypeFilter)
-      ) {
-        return false;
-      }
-      if (
-        sectionSlug === 'hardware-tools' &&
-        chipsetFilter !== 'all' &&
-        !meta.supportedChipsets?.includes(chipsetFilter)
-      ) {
-        return false;
+      if (durationFilter !== 'all') {
+        if (classifyDuration(srv.delivery_time) !== durationFilter) {
+          return false;
+        }
       }
       return true;
     });
+
+    if (sortBy === 'cheapest') {
+      return [...list].sort((a, b) => a.price_egp - b.price_egp || a.id - b.id);
+    }
+    if (sortBy === 'expensive') {
+      return [...list].sort((a, b) => b.price_egp - a.price_egp || a.id - b.id);
+    }
+    if (sortBy === 'fastest') {
+      return [...list].sort(
+        (a, b) =>
+          estimateDeliveryMinutes(a.delivery_time) -
+            estimateDeliveryMinutes(b.delivery_time) ||
+          a.price_egp - b.price_egp
+      );
+    }
+    return list;
   }, [
-    services,
-    sectionSlug,
-    androidFilter,
-    patchFilter,
-    iphoneModelFilter,
-    icloudTypeFilter,
-    networkRegionFilter,
-    subTypeFilter,
-    chipsetFilter,
+    catalog,
+    activeSectionId,
+    activeCategoryId,
+    debouncedSearch,
+    priceFilter,
+    durationFilter,
+    sortBy,
   ]);
 
-  const serviceTypes = useMemo(() => {
-    const set = new Set(services.map((s) => s.serviceType));
-    return Array.from(set);
-  }, [services]);
+  const visibleServices = useMemo(
+    () => filteredServices.slice(0, visibleCount),
+    [filteredServices, visibleCount]
+  );
 
-  const availableBrands = useMemo(() => {
-    if (sectionSlug === 'frp') return FRP_BRANDS;
-    if (sectionSlug === 'gaming-cards') return GAMING_PLATFORMS;
-    const set = new Set(services.map((s) => s.brandName).filter(Boolean));
-    return Array.from(set);
-  }, [sectionSlug, services]);
+  const handleSelectSection = (secId: number | null) => {
+    setActiveSectionId(secId);
+    setActiveCategoryId(null);
+    setVisibleCount(PAGE_SIZE);
+    const params = new URLSearchParams();
+    if (secId !== null) params.set('section', String(secId));
+    if (searchInput.trim()) params.set('q', searchInput.trim());
+    const qs = params.toString();
+    onNavigate(qs ? `/services?${qs}` : '/services');
+  };
 
-  const renderStatusIndicator = (status: string) => {
-    if (status === 'available') {
-      return (
-        <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-300">
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>متاح</span>
-        </span>
-      );
-    }
-    if (status === 'coming_soon') {
-      return (
-        <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-300">
-          <Timer className="h-3.5 w-3.5" />
-          <span>قريبًا</span>
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-300">
-        <XCircle className="h-3.5 w-3.5" />
-        <span>غير متاح</span>
-      </span>
-    );
+  const handleResetFilters = () => {
+    setSearchInput('');
+    setDebouncedSearch('');
+    setPriceFilter('all');
+    setDurationFilter('all');
+    setSortBy('default');
+    setActiveCategoryId(null);
+    setVisibleCount(PAGE_SIZE);
+  };
+
+  const scrollSectionsBy = (delta: number) => {
+    if (!sectionsStripRef.current) return;
+    sectionsStripRef.current.scrollBy({ left: delta, behavior: 'smooth' });
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-10">
-      {/* Top Section Banner */}
-      <FadeSlideUp>
-        <div className="glass-card rounded-3xl p-6 sm:p-9 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3 max-w-3xl">
-            <div className="flex items-center gap-3">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-sky-400/20 bg-[#0A0E1A]/90">
+    <div className="mx-auto max-w-7xl overflow-x-hidden px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      {/* Header Summary */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2.5">
+            {activeSection && (
+              <div
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl"
+                style={{ backgroundColor: `${activeSection.accent}1f` }}
+              >
                 <ServiceCategoryIcon
-                  name={activeCategory?.iconName || 'Layers'}
-                  color={activeCategory?.accentColor || '#2F6BFF'}
+                  name={activeSection.icon}
+                  color={activeSection.accent}
                   className="h-5 w-5"
                 />
               </div>
-              <span className="text-xs sm:text-sm font-semibold text-cyan-300">
-                متجر الخدمات الرقمية
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-extrabold text-white">
-              {activeCategory ? activeCategory.name : 'جميع خدمات المتجر الرقمي'}
+            )}
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+              {activeSection ? activeSection.display_name_ar : 'خدماتنا'}
             </h1>
-            <p className="text-sm sm:text-base leading-7 text-slate-300">
-              {activeCategory
-                ? activeCategory.description
-                : 'اختر القسم المطلوب أو ابحث في جميع خدمات FRP و iCloud وفك الشفرة وتفعيلات الأدوات وشحن الألعاب والبطاقات.'}
-            </p>
           </div>
-
-          {/* EGP / USD Currency Switch */}
-          <div className="flex items-center gap-1 self-start lg:self-center rounded-2xl border border-sky-400/20 bg-[#0A0E1A]/80 p-1.5">
-            <button
-              type="button"
-              onClick={() => setCurrency('EGP')}
-              className={`cursor-pointer whitespace-nowrap rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${
-                currency === 'EGP'
-                  ? 'bg-[#2F6BFF] text-white'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              جنيه مصري (EGP)
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrency('USD')}
-              className={`cursor-pointer whitespace-nowrap rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${
-                currency === 'USD'
-                  ? 'bg-[#2F6BFF] text-white'
-                  : 'text-slate-300 hover:text-white'
-              }`}
-            >
-              دولار (USD)
-            </button>
-          </div>
+          <p className="text-sm text-slate-300">
+            {activeSection
+              ? activeSection.tagline_ar
+              : 'كل خدمات السوفت وير للفنيين في مكان واحد'}
+          </p>
         </div>
-      </FadeSlideUp>
 
-      {/* Section Switcher Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
-        <button
-          type="button"
-          onClick={() => onNavigate('/services')}
-          className={`cursor-pointer whitespace-nowrap shrink-0 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-colors ${
-            !sectionSlug
-              ? 'bg-[#2F6BFF] text-white'
-              : 'bg-slate-900/70 text-slate-300 hover:bg-slate-800 hover:text-white'
-          }`}
-        >
-          كل الأقسام
-        </button>
-        {STORE_SECTION_CARDS.map((sec) => {
-          const active = sectionSlug === sec.slug;
-          return (
-            <button
-              key={sec.slug}
-              type="button"
-              onClick={() => onNavigate(`/services/${sec.slug}`)}
-              className={`cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-colors ${
-                active
-                  ? 'bg-[#2F6BFF] text-white shadow-[0_0_18px_-4px_rgba(47,107,255,0.7)]'
-                  : 'bg-slate-900/70 text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-            >
-              <ServiceCategoryIcon
-                name={sec.iconName}
-                color={active ? '#FFFFFF' : sec.accentColor}
-                className="h-4 w-4"
-              />
-              <span>{sec.name}</span>
-            </button>
-          );
-        })}
+        {!loading && catalog && (
+          <p className="text-xs sm:text-sm font-medium text-slate-400 tabular-nums">
+            إجمالي النتائج:{' '}
+            <span className="font-bold text-white">
+              {filteredServices.length.toLocaleString('en-US')}
+            </span>{' '}
+            خدمة
+          </p>
+        )}
       </div>
 
-      {/* Filters & Search Bar */}
-      <section className="glass-card rounded-2xl p-5 space-y-4">
+      {/* Horizontal 13-Section Strip with scroll indicators & hidden scrollbar */}
+      <div className="relative flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => scrollSectionsBy(240)}
+          aria-label="التمرير لليمين في الأقسام"
+          className="cursor-pointer inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#1e293b] bg-[#0D1324] text-slate-300 hover:text-white transition-colors"
+        >
+          <ChevronRight className="h-5 w-5" />
+        </button>
+
+        <div className="relative min-w-0 flex-1">
+          <div
+            ref={sectionsStripRef}
+            className="no-scrollbar flex items-center gap-2 overflow-x-auto py-1"
+          >
+            <button
+              type="button"
+              onClick={() => handleSelectSection(null)}
+              className={`cursor-pointer inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${
+                activeSectionId === null
+                  ? 'border-[#2F6BFF] bg-[#2F6BFF] text-white'
+                  : 'border-[#1e293b] bg-[#0D1324]/85 text-slate-300 hover:border-slate-600 hover:text-white'
+              }`}
+            >
+              <span>كل الأقسام</span>
+            </button>
+
+            {(catalog?.sections ?? []).map((sec) => {
+              const active = activeSectionId === sec.id;
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() => handleSelectSection(sec.id)}
+                  style={
+                    active
+                      ? {
+                          borderColor: sec.accent,
+                          backgroundColor: `${sec.accent}24`,
+                        }
+                      : undefined
+                  }
+                  className={`cursor-pointer inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${
+                    active
+                      ? 'text-white'
+                      : 'border-[#1e293b] bg-[#0D1324]/85 text-slate-300 hover:border-slate-600 hover:text-white'
+                  }`}
+                >
+                  <ServiceCategoryIcon
+                    name={sec.icon}
+                    color={sec.accent}
+                    className="h-4 w-4 shrink-0"
+                  />
+                  <span>{sec.display_name_ar}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-[#0A0E1A] to-transparent"
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => scrollSectionsBy(-240)}
+          aria-label="التمرير لليسار في الأقسام"
+          className="cursor-pointer inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#1e293b] bg-[#0D1324] text-slate-300 hover:text-white transition-colors"
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+      </div>
+
+      {/* Subcategories Strip (shown when an active section has subcategories) */}
+      {subcategories.length > 0 && (
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveCategoryId(null);
+              setVisibleCount(PAGE_SIZE);
+            }}
+            className={`cursor-pointer inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-xl border px-4 py-2 text-xs font-bold transition-colors ${
+              activeCategoryId === null
+                ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200'
+                : 'border-[#1e293b] bg-[#0D1324]/70 text-slate-300 hover:text-white'
+            }`}
+          >
+            كل التصنيفات الفرعية
+          </button>
+          {subcategories.map((cat) => {
+            const active = activeCategoryId === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  setActiveCategoryId(cat.id);
+                  setVisibleCount(PAGE_SIZE);
+                }}
+                className={`cursor-pointer inline-flex min-h-[44px] shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-4 py-2 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'border-cyan-400/60 bg-cyan-500/15 text-cyan-200'
+                    : 'border-[#1e293b] bg-[#0D1324]/70 text-slate-300 hover:text-white'
+                }`}
+              >
+                <span dir="auto">{cat.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Search, Price Filter, Duration Filter & Sort */}
+      <section className="rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-4 space-y-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
-          <div className="relative lg:col-span-4">
-            <Search className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          {/* Search Input */}
+          <div className="relative lg:col-span-5">
+            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="ابحث باسم الخدمة أو الموديل أو الأداة..."
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 py-2.5 pr-11 pl-4 text-sm text-white placeholder:text-slate-500 focus:border-[#2F6BFF] focus:outline-none"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="ابحث باسم الخدمة أو الأداة..."
+              aria-label="ابحث في الخدمات"
+              className="min-h-[44px] w-full rounded-xl border border-[#1e293b] bg-[#0A0E1A]/90 py-2.5 pr-10 pl-4 text-sm text-white placeholder:text-slate-500 focus:border-[#22d3ee] focus:outline-none"
             />
           </div>
 
+          {/* Price Filter */}
           <select
-            value={brandFilter}
-            onChange={(e) => setBrandFilter(e.target.value)}
-            aria-label="تصفية حسب الماركة"
-            className="lg:col-span-2 rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2.5 text-sm text-white focus:border-[#2F6BFF] focus:outline-none"
-          >
-            <option value="all">كل الماركات / المنصات</option>
-            {availableBrands.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={serviceTypeFilter}
-            onChange={(e) => setServiceTypeFilter(e.target.value)}
-            aria-label="تصفية حسب نوع الخدمة"
-            className="lg:col-span-2 rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2.5 text-sm text-white focus:border-[#2F6BFF] focus:outline-none"
-          >
-            <option value="all">كل أنواع الخدمات</option>
-            {serviceTypes.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={priceRange}
-            onChange={(e) =>
-              setPriceRange(
-                e.target.value as 'all' | 'under300' | '300to1000' | 'over1000'
-              )
-            }
-            aria-label="نطاق السعر"
-            className="lg:col-span-2 rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2.5 text-sm text-white focus:border-[#2F6BFF] focus:outline-none"
+            value={priceFilter}
+            onChange={(e) => {
+              setPriceFilter(
+                e.target.value as 'all' | 'under50' | '50to500' | 'over500'
+              );
+              setVisibleCount(PAGE_SIZE);
+            }}
+            aria-label="فلتر السعر"
+            className="min-h-[44px] lg:col-span-3 rounded-xl border border-[#1e293b] bg-[#0A0E1A]/90 px-3 py-2 text-sm text-white focus:border-[#22d3ee] focus:outline-none"
           >
             <option value="all">كل الأسعار</option>
-            <option value="under300">أقل من 300 ج.م</option>
-            <option value="300to1000">300 – 1,000 ج.م</option>
-            <option value="over1000">أكثر من 1,000 ج.م</option>
+            <option value="under50">أقل من 50 ج.م</option>
+            <option value="50to500">50 – 500 ج.م</option>
+            <option value="over500">أكثر من 500 ج.م</option>
           </select>
 
+          {/* Duration Filter */}
+          <select
+            value={durationFilter}
+            onChange={(e) => {
+              setDurationFilter(
+                e.target.value as 'all' | 'instant' | 'hours' | 'days'
+              );
+              setVisibleCount(PAGE_SIZE);
+            }}
+            aria-label="فلتر المدة"
+            className="min-h-[44px] lg:col-span-2 rounded-xl border border-[#1e293b] bg-[#0A0E1A]/90 px-3 py-2 text-sm text-white focus:border-[#22d3ee] focus:outline-none"
+          >
+            <option value="all">كل المدد</option>
+            <option value="instant">فوري</option>
+            <option value="hours">ساعات</option>
+            <option value="days">أيام</option>
+          </select>
+
+          {/* Sort */}
           <select
             value={sortBy}
-            onChange={(e) =>
-              setSortBy(e.target.value as 'popular' | 'cheapest' | 'fastest')
-            }
-            aria-label="ترتيب النتائج"
-            className="lg:col-span-2 rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2.5 text-sm text-white focus:border-[#2F6BFF] focus:outline-none"
+            onChange={(e) => {
+              setSortBy(
+                e.target.value as
+                  | 'default'
+                  | 'cheapest'
+                  | 'expensive'
+                  | 'fastest'
+              );
+              setVisibleCount(PAGE_SIZE);
+            }}
+            aria-label="ترتيب الخدمات"
+            className="min-h-[44px] lg:col-span-2 rounded-xl border border-[#1e293b] bg-[#0A0E1A]/90 px-3 py-2 text-sm text-white focus:border-[#22d3ee] focus:outline-none"
           >
-            <option value="popular">الأكثر طلباً</option>
-            <option value="cheapest">الأقل سعراً</option>
-            <option value="fastest">الأسرع تنفيذاً</option>
+            <option value="default">الترتيب الافتراضي</option>
+            <option value="cheapest">الأرخص</option>
+            <option value="expensive">الأغلى</option>
+            <option value="fastest">الأسرع</option>
           </select>
-        </div>
-
-        {/* Section-Specific Filter Row */}
-        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-800/80">
-          {/* Delivery quick filter */}
-          {[
-            { id: 'all', label: 'كل أوقات التسليم' },
-            { id: 'instant', label: 'تنفيذ فوري' },
-            { id: 'fast', label: 'خلال ساعات' },
-          ].map((d) => (
-            <button
-              key={d.id}
-              type="button"
-              onClick={() =>
-                setDeliveryFilter(d.id as 'all' | 'instant' | 'fast')
-              }
-              className={`cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
-                deliveryFilter === d.id
-                  ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/40'
-                  : 'bg-slate-900/60 text-slate-400 hover:text-white'
-              }`}
-            >
-              {d.label}
-            </button>
-          ))}
-
-          {sectionSlug === 'frp' && (
-            <>
-              <select
-                value={androidFilter}
-                onChange={(e) => setAndroidFilter(e.target.value)}
-                className="rounded-lg border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-1.5 text-xs text-white"
-              >
-                <option value="all">كل إصدارات Android</option>
-                {ANDROID_VERSIONS.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={patchFilter}
-                onChange={(e) => setPatchFilter(e.target.value)}
-                className="rounded-lg border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-1.5 text-xs text-white"
-              >
-                <option value="all">كل التحديثات الأمنية</option>
-                {SECURITY_PATCHES.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
-
-          {sectionSlug === 'icloud' && (
-            <>
-              <select
-                value={iphoneModelFilter}
-                onChange={(e) => setIphoneModelFilter(e.target.value)}
-                className="rounded-lg border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-1.5 text-xs text-white"
-              >
-                <option value="all">كل موديلات الآيفون</option>
-                {IPHONE_MODELS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={icloudTypeFilter}
-                onChange={(e) => setIcloudTypeFilter(e.target.value)}
-                className="rounded-lg border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-1.5 text-xs text-white"
-              >
-                {ICLOUD_TYPES.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
-
-          {sectionSlug === 'unlock' && (
-            <select
-              value={networkRegionFilter}
-              onChange={(e) => setNetworkRegionFilter(e.target.value)}
-              className="rounded-lg border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-1.5 text-xs text-white"
-            >
-              <option value="all">كل الشبكات / المناطق</option>
-              {UNLOCK_NETWORKS.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {(sectionSlug === 'software-tools' ||
-            sectionSlug === 'hardware-tools') && (
-            <select
-              value={subTypeFilter}
-              onChange={(e) => setSubTypeFilter(e.target.value)}
-              className="rounded-lg border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-1.5 text-xs text-white"
-            >
-              <option value="all">كل أنواع الاشتراك</option>
-              {SUBSCRIPTION_TYPES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          )}
-
-          {sectionSlug === 'hardware-tools' && (
-            <select
-              value={chipsetFilter}
-              onChange={(e) => setChipsetFilter(e.target.value)}
-              className="rounded-lg border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-1.5 text-xs text-white"
-            >
-              <option value="all">كل المعالجات والذواكر</option>
-              {CHIPSETS.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          )}
         </div>
       </section>
 
       {/* Services Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="glass-card h-64 rounded-2xl animate-pulse" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 12 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-[186px] rounded-2xl border border-[#1e293b] bg-slate-900/40 animate-pulse"
+            />
           ))}
         </div>
       ) : error ? (
-        <div className="glass-card rounded-2xl p-8 text-center text-rose-300">
+        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-8 text-center text-rose-200">
           {error}
         </div>
       ) : filteredServices.length === 0 ? (
-        <div className="glass-card rounded-2xl p-12 text-center space-y-3">
-          <Sparkles className="mx-auto h-9 w-9 text-[#2F6BFF]" />
-          <p className="text-lg font-bold text-white">
+        <div className="rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-10 text-center space-y-4">
+          <Sparkles className="mx-auto h-9 w-9 text-[#22d3ee]" />
+          <p className="text-base sm:text-lg font-bold text-white">
             لا توجد خدمات مطابقة لاختيارات البحث الحالية
           </p>
-          <p className="text-sm text-slate-400">
-            يمكنك إعادة ضبط الفلاتر لعرض جميع الخدمات المتاحة في هذا القسم.
-          </p>
+          <button
+            type="button"
+            onClick={handleResetFilters}
+            className="cursor-pointer inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#1e293b] bg-[#0A0E1A] px-5 py-2.5 text-sm font-bold text-slate-200 hover:text-white"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>إعادة ضبط الفلاتر</span>
+          </button>
         </div>
       ) : (
-        <StaggerGrid className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {filteredServices.map((srv) => {
-            const isTool =
-              srv.categorySlug === 'software-tools' ||
-              srv.categorySlug === 'hardware-tools';
-            const isInstant = srv.deliveryMinutes <= 15;
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleServices.map((srv) => {
+              const sec = sectionsMap.get(srv.section_id);
+              const secAccent = sec?.accent || '#22d3ee';
+              const secIcon = sec?.icon || 'Wrench';
+              const displayDelivery = getDisplayDeliveryTime(srv.delivery_time);
+              const isInstant = classifyDuration(srv.delivery_time) === 'instant';
 
-            return (
-              <StaggerItem key={srv.id}>
-                <article className="glass-card glass-card-hover flex h-full flex-col justify-between rounded-2xl p-6 space-y-5">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-400/20 bg-[#0A0E1A]/90 text-xs font-extrabold font-mono text-cyan-300">
-                          {srv.brandName.slice(0, 2).toUpperCase()}
-                        </span>
-                        <span className="truncate text-xs font-bold text-slate-300">
-                          {srv.brandName} · {srv.serviceType}
-                        </span>
-                      </div>
-                      {renderStatusIndicator(srv.status)}
-                    </div>
-
+              return (
+                <article
+                  key={srv.id}
+                  className="flex w-full flex-col justify-between rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-5 transition-colors hover:border-slate-600"
+                >
+                  <div className="flex items-start gap-3">
+                    <ServiceThumb
+                      imageUrl={srv.image_url}
+                      serviceName={srv.name}
+                      sectionIcon={secIcon}
+                      sectionAccent={secAccent}
+                    />
                     <h2
-                      className="text-base sm:text-lg font-extrabold text-white leading-snug"
+                      className="text-sm sm:text-base font-bold leading-snug text-white line-clamp-2"
                       dir="auto"
                     >
                       {srv.name}
                     </h2>
-
-                    <p className="text-sm leading-6 text-slate-300">
-                      {srv.shortDesc}
-                    </p>
                   </div>
 
-                  <div className="space-y-4 border-t border-slate-800/80 pt-4">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1.5 text-slate-300">
-                        {isInstant ? (
-                          <Zap className="h-3.5 w-3.5 text-cyan-400" />
-                        ) : (
-                          <Clock className="h-3.5 w-3.5 text-sky-400" />
-                        )}
-                        <span>{srv.deliveryTime}</span>
+                  <div className="mt-4 space-y-3 border-t border-slate-800/70 pt-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="text-base sm:text-lg font-extrabold font-mono tabular-nums"
+                        style={{ color: secAccent }}
+                      >
+                        {formatCardPriceEgp(srv.price_egp)}
                       </span>
 
-                      <span className="text-lg font-extrabold text-white font-mono tabular-nums">
-                        {currency === 'USD'
-                          ? `$${srv.priceUsd}`
-                          : `${srv.priceEgp.toLocaleString('en-US')} ج.م`}
+                      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-900/90 px-2.5 py-1 text-xs text-slate-300">
+                        {isInstant ? (
+                          <Zap className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+                        ) : (
+                          <Clock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        )}
+                        <span className="max-w-[140px] truncate" dir="auto">
+                          {displayDelivery}
+                        </span>
                       </span>
                     </div>
 
                     <button
                       type="button"
                       onClick={() => setSelectedService(srv)}
-                      className="cursor-pointer flex w-full items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#2459DF] transition-colors"
+                      className="cursor-pointer flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#2459DF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
                     >
-                      <span>{isTool ? 'فعّل الآن' : 'اطلب الآن'}</span>
+                      <span>طلب الخدمة</span>
                       <ArrowLeft className="h-4 w-4" />
                     </button>
                   </div>
                 </article>
-              </StaggerItem>
-            );
-          })}
-        </StaggerGrid>
+              );
+            })}
+          </div>
+
+          {visibleCount < filteredServices.length && (
+            <div className="flex justify-center pt-4">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                className="cursor-pointer inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-[#1e293b] bg-[#0D1324] px-7 py-3 text-sm font-bold text-white hover:border-[#22d3ee] transition-colors"
+              >
+                <span>
+                  تحميل المزيد (
+                  {(filteredServices.length - visibleCount).toLocaleString(
+                    'en-US'
+                  )}{' '}
+                  متبقية)
+                </span>
+              </button>
+            </div>
+          )}
+        </>
       )}
 
-      {/* Service Detail & Order Modal */}
+      {/* Catalog Service Detail & Order Modal */}
       <ServiceOrderModal
-        service={selectedService}
-        currency={currency}
+        catalogService={selectedService}
+        catalogSection={
+          selectedService
+            ? sectionsMap.get(selectedService.section_id) ?? null
+            : null
+        }
         onClose={() => setSelectedService(null)}
         onNavigate={onNavigate}
       />

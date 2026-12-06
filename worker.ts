@@ -79,7 +79,7 @@ export default {
           `${url.pathname}${url.search}`
         );
       }
-      return handleStandaloneApi(request);
+      return handleStandaloneApi(request, env.ASSETS);
     }
 
     return env.ASSETS.fetch(request);

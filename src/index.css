@@ -108,3 +108,23 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+.service-section-card {
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.service-section-card:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--sec-accent, #22d3ee) 55%, #1e293b);
+  box-shadow: 0 12px 32px -12px color-mix(in srgb, var(--sec-accent, #22d3ee) 32%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-section-card:hover {
+    transform: none;
+  }
+}
+

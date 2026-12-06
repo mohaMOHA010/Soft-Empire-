@@ -1,11 +1,21 @@
 import {
   Cloud,
+  CloudOff,
   Cpu,
+  Fingerprint,
   Gamepad2,
   KeyRound,
   Layers,
+  LockKeyhole,
+  MonitorDown,
+  Radio,
+  SearchCheck,
   ShieldOff,
+  Signal,
+  Smartphone,
   Terminal,
+  Unlock,
+  Wrench,
 } from 'lucide-react';
 
 export function ServiceCategoryIcon({
@@ -19,18 +29,38 @@ export function ServiceCategoryIcon({
 }) {
   const style = color ? { color } : undefined;
   switch (name) {
-    case 'ShieldOff':
-      return <ShieldOff className={className} style={style} />;
-    case 'Cloud':
-      return <Cloud className={className} style={style} />;
+    case 'Wrench':
+      return <Wrench className={className} style={style} />;
     case 'KeyRound':
       return <KeyRound className={className} style={style} />;
+    case 'Smartphone':
+      return <Smartphone className={className} style={style} />;
+    case 'SearchCheck':
+      return <SearchCheck className={className} style={style} />;
+    case 'Signal':
+      return <Signal className={className} style={style} />;
+    case 'ShieldOff':
+      return <ShieldOff className={className} style={style} />;
+    case 'Gamepad2':
+      return <Gamepad2 className={className} style={style} />;
+    case 'Unlock':
+      return <Unlock className={className} style={style} />;
+    case 'Fingerprint':
+      return <Fingerprint className={className} style={style} />;
+    case 'LockKeyhole':
+      return <LockKeyhole className={className} style={style} />;
+    case 'Radio':
+      return <Radio className={className} style={style} />;
+    case 'MonitorDown':
+      return <MonitorDown className={className} style={style} />;
+    case 'CloudOff':
+      return <CloudOff className={className} style={style} />;
+    case 'Cloud':
+      return <Cloud className={className} style={style} />;
     case 'Terminal':
       return <Terminal className={className} style={style} />;
     case 'Cpu':
       return <Cpu className={className} style={style} />;
-    case 'Gamepad2':
-      return <Gamepad2 className={className} style={style} />;
     default:
       return <Layers className={className} style={style} />;
   }

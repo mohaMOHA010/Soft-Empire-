@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ChevronDown,
   Cpu,
   HardDrive,
   Microscope,
+  Search,
   Server,
   ShieldCheck,
   Smartphone,
@@ -19,12 +20,16 @@ import {
   StaggerGrid,
   StaggerItem,
 } from '../components/MotionPrimitives';
-import {
-  ServiceCategoryIcon,
-  STORE_SECTION_CARDS,
-} from '../components/ServiceIcon';
+import { ServiceCategoryIcon } from '../components/ServiceIcon';
 import { apiRequest } from '../lib/api';
 import { applySeoMetadata } from '../lib/seo';
+import {
+  type CatalogSection,
+  type CatalogService,
+  formatCardPriceEgp,
+  formatMinPriceEgp,
+  loadServicesCatalog,
+} from '../lib/servicesCatalog';
 import { Brand, COURSE_CATEGORY_LABELS, Course } from '../types';
 
 interface HomePageProps {
@@ -100,6 +105,11 @@ export function HomePage({ onNavigate }: HomePageProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [catalogSections, setCatalogSections] = useState<CatalogSection[]>([]);
+  const [catalogServices, setCatalogServices] = useState<CatalogService[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [serviceQuery, setServiceQuery] = useState('');
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   useEffect(() => {
     applySeoMetadata({
@@ -126,10 +136,37 @@ export function HomePage({ onNavigate }: HomePageProps) {
       .finally(() => {
         if (mounted) setLoading(false);
       });
+
+    loadServicesCatalog()
+      .then((catalog) => {
+        if (!mounted) return;
+        setCatalogSections(catalog.sections);
+        setCatalogServices(catalog.services);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setCatalogLoading(false);
+      });
+
     return () => {
       mounted = false;
     };
   }, []);
+
+  const searchSuggestions = useMemo(() => {
+    const q = serviceQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return catalogServices
+      .filter((srv) => srv.name.toLowerCase().includes(q))
+      .slice(0, 6);
+  }, [serviceQuery, catalogServices]);
+
+  const handleServiceSearchSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const q = serviceQuery.trim();
+    setShowSuggestions(false);
+    onNavigate(q ? `/services?q=${encodeURIComponent(q)}` : '/services');
+  };
 
   return (
     <div>
@@ -266,6 +303,145 @@ export function HomePage({ onNavigate }: HomePageProps) {
         </div>
       </section>
 
+      {/* Our Services (خدماتنا) Section */}
+      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 border-b border-sky-400/10">
+        <div className="space-y-6 mb-8">
+          <div className="space-y-2">
+            <h2 className="text-2xl sm:text-4xl font-extrabold text-white">
+              خدماتنا
+            </h2>
+            <p className="text-sm sm:text-base text-slate-300">
+              كل خدمات السوفت وير للفنيين في مكان واحد
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleServiceSearchSubmit}
+            className="relative w-full"
+          >
+            <div className="relative flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={serviceQuery}
+                  onChange={(e) => {
+                    setServiceQuery(e.target.value);
+                    setShowSuggestions(true);
+                  }}
+                  onFocus={() => setShowSuggestions(true)}
+                  onBlur={() => {
+                    window.setTimeout(() => setShowSuggestions(false), 160);
+                  }}
+                  placeholder="ابحث باسم الخدمة أو الأداة أو الموديل (مثال: UnlockTool, Chimera, iCloud)..."
+                  aria-label="ابحث في خدماتنا"
+                  className="min-h-[48px] w-full rounded-2xl border border-[#1e293b] bg-[#0D1324]/90 py-3 pr-12 pl-4 text-sm sm:text-base text-white placeholder:text-slate-500 focus:border-[#22d3ee] focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="cursor-pointer inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center gap-2 rounded-2xl bg-[#2F6BFF] px-5 py-3 text-sm font-bold text-white hover:bg-[#2459DF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                <span>بحث</span>
+                <ArrowLeft className="h-4 w-4 hidden sm:inline" />
+              </button>
+            </div>
+
+            {showSuggestions && searchSuggestions.length > 0 && (
+              <div className="absolute right-0 left-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-[#1e293b] bg-[#0D1324] shadow-2xl">
+                {searchSuggestions.map((srv) => (
+                  <button
+                    key={srv.id}
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setShowSuggestions(false);
+                      onNavigate(`/services?q=${encodeURIComponent(srv.name)}`);
+                    }}
+                    className="cursor-pointer flex min-h-[44px] w-full items-center justify-between gap-3 border-b border-slate-800/70 px-4 py-2.5 text-right text-sm text-slate-200 last:border-b-0 hover:bg-slate-800/70"
+                  >
+                    <span className="truncate font-semibold" dir="auto">
+                      {srv.name}
+                    </span>
+                    <span className="shrink-0 font-mono text-xs font-bold tabular-nums text-cyan-300">
+                      {formatCardPriceEgp(srv.price_egp)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </form>
+        </div>
+
+        {catalogLoading ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 13 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-[158px] rounded-2xl border border-[#1e293b] bg-slate-900/40 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {catalogSections.map((sec) => (
+              <a
+                key={sec.id}
+                href={`/services?section=${sec.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate(`/services?section=${sec.id}`);
+                }}
+                style={{ '--sec-accent': sec.accent } as CSSProperties}
+                className="service-section-card group flex flex-col justify-between rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-5 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                <div className="space-y-3">
+                  <div
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-xl"
+                    style={{ backgroundColor: `${sec.accent}1f` }}
+                  >
+                    <ServiceCategoryIcon
+                      name={sec.icon}
+                      color={sec.accent}
+                      className="h-5 w-5"
+                    />
+                  </div>
+                  <h3 className="text-[18px] font-bold leading-snug text-white group-hover:text-sky-200 transition-colors">
+                    {sec.display_name_ar}
+                  </h3>
+                  <p className="text-[13px] leading-relaxed text-[#94a3b8] line-clamp-1">
+                    {sec.tagline_ar}
+                  </p>
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-800/70 pt-3">
+                  <span
+                    className="text-xs font-bold tabular-nums"
+                    style={{ color: sec.accent }}
+                  >
+                    من {formatMinPriceEgp(sec.min_price_egp)}
+                  </span>
+                  <span className="text-xs font-medium text-slate-400 tabular-nums">
+                    {sec.service_count} خدمة
+                  </span>
+                </div>
+              </a>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-8 flex justify-center">
+          <button
+            type="button"
+            onClick={() => onNavigate('/services')}
+            className="cursor-pointer inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl bg-[#2F6BFF] px-7 py-3 text-sm font-bold text-white shadow-[0_0_24px_-6px_rgba(47,107,255,0.7)] hover:bg-[#2459DF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            <span>كل الخدمات</span>
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+        </div>
+      </section>
+
       {/* Featured Courses Section */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <FadeSlideUp>
@@ -356,62 +532,6 @@ export function HomePage({ onNavigate }: HomePageProps) {
             ))}
           </StaggerGrid>
         )}
-      </section>
-
-      {/* Services Store 6-Card Grid Block */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <FadeSlideUp>
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-            <div>
-              <p className="text-sm font-semibold text-cyan-300">متجر الخدمات الرقمية</p>
-              <h2 className="mt-1 text-2xl sm:text-4xl font-extrabold text-white">
-                خدمات الصيانة الفورية والتفعيلات والبطاقات
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('/services')}
-              className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap text-sm font-semibold text-sky-300 hover:text-white transition-colors"
-            >
-              <span>دخول متجر الخدمات</span>
-              <ArrowLeft className="h-4 w-4" />
-            </button>
-          </div>
-        </FadeSlideUp>
-
-        <StaggerGrid className="grid grid-cols-2 gap-4 lg:grid-cols-3 lg:gap-6">
-          {STORE_SECTION_CARDS.map((sec) => (
-            <StaggerItem key={sec.slug}>
-              <button
-                type="button"
-                onClick={() => onNavigate(`/services/${sec.slug}`)}
-                className="glass-card glass-card-hover group cursor-pointer flex h-full w-full flex-col justify-between rounded-2xl p-5 sm:p-6 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF]"
-              >
-                <div className="space-y-3.5">
-                  <div className="flex items-center justify-between">
-                    <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 group-hover:scale-105 transition-transform">
-                      <ServiceCategoryIcon
-                        name={sec.iconName}
-                        color={sec.accentColor}
-                        className="h-5 w-5"
-                      />
-                    </div>
-                    <ArrowLeft className="h-4 w-4 text-slate-400 group-hover:text-cyan-300 transition-colors" />
-                  </div>
-                  <h3 className="text-base sm:text-lg font-extrabold text-white group-hover:text-sky-300 transition-colors">
-                    {sec.name}
-                  </h3>
-                  <p className="text-xs sm:text-sm leading-6 text-slate-300">
-                    {sec.description}
-                  </p>
-                </div>
-                <div className="mt-5 pt-3 border-t border-slate-800/80 text-xs font-semibold text-cyan-300">
-                  تصفح الخدمات والأسعار
-                </div>
-              </button>
-            </StaggerItem>
-          ))}
-        </StaggerGrid>
       </section>
 
       {/* Supported Brands Strip */}

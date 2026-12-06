@@ -576,7 +576,69 @@ function buildDynamicSitemapXml(origin: string): string {
     .join('\n')}\n</urlset>`;
 }
 
-export async function handleStandaloneApi(request: Request): Promise<Response> {
+interface EdgeAssetsBinding {
+  fetch(request: Request): Promise<Response>;
+}
+
+interface EdgeCatalogInputField {
+  name: string;
+  type: string;
+  required?: boolean;
+  min?: number | string | null;
+  max?: number | string | null;
+}
+
+interface EdgeCatalogService {
+  id: number;
+  section_id: number;
+  name: string;
+  price_egp: number;
+  price_egp_form_total: number;
+  price_usd: number;
+  input_fields: EdgeCatalogInputField[];
+}
+
+const EDGE_STORE_PAYMENT_METHODS = new Set([
+  'vodafone_cash',
+  'instapay',
+  'fawry',
+  'card',
+  'wallet',
+]);
+
+let edgeCatalogLookup: Map<number, EdgeCatalogService> | null = null;
+
+async function getEdgeCatalogService(
+  catalogServiceId: number,
+  requestUrl: string,
+  assets?: EdgeAssetsBinding
+): Promise<EdgeCatalogService | null> {
+  if (!edgeCatalogLookup) {
+    try {
+      const assetReq = new Request(
+        new URL('/data/services-catalog.json', requestUrl).toString()
+      );
+      const res = assets ? await assets.fetch(assetReq) : await fetch(assetReq);
+      if (!res.ok) return null;
+      const raw = (await res.json()) as { services?: EdgeCatalogService[] };
+      const map = new Map<number, EdgeCatalogService>();
+      for (const s of raw.services ?? []) {
+        if (Number(s.price_egp) > 0) {
+          map.set(Number(s.id), s);
+        }
+      }
+      edgeCatalogLookup = map;
+    } catch {
+      return null;
+    }
+  }
+  return edgeCatalogLookup.get(catalogServiceId) ?? null;
+}
+
+export async function handleStandaloneApi(
+  request: Request,
+  assets?: EdgeAssetsBinding
+): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
@@ -1685,33 +1747,118 @@ export async function handleStandaloneApi(request: Request): Promise<Response> {
         400
       );
     }
-    const serviceId = Number(body.serviceId);
-    const service = catalog.storeServices.find((s) => s.id === serviceId);
-    if (!service) return jsonResponse({ error: 'الخدمة المطلوبة غير موجودة.' }, 400);
-    if (service.status !== 'available') {
-      return jsonResponse({ error: 'هذه الخدمة غير متاحة للطلب حالياً.' }, 400);
+
+    const paymentMethod = String(body.paymentMethod || 'vodafone_cash');
+    if (!EDGE_STORE_PAYMENT_METHODS.has(paymentMethod)) {
+      return jsonResponse({ error: 'وسيلة الدفع المختارة غير مدعومة.' }, 400);
     }
-    const cat = catalog.storeCategories.find((c) => c.id === service.categoryId);
-    let finalPriceEgp = service.priceEgp;
-    let finalPriceUsd = service.priceUsd;
-    const pkgLabel = body.selectedPackageLabel
-      ? String(body.selectedPackageLabel)
-      : undefined;
-    if (pkgLabel) {
-      try {
-        const meta = JSON.parse(service.metadataJson || '{}') as {
-          packages?: Array<{ label: string; priceEgp: number; priceUsd: string }>;
-        };
-        const matched = meta.packages?.find((p) => p.label === pkgLabel);
-        if (matched) {
-          finalPriceEgp = matched.priceEgp;
-          finalPriceUsd = matched.priceUsd;
-        }
-      } catch {
-        // ignore
+
+    const sanitizedInputs: Record<string, string> = {};
+    if (body.inputValues && typeof body.inputValues === 'object') {
+      for (const [k, v] of Object.entries(body.inputValues as Record<string, unknown>)) {
+        const cleanK = String(k).trim().slice(0, 120);
+        const cleanV = String(v ?? '').trim().slice(0, 1000);
+        if (cleanK && cleanV) sanitizedInputs[cleanK] = cleanV;
       }
     }
-    const paymentMethod = String(body.paymentMethod || 'vodafone_cash');
+
+    const catalogServiceId = Number(body.catalogServiceId);
+    let orderServiceId: number | null = null;
+    let serviceName = '';
+    let categorySlug = '';
+    let finalPriceEgp = 0;
+    let finalPriceUsd = '0';
+
+    if (Number.isInteger(catalogServiceId) && catalogServiceId > 0) {
+      const catSrv = await getEdgeCatalogService(
+        catalogServiceId,
+        request.url,
+        assets
+      );
+      if (!catSrv) {
+        return jsonResponse({ error: 'الخدمة المطلوبة غير موجودة.' }, 400);
+      }
+      for (const field of catSrv.input_fields || []) {
+        const val = (sanitizedInputs[field.name] ?? '').trim();
+        if (field.required && !val) {
+          return jsonResponse(
+            { error: `يرجى تعبئة الحقل المطلوب: ${field.name}` },
+            400
+          );
+        }
+        if (field.type === 'number' && val !== '') {
+          const num = Number(val);
+          if (!Number.isFinite(num)) {
+            return jsonResponse(
+              { error: `القيمة المدخلة في ${field.name} غير صالحة.` },
+              400
+            );
+          }
+          if (
+            field.min !== null &&
+            field.min !== undefined &&
+            field.min !== '' &&
+            num < Number(field.min)
+          ) {
+            return jsonResponse(
+              { error: `الحد الأدنى لحقل ${field.name} هو ${field.min}.` },
+              400
+            );
+          }
+          if (
+            field.max !== null &&
+            field.max !== undefined &&
+            field.max !== '' &&
+            num > Number(field.max)
+          ) {
+            return jsonResponse(
+              { error: `الحد الأقصى لحقل ${field.name} هو ${field.max}.` },
+              400
+            );
+          }
+        }
+      }
+      orderServiceId = catSrv.id;
+      serviceName = catSrv.name;
+      categorySlug = `section-${catSrv.section_id}`;
+      finalPriceEgp = Math.max(
+        1,
+        Math.ceil(Number(catSrv.price_egp_form_total || catSrv.price_egp))
+      );
+      finalPriceUsd = String(catSrv.price_usd ?? '0');
+      sanitizedInputs.catalogServiceId = String(catSrv.id);
+    } else {
+      const serviceId = Number(body.serviceId);
+      const service = catalog.storeServices.find((s) => s.id === serviceId);
+      if (!service) return jsonResponse({ error: 'الخدمة المطلوبة غير موجودة.' }, 400);
+      if (service.status !== 'available') {
+        return jsonResponse({ error: 'هذه الخدمة غير متاحة للطلب حالياً.' }, 400);
+      }
+      const cat = catalog.storeCategories.find((c) => c.id === service.categoryId);
+      finalPriceEgp = service.priceEgp;
+      finalPriceUsd = service.priceUsd;
+      const pkgLabel = body.selectedPackageLabel
+        ? String(body.selectedPackageLabel)
+        : undefined;
+      if (pkgLabel) {
+        try {
+          const meta = JSON.parse(service.metadataJson || '{}') as {
+            packages?: Array<{ label: string; priceEgp: number; priceUsd: string }>;
+          };
+          const matched = meta.packages?.find((p) => p.label === pkgLabel);
+          if (matched) {
+            finalPriceEgp = matched.priceEgp;
+            finalPriceUsd = matched.priceUsd;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      orderServiceId = service.id;
+      serviceName = pkgLabel ? `${service.name} (${pkgLabel})` : service.name;
+      categorySlug = cat?.slug ?? '';
+    }
+
     if (paymentMethod === 'wallet') {
       const entry = getOrCreateEdgeWallet(currentUser.id);
       if (entry.wallet.balanceEgp < finalPriceEgp) {
@@ -1730,7 +1877,7 @@ export async function handleStandaloneApi(request: Request): Promise<Response> {
         type: 'order_payment',
         amountEgp: -finalPriceEgp,
         paymentMethod: 'wallet',
-        description: `دفع طلب خدمة: ${service.name}`,
+        description: `دفع طلب خدمة: ${serviceName}`,
         status: 'completed',
         createdAt: new Date().toISOString(),
       });
@@ -1740,10 +1887,10 @@ export async function handleStandaloneApi(request: Request): Promise<Response> {
       id: nextSeqId(),
       orderCode: `MTA-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`,
       userId: currentUser.id,
-      serviceId: service.id,
-      serviceName: pkgLabel ? `${service.name} (${pkgLabel})` : service.name,
-      categorySlug: cat?.slug ?? '',
-      inputValuesJson: JSON.stringify(body.inputValues || {}),
+      serviceId: orderServiceId,
+      serviceName,
+      categorySlug,
+      inputValuesJson: JSON.stringify(sanitizedInputs),
       paymentMethod,
       currency: body.currency === 'USD' ? 'USD' : 'EGP',
       amountEgp: finalPriceEgp,

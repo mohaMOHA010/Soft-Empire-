@@ -6,22 +6,72 @@ import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { FloatingWhatsApp } from './components/FloatingWhatsApp';
 import { HomePage } from './pages/HomePage';
-import { CoursesPage } from './pages/CoursesPage';
-import { CourseDetailPage } from './pages/CourseDetailPage';
-import { ServersCatalogPage } from './pages/ServersCatalogPage';
-import { BrandServersPage } from './pages/BrandServersPage';
-import { CoursePlayerPage } from './pages/CoursePlayerPage';
-import { AuthPage } from './pages/AuthPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { AboutPage } from './pages/AboutPage';
-import { ContactPage } from './pages/ContactPage';
-import { ServicesStorePage } from './pages/ServicesStorePage';
-import { BoardviewsBrandsPage } from './pages/BoardviewsBrandsPage';
-import { BoardviewsBrandModelsPage } from './pages/BoardviewsBrandModelsPage';
-import { BoardviewsModelDetailPage } from './pages/BoardviewsModelDetailPage';
-import { BoardviewsDeviceCircuitsPage } from './pages/BoardviewsDeviceCircuitsPage';
-import { BoardviewsCircuitSectionsPage } from './pages/BoardviewsCircuitSectionsPage';
 
+const ServicesStorePage = lazy(() =>
+  import('./pages/ServicesStorePage').then((m) => ({
+    default: m.ServicesStorePage,
+  }))
+);
+const CoursesPage = lazy(() =>
+  import('./pages/CoursesPage').then((m) => ({ default: m.CoursesPage }))
+);
+const CourseDetailPage = lazy(() =>
+  import('./pages/CourseDetailPage').then((m) => ({
+    default: m.CourseDetailPage,
+  }))
+);
+const ServersCatalogPage = lazy(() =>
+  import('./pages/ServersCatalogPage').then((m) => ({
+    default: m.ServersCatalogPage,
+  }))
+);
+const BrandServersPage = lazy(() =>
+  import('./pages/BrandServersPage').then((m) => ({
+    default: m.BrandServersPage,
+  }))
+);
+const CoursePlayerPage = lazy(() =>
+  import('./pages/CoursePlayerPage').then((m) => ({
+    default: m.CoursePlayerPage,
+  }))
+);
+const AuthPage = lazy(() =>
+  import('./pages/AuthPage').then((m) => ({ default: m.AuthPage }))
+);
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const AboutPage = lazy(() =>
+  import('./pages/AboutPage').then((m) => ({ default: m.AboutPage }))
+);
+const ContactPage = lazy(() =>
+  import('./pages/ContactPage').then((m) => ({ default: m.ContactPage }))
+);
+const BoardviewsBrandsPage = lazy(() =>
+  import('./pages/BoardviewsBrandsPage').then((m) => ({
+    default: m.BoardviewsBrandsPage,
+  }))
+);
+const BoardviewsBrandModelsPage = lazy(() =>
+  import('./pages/BoardviewsBrandModelsPage').then((m) => ({
+    default: m.BoardviewsBrandModelsPage,
+  }))
+);
+const BoardviewsModelDetailPage = lazy(() =>
+  import('./pages/BoardviewsModelDetailPage').then((m) => ({
+    default: m.BoardviewsModelDetailPage,
+  }))
+);
+const BoardviewsDeviceCircuitsPage = lazy(() =>
+  import('./pages/BoardviewsDeviceCircuitsPage').then((m) => ({
+    default: m.BoardviewsDeviceCircuitsPage,
+  }))
+);
+const BoardviewsCircuitSectionsPage = lazy(() =>
+  import('./pages/BoardviewsCircuitSectionsPage').then((m) => ({
+    default: m.BoardviewsCircuitSectionsPage,
+  }))
+);
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
 );
@@ -81,31 +131,63 @@ export default function App() {
       return <HomePage onNavigate={navigate} />;
     }
     if (pathname === '/services') {
-      return <ServicesStorePage onNavigate={navigate} />;
+      const secParam = searchParams.get('section');
+      const parsedSec =
+        secParam && /^\d+$/.test(secParam) ? Number(secParam) : undefined;
+      const qParam = searchParams.get('q') || '';
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <ServicesStorePage
+            initialSectionId={parsedSec}
+            initialQuery={qParam}
+            onNavigate={navigate}
+          />
+        </Suspense>
+      );
     }
     if (pathname.startsWith('/services/')) {
       const slug = decodeURIComponent(
         pathname.replace('/services/', '').split('/')[0]
       );
-      return <ServicesStorePage sectionSlug={slug} onNavigate={navigate} />;
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <ServicesStorePage sectionSlug={slug} onNavigate={navigate} />
+        </Suspense>
+      );
     }
     if (pathname === '/courses') {
-      return <CoursesPage onNavigate={navigate} />;
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <CoursesPage onNavigate={navigate} />
+        </Suspense>
+      );
     }
     if (pathname.startsWith('/courses/')) {
       const slug = decodeURIComponent(
         pathname.replace('/courses/', '').split('/')[0]
       );
-      return <CourseDetailPage slug={slug} onNavigate={navigate} />;
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <CourseDetailPage slug={slug} onNavigate={navigate} />
+        </Suspense>
+      );
     }
     if (pathname === '/servers') {
-      return <ServersCatalogPage onNavigate={navigate} />;
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <ServersCatalogPage onNavigate={navigate} />
+        </Suspense>
+      );
     }
     if (pathname.startsWith('/servers/')) {
       const slug = decodeURIComponent(
         pathname.replace('/servers/', '').split('/')[0]
       );
-      return <BrandServersPage slug={slug} onNavigate={navigate} />;
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <BrandServersPage slug={slug} onNavigate={navigate} />
+        </Suspense>
+      );
     }
     if (pathname.startsWith('/player/')) {
       const slug = decodeURIComponent(
@@ -114,26 +196,44 @@ export default function App() {
       const lessonParam = searchParams.get('lesson');
       const initialLessonId = lessonParam ? Number(lessonParam) : undefined;
       return (
-        <CoursePlayerPage
-          slug={slug}
-          initialLessonId={initialLessonId}
-          onNavigate={navigate}
-        />
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <CoursePlayerPage
+            slug={slug}
+            initialLessonId={initialLessonId}
+            onNavigate={navigate}
+          />
+        </Suspense>
       );
     }
     if (pathname === '/auth') {
       const redirect = searchParams.get('redirect') || undefined;
-      return <AuthPage redirectPath={redirect} onNavigate={navigate} />;
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AuthPage redirectPath={redirect} onNavigate={navigate} />
+        </Suspense>
+      );
     }
     if (pathname === '/dashboard') {
       const tabParam = searchParams.get('tab') || undefined;
-      return <DashboardPage initialTab={tabParam} onNavigate={navigate} />;
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <DashboardPage initialTab={tabParam} onNavigate={navigate} />
+        </Suspense>
+      );
     }
     if (pathname === '/about') {
-      return <AboutPage onNavigate={navigate} />;
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AboutPage onNavigate={navigate} />
+        </Suspense>
+      );
     }
     if (pathname === '/contact') {
-      return <ContactPage />;
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <ContactPage />
+        </Suspense>
+      );
     }
     if (pathname === '/admin') {
       return (
@@ -143,7 +243,11 @@ export default function App() {
       );
     }
     if (pathname === '/boardviews' || pathname === '/boardviews/') {
-      return <BoardviewsBrandsPage onNavigate={navigate} />;
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <BoardviewsBrandsPage onNavigate={navigate} />
+        </Suspense>
+      );
     }
     if (pathname.startsWith('/boardviews/viewer/')) {
       const boardId = decodeURIComponent(
@@ -170,19 +274,23 @@ export default function App() {
         .map((segment) => decodeURIComponent(segment));
       if (deviceParts.length === 1) {
         return (
-          <BoardviewsDeviceCircuitsPage
-            boardId={deviceParts[0]}
-            onNavigate={navigate}
-          />
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <BoardviewsDeviceCircuitsPage
+              boardId={deviceParts[0]}
+              onNavigate={navigate}
+            />
+          </Suspense>
         );
       }
       if (deviceParts.length >= 3 && deviceParts[1] === 'circuit') {
         return (
-          <BoardviewsCircuitSectionsPage
-            boardId={deviceParts[0]}
-            circuitSlug={deviceParts[2]}
-            onNavigate={navigate}
-          />
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <BoardviewsCircuitSectionsPage
+              boardId={deviceParts[0]}
+              circuitSlug={deviceParts[2]}
+              onNavigate={navigate}
+            />
+          </Suspense>
         );
       }
     }
@@ -194,19 +302,23 @@ export default function App() {
         .map((segment) => decodeURIComponent(segment));
       if (parts.length === 1) {
         return (
-          <BoardviewsBrandModelsPage
-            brandSlug={parts[0]}
-            onNavigate={navigate}
-          />
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <BoardviewsBrandModelsPage
+              brandSlug={parts[0]}
+              onNavigate={navigate}
+            />
+          </Suspense>
         );
       }
       if (parts.length >= 2) {
         return (
-          <BoardviewsModelDetailPage
-            brandSlug={parts[0]}
-            modelSlug={parts[1]}
-            onNavigate={navigate}
-          />
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <BoardviewsModelDetailPage
+              brandSlug={parts[0]}
+              modelSlug={parts[1]}
+              onNavigate={navigate}
+            />
+          </Suspense>
         );
       }
     }

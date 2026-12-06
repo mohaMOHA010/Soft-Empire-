@@ -709,7 +709,12 @@ async function startServer() {
     try {
       const body = req.body ?? {};
       const order = await createStoreOrder(req.dbUser!.id, {
-        serviceId: Number(body.serviceId),
+        serviceId:
+          body.serviceId !== undefined ? Number(body.serviceId) : undefined,
+        catalogServiceId:
+          body.catalogServiceId !== undefined
+            ? Number(body.catalogServiceId)
+            : undefined,
         inputValues: body.inputValues || {},
         paymentMethod: String(body.paymentMethod || 'vodafone_cash'),
         currency: body.currency === 'USD' ? 'USD' : 'EGP',

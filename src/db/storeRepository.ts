@@ -1,4 +1,6 @@
-import { and, asc, desc, eq, gte, ilike, lte, or } from 'drizzle-orm';
+import fs from 'fs';
+import path from 'path';
+import { and, asc, desc, eq, gte, ilike, lte, or, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   orders,
@@ -9,6 +11,52 @@ import {
   wallets,
 } from './schema.ts';
 import { ensureStoreSeeded } from './storeSeed.ts';
+
+const ALLOWED_STORE_PAYMENT_METHODS = new Set([
+  'vodafone_cash',
+  'instapay',
+  'fawry',
+  'card',
+  'wallet',
+]);
+
+interface CatalogInputFieldServer {
+  name: string;
+  type: string;
+  required?: boolean;
+  min?: number | string | null;
+  max?: number | string | null;
+}
+
+interface CatalogServiceServer {
+  id: number;
+  section_id: number;
+  name: string;
+  price_egp: number;
+  price_egp_form_total: number;
+  price_usd: number;
+  input_fields: CatalogInputFieldServer[];
+}
+
+let cachedCatalogServiceMap: Map<number, CatalogServiceServer> | null = null;
+
+function getCatalogServiceById(catalogServiceId: number): CatalogServiceServer | null {
+  if (!cachedCatalogServiceMap) {
+    const filePath = path.resolve(process.cwd(), 'public/data/services-catalog.json');
+    if (!fs.existsSync(filePath)) return null;
+    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8')) as {
+      services?: CatalogServiceServer[];
+    };
+    const map = new Map<number, CatalogServiceServer>();
+    for (const s of raw.services ?? []) {
+      if (Number(s.price_egp) > 0) {
+        map.set(Number(s.id), s);
+      }
+    }
+    cachedCatalogServiceMap = map;
+  }
+  return cachedCatalogServiceMap.get(catalogServiceId) ?? null;
+}
 
 export async function listServiceCategories() {
   try {
@@ -221,7 +269,8 @@ export async function topUpWallet(
 export async function createStoreOrder(
   userId: number,
   input: {
-    serviceId: number;
+    serviceId?: number;
+    catalogServiceId?: number;
     inputValues: Record<string, string>;
     paymentMethod: string;
     currency: 'EGP' | 'USD';
@@ -234,48 +283,133 @@ export async function createStoreOrder(
       throw new Error('يجب الموافقة على إقرار ملكية الجهاز أو التفويض.');
     }
 
-    const service = await getStoreServiceById(input.serviceId);
-    if (!service) {
-      throw new Error('الخدمة المطلوبة غير موجودة.');
-    }
-    if (service.status !== 'available') {
-      throw new Error('هذه الخدمة غير متاحة للطلب حالياً.');
+    if (!ALLOWED_STORE_PAYMENT_METHODS.has(input.paymentMethod)) {
+      throw new Error('وسيلة الدفع المختارة غير مدعومة.');
     }
 
-    let finalPriceEgp = service.priceEgp;
-    let finalPriceUsd = service.priceUsd;
-
-    if (input.selectedPackageLabel) {
-      try {
-        const meta = JSON.parse(service.metadataJson || '{}') as {
-          packages?: Array<{ label: string; priceEgp: number; priceUsd: string }>;
-        };
-        const matchedPkg = meta.packages?.find(
-          (p) => p.label === input.selectedPackageLabel
-        );
-        if (matchedPkg) {
-          finalPriceEgp = matchedPkg.priceEgp;
-          finalPriceUsd = matchedPkg.priceUsd;
+    const sanitizedInputs: Record<string, string> = {};
+    if (input.inputValues && typeof input.inputValues === 'object') {
+      for (const [key, val] of Object.entries(input.inputValues)) {
+        const cleanKey = String(key).trim().slice(0, 120);
+        const cleanVal = String(val ?? '').trim().slice(0, 1000);
+        if (cleanKey && cleanVal) {
+          sanitizedInputs[cleanKey] = cleanVal;
         }
-      } catch {
-        // use base price
+      }
+    }
+
+    let dbServiceId: number | null = null;
+    let serviceName = '';
+    let categorySlug = '';
+    let finalPriceEgp = 0;
+    let finalPriceUsd = '0';
+
+    if (
+      input.catalogServiceId !== undefined &&
+      Number.isInteger(input.catalogServiceId) &&
+      input.catalogServiceId > 0
+    ) {
+      const catSrv = getCatalogServiceById(input.catalogServiceId);
+      if (!catSrv) {
+        throw new Error('الخدمة المطلوبة غير موجودة.');
+      }
+      for (const field of catSrv.input_fields || []) {
+        const val = (sanitizedInputs[field.name] ?? '').trim();
+        if (field.required && !val) {
+          throw new Error(`يرجى تعبئة الحقل المطلوب: ${field.name}`);
+        }
+        if (field.type === 'number' && val !== '') {
+          const num = Number(val);
+          if (!Number.isFinite(num)) {
+            throw new Error(`القيمة المدخلة في ${field.name} غير صالحة.`);
+          }
+          if (
+            field.min !== null &&
+            field.min !== undefined &&
+            field.min !== '' &&
+            num < Number(field.min)
+          ) {
+            throw new Error(`الحد الأدنى لحقل ${field.name} هو ${field.min}.`);
+          }
+          if (
+            field.max !== null &&
+            field.max !== undefined &&
+            field.max !== '' &&
+            num > Number(field.max)
+          ) {
+            throw new Error(`الحد الأقصى لحقل ${field.name} هو ${field.max}.`);
+          }
+        }
+      }
+
+      dbServiceId = null;
+      serviceName = catSrv.name;
+      categorySlug = `section-${catSrv.section_id}`;
+      finalPriceEgp = Math.max(
+        1,
+        Math.ceil(Number(catSrv.price_egp_form_total || catSrv.price_egp))
+      );
+      finalPriceUsd = String(catSrv.price_usd ?? '0');
+      sanitizedInputs.catalogServiceId = String(catSrv.id);
+    } else {
+      if (!input.serviceId || !Number.isInteger(input.serviceId) || input.serviceId <= 0) {
+        throw new Error('الخدمة المطلوبة غير موجودة.');
+      }
+      const service = await getStoreServiceById(input.serviceId);
+      if (!service) {
+        throw new Error('الخدمة المطلوبة غير موجودة.');
+      }
+      if (service.status !== 'available') {
+        throw new Error('هذه الخدمة غير متاحة للطلب حالياً.');
+      }
+
+      dbServiceId = service.id;
+      serviceName = input.selectedPackageLabel
+        ? `${service.name} (${input.selectedPackageLabel})`
+        : service.name;
+      categorySlug = service.categorySlug;
+      finalPriceEgp = service.priceEgp;
+      finalPriceUsd = service.priceUsd;
+
+      if (input.selectedPackageLabel) {
+        try {
+          const meta = JSON.parse(service.metadataJson || '{}') as {
+            packages?: Array<{ label: string; priceEgp: number; priceUsd: string }>;
+          };
+          const matchedPkg = meta.packages?.find(
+            (p) => p.label === input.selectedPackageLabel
+          );
+          if (matchedPkg) {
+            finalPriceEgp = matchedPkg.priceEgp;
+            finalPriceUsd = matchedPkg.priceUsd;
+          }
+        } catch {
+          // use base price
+        }
       }
     }
 
     if (input.paymentMethod === 'wallet') {
       const wallet = await getOrCreateWallet(userId);
-      if (wallet.balanceEgp < finalPriceEgp) {
+      const [deducted] = await db
+        .update(wallets)
+        .set({
+          balanceEgp: sql`${wallets.balanceEgp} - ${finalPriceEgp}`,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(wallets.id, wallet.id),
+            gte(wallets.balanceEgp, finalPriceEgp)
+          )
+        )
+        .returning();
+
+      if (!deducted) {
         throw new Error(
           `رصيد المحفظة غير كافٍ (${wallet.balanceEgp} ج.م). يرجى شحن المحفظة أو اختيار وسيلة دفع أخرى.`
         );
       }
-      await db
-        .update(wallets)
-        .set({
-          balanceEgp: wallet.balanceEgp - finalPriceEgp,
-          updatedAt: new Date(),
-        })
-        .where(eq(wallets.id, wallet.id));
 
       await db.insert(transactions).values({
         walletId: wallet.id,
@@ -283,7 +417,7 @@ export async function createStoreOrder(
         type: 'order_payment',
         amountEgp: -finalPriceEgp,
         paymentMethod: 'wallet',
-        description: `دفع طلب خدمة: ${service.name}`,
+        description: `دفع طلب خدمة: ${serviceName}`,
         status: 'completed',
       });
     }
@@ -297,12 +431,10 @@ export async function createStoreOrder(
       .values({
         orderCode,
         userId,
-        serviceId: service.id,
-        serviceName: input.selectedPackageLabel
-          ? `${service.name} (${input.selectedPackageLabel})`
-          : service.name,
-        categorySlug: service.categorySlug,
-        inputValuesJson: JSON.stringify(input.inputValues || {}),
+        serviceId: dbServiceId,
+        serviceName,
+        categorySlug,
+        inputValuesJson: JSON.stringify(sanitizedInputs),
         paymentMethod: input.paymentMethod,
         currency: input.currency,
         amountEgp: finalPriceEgp,
@@ -320,6 +452,11 @@ export async function createStoreOrder(
       (error.message.includes('الموافقة') ||
         error.message.includes('غير موجودة') ||
         error.message.includes('غير متاحة') ||
+        error.message.includes('غير مدعومة') ||
+        error.message.includes('يرجى تعبئة') ||
+        error.message.includes('الحد الأدنى') ||
+        error.message.includes('الحد الأقصى') ||
+        error.message.includes('غير صالحة') ||
         error.message.includes('رصيد المحفظة'))
     ) {
       throw error;
