@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { apiRequest } from '../../../lib/api';
+import { apiRequest, resolveApiUrl } from '../../../lib/api';
 import { BoardviewUploaderPanel } from './BoardviewUploaderPanel';
 import type {
   AdminBvBoard,
@@ -880,7 +880,9 @@ export function BoardviewsAdminSection({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <img
-                    src={b.logoUrl || `/api/boardviews/assets/brand/${b.slug}.svg`}
+                    src={resolveApiUrl(
+                      b.logoUrl || `/api/boardviews/assets/brand/${b.slug}.svg`
+                    )}
                     alt={b.nameEn}
                     className="h-11 w-11 rounded-xl border border-white/10 object-cover bg-[#05070E]"
                   />

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useInView, useReducedMotion } from 'motion/react';
 import { Cpu } from 'lucide-react';
+import { resolveApiUrl } from '../lib/api';
 
 export function FadeSlideUp({
   children,
@@ -182,7 +183,9 @@ export function ResilientImage({
 }) {
   const [failed, setFailed] = useState(false);
 
-  if (failed || !src) {
+  const resolvedSrc = src ? resolveApiUrl(src) : src;
+
+  if (failed || !resolvedSrc) {
     return (
       <div
         className={`flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#131D36] via-[#0F172A] to-[#1A1438] text-slate-300 ${className}`}
@@ -197,7 +200,7 @@ export function ResilientImage({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       loading={lazy ? 'lazy' : 'eager'}
       decoding="async"

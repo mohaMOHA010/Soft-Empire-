@@ -137,6 +137,43 @@ async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
+  const configuredOrigins = (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin) {
+      const isAllowed =
+        configuredOrigins.includes('*') ||
+        configuredOrigins.includes(origin) ||
+        /^https:\/\/[a-z0-9-]+\.pages\.dev$/i.test(origin) ||
+        /^https:\/\/[a-z0-9-]+\.workers\.dev$/i.test(origin) ||
+        /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+
+      if (isAllowed) {
+        res.setHeader(
+          'Access-Control-Allow-Origin',
+          configuredOrigins.includes('*') ? '*' : origin
+        );
+        res.setHeader('Vary', 'Origin');
+        res.setHeader(
+          'Access-Control-Allow-Methods',
+          'GET,POST,PUT,PATCH,DELETE,OPTIONS'
+        );
+        res.setHeader(
+          'Access-Control-Allow-Headers',
+          'Content-Type, Authorization'
+        );
+      }
+    }
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(204);
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '6mb' }));
 
   app.get('/api/health', (_req, res) => {

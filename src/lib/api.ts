@@ -10,6 +10,19 @@ export class ApiError extends Error {
   }
 }
 
+const rawApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '';
+export const API_BASE_URL = rawApiBase.trim().replace(/\/+$/, '');
+
+export function resolveApiUrl(url: string): string {
+  if (!url || /^https?:\/\//i.test(url) || !API_BASE_URL) {
+    return url;
+  }
+  if (url.startsWith('/api/') || url === '/api' || url === '/sitemap.xml') {
+    return `${API_BASE_URL}${url}`;
+  }
+  return url;
+}
+
 export async function apiRequest<T>(
   url: string,
   options: {
@@ -25,7 +38,7 @@ export async function apiRequest<T>(
     headers.Authorization = `Bearer ${options.token}`;
   }
 
-  const res = await fetch(url, {
+  const res = await fetch(resolveApiUrl(url), {
     method: options.method || 'GET',
     headers,
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,

@@ -9,7 +9,7 @@ import {
   Play,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { apiRequest } from '../lib/api';
+import { apiRequest, resolveApiUrl } from '../lib/api';
 import { Course, DashboardCourseItem, Lesson, LessonResource } from '../types';
 
 export function CoursePlayerPage({
@@ -294,7 +294,7 @@ export function CoursePlayerPage({
                   {resources.map((res, idx) => (
                     <a
                       key={`${res.title}-${idx}`}
-                      href={`/api/resources/download/${activeLesson.id}/${idx}`}
+                      href={resolveApiUrl(`/api/resources/download/${activeLesson.id}/${idx}`)}
                       download
                       className="flex items-center justify-between gap-3 rounded-xl border border-sky-400/20 bg-slate-900/60 px-4 py-3.5 hover:border-cyan-400/50 hover:bg-slate-800/70 transition-colors"
                     >

@@ -11,6 +11,7 @@ import {
   SectionHeader,
   SkeletonCard,
 } from './index';
+import { resolveApiUrl } from '../../lib/api';
 import type { BoardviewBrand, PhoneBoard, PhoneModel } from '../../types';
 
 export type BoardviewsRouteMode =
@@ -52,7 +53,7 @@ export function BoardviewsRouteShell({
     async function loadFoundationCheck() {
       try {
         if (route.kind === 'brands') {
-          const res = await fetch('/api/boardviews/brands');
+          const res = await fetch(resolveApiUrl('/api/boardviews/brands'));
           if (!res.ok) throw new Error('تعذر الاتصال بقاعدة بيانات المخططات');
           const data = (await res.json()) as BoardviewBrand[];
           if (cancelled) return;
@@ -68,7 +69,9 @@ export function BoardviewsRouteShell({
 
         if (route.kind === 'brand') {
           const res = await fetch(
-            `/api/boardviews/brands/${encodeURIComponent(route.brandSlug)}/models`
+            resolveApiUrl(
+              `/api/boardviews/brands/${encodeURIComponent(route.brandSlug)}/models`
+            )
           );
           if (!res.ok) throw new Error('الماركة المطلوبة غير متوفرة');
           const data = (await res.json()) as {
@@ -89,9 +92,11 @@ export function BoardviewsRouteShell({
 
         if (route.kind === 'model') {
           const res = await fetch(
-            `/api/boardviews/brands/${encodeURIComponent(
-              route.brandSlug
-            )}/${encodeURIComponent(route.modelSlug)}`
+            resolveApiUrl(
+              `/api/boardviews/brands/${encodeURIComponent(
+                route.brandSlug
+              )}/${encodeURIComponent(route.modelSlug)}`
+            )
           );
           if (!res.ok) throw new Error('الموديل المطلوب غير متوفر');
           const data = (await res.json()) as {
@@ -113,7 +118,7 @@ export function BoardviewsRouteShell({
         }
 
         const res = await fetch(
-          `/api/boardviews/boards/${encodeURIComponent(route.boardId)}`
+          resolveApiUrl(`/api/boardviews/boards/${encodeURIComponent(route.boardId)}`)
         );
         if (!res.ok) throw new Error('المخطط المطلوب غير متوفر');
         const data = (await res.json()) as {
