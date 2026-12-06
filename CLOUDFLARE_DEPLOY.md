@@ -1,19 +1,16 @@
 # دليل تشغيل ونشر منصة Soft Empire على استضافة Cloudflare
 
-تم تجهيز المشروع للعمل على **Cloudflare Pages** (مع دعم **Cloudflare Pages Functions** و**Wrangler**).
+تم تجهيز المشروع للعمل مباشرة على **Cloudflare Workers + Static Assets** عبر أمر النشر الافتراضي `npx wrangler deploy`.
 
 ---
 
-## 1. إعدادات البناء على Cloudflare Pages
+## 1. إعدادات البناء والنشر في لوحة Cloudflare
 
-عند ربط المستودع (GitHub / GitLab) بلوحة تحكم **Cloudflare Dashboard > Workers & Pages > Create > Pages**:
+- **Build command:** `npm run build` (أو `bun run build`)
+- **Deploy command:** `npx wrangler deploy`
+- **مجلد الإخراج:** `dist` (مضبوط تلقائياً في `wrangler.toml`)
 
-- **Framework preset:** `Vite`
-- **Build command:** `npm run build`
-- **Build output directory:** `dist`
-- **Node.js version (Environment variable):** `NODE_VERSION = 22`
-
-أو عبر سطر الأوامر مباشرة:
+أو للنشر من جهازك مباشرة:
 
 ```bash
 npm run deploy:cf
@@ -23,21 +20,18 @@ npm run deploy:cf
 
 ## 2. ربط الخادم الخلفي وقاعدة البيانات (`/api/*`)
 
-لأن الخادم الخلفي (`server.ts`) يعتمد على Node.js وPostgreSQL وFirebase Admin، تتوفر طريقتان للربط مع Cloudflare Pages:
+لأن الخادم الخلفي (`server.ts`) يعتمد على Node.js وPostgreSQL وFirebase Admin، تتوفر طريقتان للربط:
 
-### الخيار الأول (الموصى به — عبر Cloudflare Pages Functions على نفس الدومين)
-يحتوي المشروع على دالة جاهزة في `functions/api/[[path]].ts` و`functions/sitemap.xml.ts`.
-في إعدادات مشروعك على Cloudflare Pages:
-**Settings > Environment variables** أضف المتغير التالي (لكل من Production و Preview):
+### الخيار الأول (الموصى به — عبر `worker.ts` على نفس الدومين)
+في لوحة Cloudflare > مشروعك > **Settings > Variables and Secrets**، أضف المتغير التالي:
 
 - `BACKEND_API_URL` = رابط خادم Node.js الخاص بك (مثال: `https://your-backend-service.run.app` بدون `/` في النهاية).
 
-بهذه الطريقة يتم تمرير جميع طلبات `/api/*` و`/sitemap.xml` عبر شبكة Cloudflare على نفس الدومين دون مشاكل CORS.
+سيقوم ملف `worker.ts` بتمرير طلبات `/api/*` و`/sitemap.xml` تلقائياً إلى الخادم الخلفي على نفس الدومين، وتقديم باقي الصفحات من `dist` عبر شبكة Cloudflare.
 
 ### الخيار الثاني (الربط المباشر من المتصفح عبر `VITE_API_BASE_URL`)
-إذا أردت أن يتصل المتصفح بالخادم الخلفي مباشرة:
-1. أضف `VITE_API_BASE_URL` = رابط الخادم الخلفي في **Environment variables** على Cloudflare Pages قبل البناء.
-2. الخادم الخلفي (`server.ts`) مهيأ بالفعل لقبول نطاقات `*.pages.dev` و`*.workers.dev` تلقائياً، ويمكنك إضافة دومينك المخصص عبر متغير `CORS_ORIGIN` على الخادم الخلفي (مثال: `https://soft-empire.com,https://www.soft-empire.com`).
+1. أضف `VITE_API_BASE_URL` = رابط الخادم الخلفي في **Build variables** قبل البناء.
+2. الخادم الخلفي (`server.ts`) مهيأ بالفعل لقبول نطاقات `*.workers.dev` و`*.pages.dev` تلقائياً، ويمكنك إضافة دومينك المخصص عبر متغير `CORS_ORIGIN`.
 
 ---
 
@@ -45,4 +39,4 @@ npm run deploy:cf
 
 لكي يعمل تسجيل الدخول بحساب Google على نطاق Cloudflare الخاص بك:
 1. افتح **Firebase Console > Authentication > Settings > Authorized domains**.
-2. أضف نطاق Cloudflare Pages الخاص بك (مثل `soft-empire.pages.dev` والدومين المخصص إن وُجد).
+2. أضف نطاق Cloudflare الخاص بك (مثل `soft-empire.<subdomain>.workers.dev` والدومين المخصص إن وُجد).

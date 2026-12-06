@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "deploy:cf": "npm run build && npx wrangler pages deploy dist"
+    "deploy:cf": "npm run build && npx wrangler deploy"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
