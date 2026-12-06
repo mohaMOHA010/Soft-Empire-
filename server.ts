@@ -102,6 +102,10 @@ import {
   subscribeBoardviewPlan,
   unlockModelWithCredit,
 } from './src/db/boardviewsAccessRepository.ts';
+import {
+  renderBrandSvg,
+  renderModelSvg,
+} from './src/data/boardviewsCatalogData.ts';
 
 dotenv.config();
 
@@ -1598,88 +1602,16 @@ async function startServer() {
   });
 
   app.get('/api/boardviews/assets/brand/:file', (req, res) => {
-    const slug = String(req.params.file || '').replace(/\.svg$/i, '').toLowerCase();
-    const BRAND_SVG_META: Record<string, { word: string; color: string; size: number }> = {
-      samsung: { word: 'SAMSUNG', color: '#2F6BFF', size: 15 },
-      xiaomi: { word: 'MI', color: '#FF6900', size: 28 },
-      oppo: { word: 'oppo', color: '#10B981', size: 22 },
-      realme: { word: 'realme', color: '#F59E0B', size: 18 },
-      infinix: { word: 'Infinix', color: '#22D3EE', size: 18 },
-      tecno: { word: 'TECNO', color: '#3B82F6', size: 17 },
-      vivo: { word: 'vivo', color: '#6366F1', size: 23 },
-      huawei: { word: 'HUAWEI', color: '#EF4444', size: 16 },
-      honor: { word: 'HONOR', color: '#06B6D4', size: 17 },
-      apple: { word: 'Apple', color: '#E2E8F0', size: 20 },
-      motorola: { word: 'M', color: '#8B5CF6', size: 30 },
-      nokia: { word: 'NOKIA', color: '#3B82F6', size: 18 },
-    };
-    const meta = BRAND_SVG_META[slug] ?? {
-      word: slug.toUpperCase().slice(0, 6) || 'BV',
-      color: '#2F6BFF',
-      size: 18,
-    };
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none">
-  <defs>
-    <radialGradient id="g" cx="50%" cy="35%" r="70%">
-      <stop offset="0%" stop-color="${meta.color}" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#0B1120" stop-opacity="0.95"/>
-    </radialGradient>
-  </defs>
-  <rect width="120" height="120" rx="26" fill="url(#g)"/>
-  <rect x="1" y="1" width="118" height="118" rx="25" stroke="${meta.color}" stroke-opacity="0.38" stroke-width="1.5"/>
-  <path d="M16 34H36L44 26H76L84 34H104M16 86H34L42 94H78L86 86H104" stroke="${meta.color}" stroke-opacity="0.45" stroke-width="1.5"/>
-  <circle cx="36" cy="34" r="2.5" fill="${meta.color}"/>
-  <circle cx="84" cy="86" r="2.5" fill="${meta.color}"/>
-  <text x="60" y="66" text-anchor="middle" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="${meta.size}" font-weight="800" letter-spacing="0.8">${meta.word}</text>
-</svg>`;
+    const svg = renderBrandSvg(String(req.params.file || ''));
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
     res.send(svg);
   });
 
   app.get('/api/boardviews/assets/model/:brand/:file', (req, res) => {
-    const brandSlug = String(req.params.brand || '').toLowerCase();
-    const modelSlug = String(req.params.file || '').replace(/\.svg$/i, '').toUpperCase().slice(0, 22);
-    const BRAND_COLORS: Record<string, string> = {
-      samsung: '#2F6BFF',
-      xiaomi: '#FF6900',
-      oppo: '#10B981',
-      realme: '#F59E0B',
-      infinix: '#22D3EE',
-      tecno: '#3B82F6',
-      vivo: '#6366F1',
-      huawei: '#EF4444',
-      honor: '#06B6D4',
-      apple: '#94A3B8',
-      motorola: '#8B5CF6',
-      nokia: '#2563EB',
-    };
-    const accent = BRAND_COLORS[brandSlug] ?? '#2F6BFF';
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="360" height="220" viewBox="0 0 360 220" fill="none">
-  <defs>
-    <radialGradient id="mg" cx="50%" cy="35%" r="65%">
-      <stop offset="0%" stop-color="${accent}" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#0B1120" stop-opacity="1"/>
-    </radialGradient>
-  </defs>
-  <rect width="360" height="220" rx="18" fill="url(#mg)"/>
-  <!-- Phone chassis silhouette -->
-  <rect x="34" y="24" width="102" height="172" rx="18" fill="#0F172A" stroke="${accent}" stroke-opacity="0.5" stroke-width="1.5"/>
-  <rect x="42" y="34" width="86" height="152" rx="12" fill="#131F38"/>
-  <circle cx="85" cy="44" r="2.5" fill="#22D3EE" fill-opacity="0.8"/>
-  <rect x="52" y="56" width="34" height="34" rx="8" fill="#0B1120" stroke="#22D3EE" stroke-opacity="0.45"/>
-  <circle cx="62" cy="66" r="5" fill="#1E293B" stroke="${accent}" stroke-width="1.2"/>
-  <circle cx="76" cy="78" r="5" fill="#1E293B" stroke="#22D3EE" stroke-width="1.2"/>
-  <!-- Logic Board PCB Preview -->
-  <rect x="156" y="32" width="170" height="132" rx="12" fill="#0F192E" stroke="#22D3EE" stroke-opacity="0.3"/>
-  <rect x="172" y="48" width="54" height="54" rx="7" fill="#172544" stroke="${accent}" stroke-opacity="0.65"/>
-  <rect x="183" y="59" width="32" height="32" rx="4" fill="#0B1120" stroke="#22D3EE" stroke-opacity="0.4"/>
-  <rect x="242" y="48" width="66" height="24" rx="5" fill="#172544" stroke="#22D3EE" stroke-opacity="0.4"/>
-  <rect x="242" y="80" width="44" height="22" rx="5" fill="#172544" stroke="${accent}" stroke-opacity="0.45"/>
-  <path d="M226 60H242M226 90H242M199 102V132H296" stroke="#22D3EE" stroke-opacity="0.6" stroke-width="1.5"/>
-  <circle cx="296" cy="132" r="3" fill="#22D3EE"/>
-  <circle cx="199" cy="132" r="2.5" fill="${accent}"/>
-  <text x="241" y="186" text-anchor="middle" fill="#94A3B8" font-family="monospace" font-size="11">${brandSlug.toUpperCase()} · ${modelSlug}</text>
-</svg>`;
+    const svg = renderModelSvg(
+      String(req.params.brand || ''),
+      String(req.params.file || '')
+    );
     res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
     res.send(svg);
   });

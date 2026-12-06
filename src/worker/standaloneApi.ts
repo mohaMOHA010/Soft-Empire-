@@ -1,0 +1,2192 @@
+import {
+  BRAND_SEEDS,
+  buildLessonSeeds,
+  buildServerServiceSeeds,
+  COURSE_SEEDS,
+} from '../data/catalogData.ts';
+import {
+  buildStoreServiceSeeds,
+  STORE_CATEGORY_SEEDS,
+} from '../data/storeCatalogData.ts';
+import {
+  ALLOWED_PAYMENT_METHODS,
+  BOARDVIEW_CREDIT_PACKS,
+  BOARDVIEW_PLANS,
+  BRAND_META_SEEDS,
+  deriveHardwareSpecs,
+  EGYPT_POPULAR_SLUGS,
+  extractModelInfo,
+  FEATURED_REPAIR_SLUGS,
+  FREE_DAILY_VIEW_LIMIT,
+  isAllowedPaymentMethod,
+  MODELS_BY_BRAND,
+  renderBrandSvg,
+  renderModelSvg,
+} from '../data/boardviewsCatalogData.ts';
+import { buildConnectivityDocumentFromSeed } from '../data/a15ConnectivityData.ts';
+import {
+  CIRCUIT_CATEGORIES,
+  computeOrthogonalNetTraces,
+} from '../lib/boardviewConnectivity.ts';
+import type {
+  BoardCircuitMeta,
+  BoardviewDocument,
+  CircuitSectionCard,
+} from '../types/boardview.ts';
+import {
+  type VerifiedEdgeUser,
+  verifyFirebaseBearerToken,
+} from './firebaseJwt.ts';
+
+interface CourseRecord {
+  id: number;
+  slug: string;
+  title: string;
+  category: string;
+  shortDesc: string;
+  description: string;
+  duration: string;
+  level: string;
+  price: number;
+  currency: string;
+  instructorName: string;
+  instructorTitle: string;
+  imageUrl: string;
+  isFeatured: boolean;
+  sortOrder: number;
+  createdAt: string;
+}
+
+interface LessonRecord {
+  id: number;
+  courseId: number;
+  title: string;
+  description: string;
+  durationMinutes: number;
+  sortOrder: number;
+  videoUrl: string;
+  isFreePreview: boolean;
+  resourcesJson: string;
+}
+
+interface BrandRecord {
+  id: number;
+  slug: string;
+  name: string;
+  nameAr: string;
+  nameEn: string;
+  logoUrl: string;
+  tagline: string;
+  accentColor: string;
+  sortOrder: number;
+}
+
+interface ServerServiceRecord {
+  id: number;
+  brandId: number;
+  name: string;
+  description: string;
+  serviceType: string;
+  priceLabel: string;
+  deliveryTime: string;
+  isPopular: boolean;
+}
+
+interface StoreCategoryRecord {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  iconName: string;
+  accentColor: string;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+interface StoreServiceRecord {
+  id: number;
+  categoryId: number;
+  brandId: number | null;
+  brandName: string;
+  name: string;
+  shortDesc: string;
+  fullDesc: string;
+  serviceType: string;
+  priceEgp: number;
+  priceUsd: string;
+  deliveryTime: string;
+  deliveryMinutes: number;
+  status: string;
+  isPopular: boolean;
+  requirementsJson: string;
+  notes: string;
+  faqJson: string;
+  metadataJson: string;
+}
+
+interface BvModelRecord {
+  id: number;
+  brandId: number;
+  name: string;
+  slug: string;
+  series: string;
+  year: number;
+  imageUrl: string;
+  chipset: string;
+  boardsCount: number;
+  isPublished: boolean;
+  updatedAt: string;
+}
+
+interface BvBoardRecord {
+  id: number;
+  modelId: number;
+  boardVersion: string;
+  sideViews: string;
+  status: string;
+  accessLevel: string;
+  dataUrl: string;
+  boardJson: string;
+  sourceFormat: string;
+  componentsCount: number;
+  netsCount: number;
+  isPublished: boolean;
+  updatedAt: string;
+}
+
+interface BvNoteRecord {
+  id: number;
+  modelId: number;
+  userId: number | null;
+  authorName: string;
+  authorRole: string;
+  pinTag: string;
+  title: string;
+  content: string;
+  createdAt: string;
+}
+
+const nowIso = '2026-03-01T10:00:00.000Z';
+
+function buildInitialCatalog() {
+  const courses: CourseRecord[] = COURSE_SEEDS.map((c, idx) => ({
+    ...c,
+    id: idx + 1,
+    createdAt: nowIso,
+  }));
+  const courseBySlug = new Map(courses.map((c) => [c.slug, c.id]));
+
+  const lessons: LessonRecord[] = buildLessonSeeds(courseBySlug).map((l, idx) => ({
+    ...l,
+    id: idx + 1,
+  }));
+
+  const brandMetaBySlug = new Map(BRAND_META_SEEDS.map((b) => [b.slug, b]));
+  const brands: BrandRecord[] = BRAND_SEEDS.map((b, idx) => {
+    const meta = brandMetaBySlug.get(b.slug);
+    return {
+      id: idx + 1,
+      slug: b.slug,
+      name: b.name,
+      nameAr: b.nameAr,
+      nameEn: meta?.nameEn || b.name,
+      logoUrl: meta?.logoUrl || `/api/boardviews/assets/brand/${b.slug}.svg`,
+      tagline: meta?.tagline || b.tagline,
+      accentColor: b.accentColor,
+      sortOrder: b.sortOrder,
+    };
+  });
+
+  const brandIdBySlug = new Map(brands.map((b) => [b.slug, b.id]));
+  const brandIdByName = new Map(brands.map((b) => [b.name.toLowerCase(), b.id]));
+
+  const serverServices: ServerServiceRecord[] = buildServerServiceSeeds(brandIdBySlug).map(
+    (s, idx) => ({
+      ...s,
+      id: idx + 1,
+    })
+  );
+
+  const storeCategories: StoreCategoryRecord[] = STORE_CATEGORY_SEEDS.map((c, idx) => ({
+    ...c,
+    id: idx + 1,
+  }));
+  const catIdBySlug = new Map(storeCategories.map((c) => [c.slug, c.id]));
+
+  const storeServices: StoreServiceRecord[] = buildStoreServiceSeeds(
+    catIdBySlug,
+    brandIdByName
+  ).map((s, idx) => ({
+    ...s,
+    id: idx + 1,
+  }));
+
+  const bvModels: BvModelRecord[] = [];
+  const bvBoards: BvBoardRecord[] = [];
+  let modelIdSeq = 1;
+  let boardIdSeq = 1;
+
+  for (const [brandSlug, modelSeeds] of Object.entries(MODELS_BY_BRAND)) {
+    const brandId = brandIdBySlug.get(brandSlug);
+    if (!brandId) continue;
+
+    for (const ms of modelSeeds) {
+      const mId = modelIdSeq++;
+      bvModels.push({
+        id: mId,
+        brandId,
+        name: ms.name,
+        slug: ms.slug,
+        series: ms.series,
+        year: ms.year,
+        imageUrl: `/api/boardviews/assets/model/${brandSlug}/${ms.slug}.svg`,
+        chipset: ms.chipset,
+        boardsCount: ms.boardsCount,
+        isPublished: true,
+        updatedAt: nowIso,
+      });
+
+      bvBoards.push({
+        id: boardIdSeq++,
+        modelId: mId,
+        boardVersion:
+          brandSlug === 'apple'
+            ? 'Logic Board Upper + Lower (Rev A)'
+            : 'Main Board Rev 1.0',
+        sideViews: JSON.stringify(['top', 'bottom']),
+        status: ms.status ?? 'available',
+        accessLevel: ms.accessLevel ?? 'free',
+        dataUrl: `/api/boardviews/data/${brandSlug}/${ms.slug}/main-rev1.json`,
+        boardJson: '',
+        sourceFormat: 'connectivity_v2',
+        componentsCount: 28,
+        netsCount: 48,
+        isPublished: true,
+        updatedAt: nowIso,
+      });
+
+      if (ms.boardsCount >= 2) {
+        bvBoards.push({
+          id: boardIdSeq++,
+          modelId: mId,
+          boardVersion:
+            brandSlug === 'apple'
+              ? 'RF / Interposer Layer (Rev B)'
+              : 'Sub / Charging Board Rev 1.0',
+          sideViews: JSON.stringify(['top', 'bottom']),
+          status: ms.status ?? 'available',
+          accessLevel: ms.accessLevel === 'vip' ? 'vip' : 'free',
+          dataUrl: `/api/boardviews/data/${brandSlug}/${ms.slug}/sub-rev1.json`,
+          boardJson: '',
+          sourceFormat: 'connectivity_v2',
+          componentsCount: 28,
+          netsCount: 48,
+          isPublished: true,
+          updatedAt: nowIso,
+        });
+      }
+    }
+  }
+
+  return {
+    courses,
+    lessons,
+    brands,
+    serverServices,
+    storeCategories,
+    storeServices,
+    bvModels,
+    bvBoards,
+  };
+}
+
+const catalog = buildInitialCatalog();
+
+// Lightweight isolate state for interactive sessions
+const userProfiles = new Map<string, VerifiedEdgeUser>();
+const userEnrollments = new Map<number, Array<{ id: number; userId: number; courseId: number; status: string; enrolledAt: string }>>();
+const userProgress = new Map<number, Array<{ userId: number; courseId: number; lessonId: number; completed: boolean; completedAt: string }>>();
+const userWallets = new Map<number, { wallet: { id: number; userId: number; balanceEgp: number; updatedAt: string }; transactions: Array<Record<string, unknown>> }>();
+const userOrders = new Map<number, Array<Record<string, unknown>>>();
+const userFavorites = new Map<number, Array<{ id: number; userId: number; modelId: number; boardId: number | null; createdAt: string }>>();
+const userRecentViews = new Map<number, Array<{ id: number; userId: number; modelId: number; boardId: number | null; viewedAt: string }>>();
+const modelNotesMap = new Map<number, BvNoteRecord[]>();
+const dailyViewsByKey = new Map<string, Set<number>>();
+const userSubsMap = new Map<number, Array<Record<string, unknown>>>();
+const userCreditsMap = new Map<number, number>();
+const userCreditPurchasesMap = new Map<number, Array<Record<string, unknown>>>();
+const userModelUnlocksMap = new Map<number, Array<{ id: number; modelId: number; creditsSpent: number; unlockedAt: string }>>();
+const contactMessagesList: Array<Record<string, unknown>> = [];
+
+let seqCounter = 5000;
+function nextSeqId() {
+  seqCounter += 1;
+  return seqCounter;
+}
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
+function textResponse(body: string, contentType: string, status = 200, extraHeaders?: Record<string, string>): Response {
+  return new Response(body, {
+    status,
+    headers: {
+      'Content-Type': contentType,
+      ...(extraHeaders || {}),
+    },
+  });
+}
+
+async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const raw = await request.json();
+    return raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function getViewerKey(request: Request, user: VerifiedEdgeUser | null): string {
+  if (user) return `u:${user.id}`;
+  const ip =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'guest';
+  return `g:${ip}`;
+}
+
+function getOrSyncEdgeUser(verified: VerifiedEdgeUser): VerifiedEdgeUser {
+  const existing = userProfiles.get(verified.uid);
+  if (existing) {
+    existing.email = verified.email;
+    existing.role = verified.role;
+    return existing;
+  }
+  userProfiles.set(verified.uid, verified);
+  return verified;
+}
+
+function getOrCreateEdgeWallet(userId: number) {
+  let entry = userWallets.get(userId);
+  if (!entry) {
+    entry = {
+      wallet: {
+        id: userId,
+        userId,
+        balanceEgp: 0,
+        updatedAt: new Date().toISOString(),
+      },
+      transactions: [],
+    };
+    userWallets.set(userId, entry);
+  }
+  return entry;
+}
+
+function getSeededNotesForModel(model: BvModelRecord): BvNoteRecord[] {
+  const existing = modelNotesMap.get(model.id);
+  if (existing && existing.length > 0) return existing;
+
+  const brand = catalog.brands.find((b) => b.id === model.brandId);
+  const { displayName, modelNumber } = extractModelInfo(model.name, model.slug);
+  const specs = deriveHardwareSpecs(
+    brand?.slug || 'samsung',
+    model.chipset,
+    model.year,
+    modelNumber
+  );
+
+  const seeded: BvNoteRecord[] = [
+    {
+      id: model.id * 10 + 1,
+      modelId: model.id,
+      userId: null,
+      authorName: 'م. أحمد الشافعي',
+      authorRole: 'محاضر هارد وير معتمد',
+      pinTag: 'PMIC / الباور',
+      title: `ممانعة خط التغذية الرئيسي على ${displayName}`,
+      content: `عند توقف الجهاز عن الإقلاع بسحبة ثابتة 60mA على الباور سبلاي، افحص خط التغذية المغذي من ${specs.pmic} وتأكد من عدم وجود تسريب في مكثفات خط VPH_PWR بجوار المعالج.`,
+      createdAt: nowIso,
+    },
+    {
+      id: model.id * 10 + 2,
+      modelId: model.id,
+      userId: null,
+      authorName: 'م. كريم عبد الرحمن',
+      authorRole: 'خبير تشخيص البوردة',
+      pinTag: 'الشحن والبيانات',
+      title: 'مسار الشحن السريع وخطوط USB D+/D-',
+      content: `في أعطال الشحن البطئ أو عدم تعرف الكمبيوتر، راجع مقاومات التوالي على مسار البيانات وفحص منظم ${specs.chargingIc} قبل استبدال فلاتة الشحن.`,
+      createdAt: nowIso,
+    },
+  ];
+  modelNotesMap.set(model.id, seeded);
+  return seeded;
+}
+
+function getEdgeAccessStatus(user: VerifiedEdgeUser | null, viewerKey: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  const dailyKey = `${viewerKey}:${today}`;
+  const viewedSet = dailyViewsByKey.get(dailyKey) ?? new Set<number>();
+  const viewedBoardIdsToday = Array.from(viewedSet);
+  const usedToday = viewedBoardIdsToday.length;
+
+  const isAdmin = user?.role === 'admin';
+  let activeSubscription: {
+    id: number;
+    planCode: string;
+    planName: string;
+    priceEgp: number;
+    paymentMethod: string;
+    paymentReference: string;
+    status: string;
+    startsAt: string;
+    expiresAt: string;
+    daysRemaining: number;
+  } | null = null;
+
+  let creditsBalance = 0;
+  let unlockedModelIds: number[] = [];
+
+  if (user) {
+    const subs = userSubsMap.get(user.id) ?? [];
+    const active = subs.find(
+      (s) => s.status === 'active' && new Date(String(s.expiresAt)).getTime() > Date.now()
+    );
+    if (active) {
+      const diff = new Date(String(active.expiresAt)).getTime() - Date.now();
+      activeSubscription = {
+        id: Number(active.id),
+        planCode: String(active.planCode),
+        planName: String(active.planName),
+        priceEgp: Number(active.priceEgp),
+        paymentMethod: String(active.paymentMethod),
+        paymentReference: String(active.paymentReference),
+        status: String(active.status),
+        startsAt: String(active.startsAt),
+        expiresAt: String(active.expiresAt),
+        daysRemaining: Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24))),
+      };
+    }
+    creditsBalance = userCreditsMap.get(user.id) ?? 0;
+    unlockedModelIds = (userModelUnlocksMap.get(user.id) ?? []).map((u) => u.modelId);
+  }
+
+  const hasUnlimitedDaily = isAdmin || Boolean(activeSubscription);
+
+  return {
+    isAuthenticated: Boolean(user),
+    isAdmin,
+    dailyLimit: FREE_DAILY_VIEW_LIMIT,
+    usedToday,
+    remainingToday: hasUnlimitedDaily
+      ? FREE_DAILY_VIEW_LIMIT
+      : Math.max(0, FREE_DAILY_VIEW_LIMIT - usedToday),
+    hasUnlimitedDaily,
+    activeSubscription,
+    creditsBalance,
+    unlockedModelIds,
+    viewedBoardIdsToday,
+    dailyKey,
+  };
+}
+
+function buildEdgeConnectivityDoc(board: BvBoardRecord, model: BvModelRecord, brand: BrandRecord): BoardviewDocument {
+  if (board.boardJson) {
+    try {
+      const parsed = JSON.parse(board.boardJson) as BoardviewDocument;
+      if (parsed && Array.isArray(parsed.components)) {
+        return parsed;
+      }
+    } catch {
+      // fall through to seed generator
+    }
+  }
+  const info = extractModelInfo(model.name, model.slug);
+  return buildConnectivityDocumentFromSeed({
+    boardId: board.id,
+    brandName: brand.nameEn || brand.name,
+    brandSlug: brand.slug,
+    modelName: info.displayName,
+    modelSlug: model.slug,
+    boardVersion: board.boardVersion,
+  });
+}
+
+function buildDynamicSitemapXml(origin: string): string {
+  const today = new Date().toISOString().slice(0, 10);
+  const urls: Array<{ loc: string; priority: string; changefreq: string; lastmod?: string }> = [
+    { loc: `${origin}/`, priority: '1.0', changefreq: 'daily', lastmod: today },
+    { loc: `${origin}/courses`, priority: '0.9', changefreq: 'weekly', lastmod: today },
+    { loc: `${origin}/services`, priority: '0.9', changefreq: 'weekly', lastmod: today },
+    { loc: `${origin}/servers`, priority: '0.8', changefreq: 'weekly', lastmod: today },
+    { loc: `${origin}/boardviews`, priority: '0.95', changefreq: 'daily', lastmod: today },
+    { loc: `${origin}/about`, priority: '0.6', changefreq: 'monthly' },
+    { loc: `${origin}/contact`, priority: '0.6', changefreq: 'monthly' },
+  ];
+
+  for (const c of catalog.courses) {
+    urls.push({ loc: `${origin}/courses/${c.slug}`, priority: '0.85', changefreq: 'weekly' });
+  }
+  for (const cat of catalog.storeCategories.filter((c) => c.isActive)) {
+    urls.push({ loc: `${origin}/services/${cat.slug}`, priority: '0.8', changefreq: 'weekly' });
+  }
+  const brandSlugById = new Map(catalog.brands.map((b) => [b.id, b.slug]));
+  for (const b of catalog.brands) {
+    urls.push({
+      loc: `${origin}/boardviews/${b.slug}`,
+      priority: '0.9',
+      changefreq: 'daily',
+      lastmod: today,
+    });
+  }
+  for (const m of catalog.bvModels.filter((m) => m.isPublished)) {
+    const bSlug = brandSlugById.get(m.brandId);
+    if (!bSlug) continue;
+    urls.push({
+      loc: `${origin}/boardviews/${bSlug}/${m.slug}`,
+      priority: '0.8',
+      changefreq: 'weekly',
+      lastmod: m.updatedAt.slice(0, 10),
+    });
+  }
+
+  const escapeXml = (str: string) =>
+    str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+    .map(
+      (u) =>
+        `  <url>\n    <loc>${escapeXml(u.loc)}</loc>\n${
+          u.lastmod ? `    <lastmod>${u.lastmod}</lastmod>\n` : ''
+        }    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`
+    )
+    .join('\n')}\n</urlset>`;
+}
+
+export async function handleStandaloneApi(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method.toUpperCase();
+
+  if (method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      },
+    });
+  }
+
+  if (path === '/robots.txt' && method === 'GET') {
+    return textResponse(
+      [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /admin',
+        'Disallow: /api/',
+        `Sitemap: ${url.origin}/sitemap.xml`,
+      ].join('\n'),
+      'text/plain; charset=utf-8'
+    );
+  }
+
+  if (path === '/sitemap.xml' && method === 'GET') {
+    return textResponse(
+      buildDynamicSitemapXml(url.origin),
+      'application/xml; charset=utf-8'
+    );
+  }
+
+  // Health check
+  if (path === '/api/health' && method === 'GET') {
+    return jsonResponse({ ok: true, brand: 'Soft Empire', mode: 'cloudflare-worker' });
+  }
+
+  // SVG & Board JSON Assets
+  const brandSvgMatch = path.match(/^\/api\/boardviews\/assets\/brand\/([^/]+)$/);
+  if (brandSvgMatch && method === 'GET') {
+    return textResponse(
+      renderBrandSvg(decodeURIComponent(brandSvgMatch[1])),
+      'image/svg+xml; charset=utf-8',
+      200,
+      { 'Cache-Control': 'public, max-age=86400' }
+    );
+  }
+
+  const modelSvgMatch = path.match(/^\/api\/boardviews\/assets\/model\/([^/]+)\/([^/]+)$/);
+  if (modelSvgMatch && method === 'GET') {
+    return textResponse(
+      renderModelSvg(
+        decodeURIComponent(modelSvgMatch[1]),
+        decodeURIComponent(modelSvgMatch[2])
+      ),
+      'image/svg+xml; charset=utf-8',
+      200,
+      { 'Cache-Control': 'public, max-age=86400' }
+    );
+  }
+
+  const boardDataMatch = path.match(/^\/api\/boardviews\/data\/([^/]+)\/([^/]+)\/([^/]+)$/);
+  if (boardDataMatch && method === 'GET') {
+    return jsonResponse({
+      brand: decodeURIComponent(boardDataMatch[1]),
+      model: decodeURIComponent(boardDataMatch[2]),
+      board: decodeURIComponent(boardDataMatch[3]).replace(/\.json$/i, ''),
+      layers: ['top', 'bottom', 'rails'],
+      railsCount: 42,
+      testPointsCount: 18,
+      readyForViewer: true,
+    });
+  }
+
+  // Public Courses
+  if (path === '/api/courses' && method === 'GET') {
+    const search = (url.searchParams.get('search') || '').trim().toLowerCase();
+    const category = url.searchParams.get('category') || 'all';
+    const filtered = catalog.courses
+      .filter((c) => (category === 'all' ? true : c.category === category))
+      .filter((c) =>
+        !search
+          ? true
+          : c.title.toLowerCase().includes(search) ||
+            c.shortDesc.toLowerCase().includes(search)
+      )
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+
+    const data = filtered.map((course) => {
+      const courseLessons = catalog.lessons.filter((l) => l.courseId === course.id);
+      return {
+        ...course,
+        lessonsCount: courseLessons.length,
+        totalMinutes: courseLessons.reduce((acc, item) => acc + item.durationMinutes, 0),
+      };
+    });
+    return jsonResponse(data);
+  }
+
+  const courseSlugMatch = path.match(/^\/api\/courses\/([^/]+)$/);
+  if (courseSlugMatch && method === 'GET') {
+    const slug = decodeURIComponent(courseSlugMatch[1]);
+    const course = catalog.courses.find((c) => c.slug === slug);
+    if (!course) {
+      return jsonResponse({ error: 'الكورس غير موجود' }, 404);
+    }
+    const courseLessons = catalog.lessons
+      .filter((l) => l.courseId === course.id)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    return jsonResponse({ ...course, lessons: courseLessons });
+  }
+
+  const downloadMatch = path.match(/^\/api\/resources\/download\/(\d+)\/(\d+)$/);
+  if (downloadMatch && method === 'GET') {
+    const lessonId = Number(downloadMatch[1]);
+    const index = Number(downloadMatch[2]);
+    const lesson = catalog.lessons.find((l) => l.id === lessonId);
+    if (!lesson) return jsonResponse({ error: 'الدرس غير موجود' }, 404);
+    let parsed: Array<{ title: string; fileType: string; size: string }> = [];
+    try {
+      parsed = JSON.parse(lesson.resourcesJson || '[]');
+    } catch {
+      parsed = [];
+    }
+    const resource = parsed[index];
+    if (!resource) return jsonResponse({ error: 'الملف المرفق غير موجود' }, 404);
+
+    const content = [
+      '====================================================',
+      'Soft Empire (إمبراطورية السوفت) - ملف تدريبي مرفق',
+      '====================================================',
+      `عنوان الدرس: ${lesson.title}`,
+      `عنوان الملف: ${resource.title}`,
+      `المدة المقدرة للدرس: ${lesson.durationMinutes} دقيقة`,
+      '',
+      'ملخص المحتوى العملي:',
+      lesson.description,
+      '',
+      'ملاحظات تطبيقية للطالب:',
+      '1. تأكد من استخدام كابل بيانات أصلي ومصدر طاقة مستقر قبل البدء.',
+      '2. خذ نسخة احتياطية كاملة لملفات الشبكة والبيانات المهمة قبل أي تعديل برمجي.',
+      '3. راجع قياسات الممانعة أو رمز الحماية Binary قبل تنفيذ العملية.',
+      '4. للدعم الفني المباشر تواصل مع فريق التدريب عبر واتساب Soft Empire (إمبراطورية السوفت).',
+      '====================================================',
+    ].join('\n');
+
+    return textResponse(content, 'text/plain; charset=utf-8', 200, {
+      'Content-Disposition': `attachment; filename="soft-empire-lesson-${lessonId}-file-${index + 1}.txt"`,
+    });
+  }
+
+  // Public Brands & Servers
+  if (path === '/api/brands' && method === 'GET') {
+    const sorted = [...catalog.brands].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.id - b.id
+    );
+    const data = sorted.map((b) => ({
+      ...b,
+      servicesCount: catalog.serverServices.filter((s) => s.brandId === b.id).length,
+    }));
+    return jsonResponse(data);
+  }
+
+  const brandSlugMatch = path.match(/^\/api\/brands\/([^/]+)$/);
+  if (brandSlugMatch && method === 'GET') {
+    const slug = decodeURIComponent(brandSlugMatch[1]);
+    const brand = catalog.brands.find((b) => b.slug === slug);
+    if (!brand) return jsonResponse({ error: 'الماركة غير موجودة' }, 404);
+    const services = catalog.serverServices
+      .filter((s) => s.brandId === brand.id)
+      .sort((a, b) => Number(b.isPopular) - Number(a.isPopular) || a.id - b.id);
+    return jsonResponse({ ...brand, services });
+  }
+
+  if (path === '/api/servers' && method === 'GET') {
+    const brandSlug = url.searchParams.get('brand') || 'all';
+    const serviceType = url.searchParams.get('type') || 'all';
+    const search = (url.searchParams.get('search') || '').trim().toLowerCase();
+
+    const brandById = new Map(catalog.brands.map((b) => [b.id, b]));
+    const brandBySlug = new Map(catalog.brands.map((b) => [b.slug, b]));
+
+    let rows = [...catalog.serverServices];
+    if (brandSlug !== 'all') {
+      const target = brandBySlug.get(brandSlug);
+      if (!target) return jsonResponse([]);
+      rows = rows.filter((s) => s.brandId === target.id);
+    }
+    if (serviceType !== 'all') {
+      rows = rows.filter((s) => s.serviceType === serviceType);
+    }
+    if (search) {
+      rows = rows.filter(
+        (s) =>
+          s.name.toLowerCase().includes(search) ||
+          s.description.toLowerCase().includes(search)
+      );
+    }
+    rows.sort((a, b) => Number(b.isPopular) - Number(a.isPopular) || a.id - b.id);
+
+    return jsonResponse(
+      rows.map((row) => {
+        const brand = brandById.get(row.brandId);
+        return {
+          ...row,
+          brandName: brand?.name ?? '',
+          brandNameAr: brand?.nameAr ?? '',
+          brandSlug: brand?.slug ?? '',
+          brandAccent: brand?.accentColor ?? '#2F6BFF',
+        };
+      })
+    );
+  }
+
+  // Contact form
+  if (path === '/api/contact' && method === 'POST') {
+    const body = await readJsonBody(request);
+    const name = String(body.name || '').trim();
+    const phone = String(body.phone || '').trim();
+    const subject = String(body.subject || '').trim();
+    const message = String(body.message || '').trim();
+    if (!name || !phone || !subject || !message) {
+      return jsonResponse(
+        { error: 'يرجى استكمال الاسم ورقم الهاتف والموضوع والرسالة' },
+        400
+      );
+    }
+    const created = {
+      id: nextSeqId(),
+      name,
+      phone,
+      email: body.email ? String(body.email).trim() : '',
+      subject,
+      message,
+      createdAt: new Date().toISOString(),
+    };
+    contactMessagesList.unshift(created);
+    return jsonResponse(created, 201);
+  }
+
+  // Public Store Catalog
+  if (path === '/api/store/categories' && method === 'GET') {
+    const cats = [...catalog.storeCategories].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.id - b.id
+    );
+    return jsonResponse(
+      cats.map((c) => ({
+        ...c,
+        servicesCount: catalog.storeServices.filter((s) => s.categoryId === c.id).length,
+      }))
+    );
+  }
+
+  if (path === '/api/store/services' && method === 'GET') {
+    const categorySlug = url.searchParams.get('category') || 'all';
+    const brand = (url.searchParams.get('brand') || 'all').trim().toLowerCase();
+    const serviceType = url.searchParams.get('type') || 'all';
+    const minPriceRaw = url.searchParams.get('minPrice');
+    const maxPriceRaw = url.searchParams.get('maxPrice');
+    const minPrice = minPriceRaw !== null && minPriceRaw !== '' ? Number(minPriceRaw) : undefined;
+    const maxPrice = maxPriceRaw !== null && maxPriceRaw !== '' ? Number(maxPriceRaw) : undefined;
+    const delivery = url.searchParams.get('delivery') || 'all';
+    const sort = url.searchParams.get('sort') || 'popular';
+    const search = (url.searchParams.get('search') || '').trim().toLowerCase();
+
+    const catBySlug = new Map(catalog.storeCategories.map((c) => [c.slug, c]));
+    const catById = new Map(catalog.storeCategories.map((c) => [c.id, c]));
+
+    let rows = [...catalog.storeServices];
+    if (categorySlug !== 'all') {
+      const cat = catBySlug.get(categorySlug);
+      if (!cat) return jsonResponse([]);
+      rows = rows.filter((s) => s.categoryId === cat.id);
+    }
+    if (brand !== 'all') {
+      rows = rows.filter((s) => s.brandName.toLowerCase().includes(brand));
+    }
+    if (serviceType !== 'all') {
+      rows = rows.filter((s) => s.serviceType === serviceType);
+    }
+    if (minPrice !== undefined && !Number.isNaN(minPrice)) {
+      rows = rows.filter((s) => s.priceEgp >= minPrice);
+    }
+    if (maxPrice !== undefined && !Number.isNaN(maxPrice)) {
+      rows = rows.filter((s) => s.priceEgp <= maxPrice);
+    }
+    if (delivery === 'instant') {
+      rows = rows.filter((s) => s.deliveryMinutes <= 15);
+    } else if (delivery === 'fast') {
+      rows = rows.filter((s) => s.deliveryMinutes <= 360);
+    }
+    if (search) {
+      rows = rows.filter(
+        (s) =>
+          s.name.toLowerCase().includes(search) ||
+          s.shortDesc.toLowerCase().includes(search) ||
+          s.brandName.toLowerCase().includes(search)
+      );
+    }
+
+    rows.sort((a, b) => {
+      if (sort === 'cheapest') return a.priceEgp - b.priceEgp || a.id - b.id;
+      if (sort === 'fastest') return a.deliveryMinutes - b.deliveryMinutes || a.id - b.id;
+      return Number(b.isPopular) - Number(a.isPopular) || a.id - b.id;
+    });
+
+    return jsonResponse(
+      rows.map((row) => {
+        const cat = catById.get(row.categoryId);
+        return {
+          ...row,
+          categorySlug: cat?.slug ?? '',
+          categoryName: cat?.name ?? '',
+        };
+      })
+    );
+  }
+
+  const storeServiceMatch = path.match(/^\/api\/store\/services\/(\d+)$/);
+  if (storeServiceMatch && method === 'GET') {
+    const id = Number(storeServiceMatch[1]);
+    const service = catalog.storeServices.find((s) => s.id === id);
+    if (!service) return jsonResponse({ error: 'الخدمة غير موجودة' }, 404);
+    const cat = catalog.storeCategories.find((c) => c.id === service.categoryId);
+    return jsonResponse({
+      ...service,
+      categorySlug: cat?.slug ?? '',
+      categoryName: cat?.name ?? '',
+    });
+  }
+
+  // Boardviews Public Catalog Routes
+  if (path === '/api/boardviews/plans' && method === 'GET') {
+    return jsonResponse({
+      plans: BOARDVIEW_PLANS,
+      creditPacks: BOARDVIEW_CREDIT_PACKS,
+      paymentMethods: ALLOWED_PAYMENT_METHODS,
+    });
+  }
+
+  if (path === '/api/boardviews/brands' && method === 'GET') {
+    const publishedModels = catalog.bvModels.filter((m) => m.isPublished);
+    const sorted = [...catalog.brands].sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.id - b.id
+    );
+    return jsonResponse(
+      sorted.map((brand) => {
+        const brandModels = publishedModels.filter((m) => m.brandId === brand.id);
+        const totalBoards = brandModels.reduce((sum, m) => sum + m.boardsCount, 0);
+        return {
+          ...brand,
+          modelsCount: brandModels.length,
+          boardsCount: totalBoards,
+        };
+      })
+    );
+  }
+
+  if (path === '/api/boardviews/overview' && method === 'GET') {
+    const publishedModels = catalog.bvModels
+      .filter((m) => m.isPublished)
+      .sort((a, b) => b.year - a.year || b.id - a.id);
+    const publishedBoards = catalog.bvBoards
+      .filter((b) => b.isPublished && b.status !== 'draft')
+      .sort((a, b) => a.id - b.id);
+
+    const brandById = new Map(catalog.brands.map((b) => [b.id, b]));
+    const primaryBoardByModelId = new Map<number, BvBoardRecord>();
+    for (const board of publishedBoards) {
+      if (!primaryBoardByModelId.has(board.modelId)) {
+        primaryBoardByModelId.set(board.modelId, board);
+      }
+    }
+
+    const enrichedBrands = catalog.brands
+      .map((brand) => {
+        const brandModels = publishedModels.filter((m) => m.brandId === brand.id);
+        const totalBoards = brandModels.reduce((sum, m) => sum + m.boardsCount, 0);
+        return {
+          ...brand,
+          modelsCount: brandModels.length,
+          boardsCount: totalBoards,
+          isEgyptPopular: EGYPT_POPULAR_SLUGS.includes(brand.slug),
+        };
+      })
+      .sort((a, b) => {
+        const aPop = EGYPT_POPULAR_SLUGS.indexOf(a.slug);
+        const bPop = EGYPT_POPULAR_SLUGS.indexOf(b.slug);
+        if (aPop !== -1 && bPop !== -1) return aPop - bPop;
+        if (aPop !== -1) return -1;
+        if (bPop !== -1) return 1;
+        return a.sortOrder - b.sortOrder;
+      });
+
+    const formatModelCard = (m: BvModelRecord, baseScore = 0) => {
+      const brand = brandById.get(m.brandId);
+      const primaryBoard = primaryBoardByModelId.get(m.id);
+      return {
+        ...m,
+        brandSlug: brand?.slug ?? '',
+        brandNameAr: brand?.nameAr ?? '',
+        brandNameEn: brand?.nameEn || brand?.name || '',
+        brandAccent: brand?.accentColor ?? '#2F6BFF',
+        primaryBoardId: primaryBoard?.id ?? null,
+        boardVersion: primaryBoard?.boardVersion ?? 'Main Board Rev 1.0',
+        accessLevel: primaryBoard?.accessLevel ?? 'free',
+        viewsCount: baseScore,
+      };
+    };
+
+    const latestModels = publishedModels.slice(0, 10).map((m) => formatModelCard(m));
+    const mostViewedModels = [...publishedModels]
+      .sort((a, b) => {
+        const aFeat = FEATURED_REPAIR_SLUGS.indexOf(a.slug);
+        const bFeat = FEATURED_REPAIR_SLUGS.indexOf(b.slug);
+        const aScore = (aFeat !== -1 ? 100 - aFeat * 5 : 0) + a.year;
+        const bScore = (bFeat !== -1 ? 100 - bFeat * 5 : 0) + b.year;
+        return bScore - aScore;
+      })
+      .slice(0, 8)
+      .map((m, idx) => formatModelCard(m, Math.max(120, 480 - idx * 42)));
+
+    return jsonResponse({
+      stats: {
+        brandsCount: enrichedBrands.length,
+        modelsCount: publishedModels.length,
+        boardsCount: publishedBoards.length,
+      },
+      brands: enrichedBrands,
+      latestModels,
+      mostViewedModels,
+    });
+  }
+
+  if (path === '/api/boardviews/search' && method === 'GET') {
+    const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+    if (!q) return jsonResponse({ brands: [], models: [] });
+
+    const publishedModels = catalog.bvModels.filter((m) => m.isPublished);
+    const brandMap = new Map(catalog.brands.map((b) => [b.id, b]));
+
+    const matchedBrands = catalog.brands
+      .filter(
+        (b) =>
+          b.name.toLowerCase().includes(q) ||
+          b.nameAr.toLowerCase().includes(q) ||
+          b.nameEn.toLowerCase().includes(q) ||
+          b.slug.toLowerCase().includes(q)
+      )
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .slice(0, 5)
+      .map((b) => ({
+        ...b,
+        modelsCount: publishedModels.filter((m) => m.brandId === b.id).length,
+      }));
+
+    const matchedModels = publishedModels
+      .filter(
+        (m) =>
+          m.name.toLowerCase().includes(q) ||
+          m.series.toLowerCase().includes(q) ||
+          m.chipset.toLowerCase().includes(q) ||
+          m.slug.toLowerCase().includes(q)
+      )
+      .sort((a, b) => b.year - a.year || a.name.localeCompare(b.name, 'en'))
+      .slice(0, 8)
+      .map((m) => {
+        const brand = brandMap.get(m.brandId);
+        return {
+          ...m,
+          brandSlug: brand?.slug ?? '',
+          brandNameAr: brand?.nameAr ?? '',
+          brandNameEn: brand?.nameEn || brand?.name || '',
+          brandAccent: brand?.accentColor ?? '#2F6BFF',
+        };
+      });
+
+    return jsonResponse({ brands: matchedBrands, models: matchedModels });
+  }
+
+  const bvBrandModelsMatch = path.match(/^\/api\/boardviews\/brands\/([^/]+)\/models$/);
+  if (bvBrandModelsMatch && method === 'GET') {
+    const brandSlug = decodeURIComponent(bvBrandModelsMatch[1]).trim().toLowerCase();
+    const brand = catalog.brands.find((b) => b.slug === brandSlug);
+    if (!brand) return jsonResponse({ error: 'الماركة غير موجودة' }, 404);
+
+    const search = (url.searchParams.get('search') || '').trim().toLowerCase();
+    const series = url.searchParams.get('series') || 'all';
+    const chipset = url.searchParams.get('chipset') || 'all';
+    const sortMode = url.searchParams.get('sort') || 'latest';
+    const yearParam = url.searchParams.get('year');
+    const year =
+      yearParam && yearParam !== '' && yearParam !== 'all' ? Number(yearParam) : undefined;
+
+    const allBrandModels = catalog.bvModels
+      .filter((m) => m.brandId === brand.id && m.isPublished)
+      .sort((a, b) => b.year - a.year || a.name.localeCompare(b.name, 'en'));
+
+    const publishedBoards = catalog.bvBoards
+      .filter((b) => b.isPublished && b.status !== 'draft')
+      .sort((a, b) => a.id - b.id);
+    const boardByModelId = new Map<number, BvBoardRecord>();
+    for (const b of publishedBoards) {
+      if (!boardByModelId.has(b.modelId)) boardByModelId.set(b.modelId, b);
+    }
+
+    const seriesOptions = Array.from(new Set(allBrandModels.map((m) => m.series)));
+    const yearOptions = Array.from(new Set(allBrandModels.map((m) => m.year))).sort(
+      (a, b) => b - a
+    );
+    const chipsetOptions = Array.from(new Set(allBrandModels.map((m) => m.chipset))).sort();
+
+    const filtered = allBrandModels
+      .filter((m) => (series === 'all' ? true : m.series === series))
+      .filter((m) => (year && Number.isInteger(year) ? m.year === year : true))
+      .filter((m) => (chipset === 'all' ? true : m.chipset === chipset))
+      .map((m, idx) => {
+        const { displayName, modelNumber } = extractModelInfo(m.name, m.slug);
+        const primaryBoard = boardByModelId.get(m.id);
+        const featIdx = FEATURED_REPAIR_SLUGS.indexOf(m.slug);
+        const baseViews =
+          (featIdx !== -1 ? 420 - featIdx * 35 : 180 - idx * 8) + (m.year % 100);
+        return {
+          ...m,
+          displayName,
+          modelNumber,
+          accessLevel: primaryBoard?.accessLevel ?? 'free',
+          primaryBoardId: primaryBoard?.id ?? null,
+          viewsCount: Math.max(45, baseViews),
+        };
+      })
+      .filter((m) => {
+        if (!search) return true;
+        return (
+          m.name.toLowerCase().includes(search) ||
+          m.displayName.toLowerCase().includes(search) ||
+          m.modelNumber.toLowerCase().includes(search) ||
+          m.chipset.toLowerCase().includes(search) ||
+          m.series.toLowerCase().includes(search)
+        );
+      });
+
+    filtered.sort((a, b) => {
+      if (sortMode === 'alpha') return a.displayName.localeCompare(b.displayName, 'en');
+      if (sortMode === 'popular') return b.viewsCount - a.viewsCount || b.year - a.year;
+      return b.year - a.year || a.displayName.localeCompare(b.displayName, 'en');
+    });
+
+    return jsonResponse({
+      brand,
+      models: filtered,
+      totalModelsCount: allBrandModels.length,
+      seriesOptions,
+      yearOptions,
+      chipsetOptions,
+    });
+  }
+
+  // Model Detail (must not collide with /brands/:brand/models)
+  const bvModelDetailMatch = path.match(/^\/api\/boardviews\/brands\/([^/]+)\/([^/]+)$/);
+  if (bvModelDetailMatch && method === 'GET') {
+    const brandSlug = decodeURIComponent(bvModelDetailMatch[1]).trim().toLowerCase();
+    const modelSlug = decodeURIComponent(bvModelDetailMatch[2]).trim().toLowerCase();
+    const brand = catalog.brands.find((b) => b.slug === brandSlug);
+    if (!brand) return jsonResponse({ error: 'الموديل غير موجود' }, 404);
+
+    const brandModels = catalog.bvModels
+      .filter((m) => m.brandId === brand.id && m.isPublished)
+      .sort((a, b) => b.year - a.year || a.name.localeCompare(b.name, 'en'));
+
+    const currentIdx = brandModels.findIndex((m) => m.slug === modelSlug);
+    if (currentIdx === -1) return jsonResponse({ error: 'الموديل غير موجود' }, 404);
+
+    const model = brandModels[currentIdx];
+    const { displayName, modelNumber } = extractModelInfo(model.name, model.slug);
+    const specs = deriveHardwareSpecs(brand.slug, model.chipset, model.year, modelNumber);
+
+    const prevRaw = currentIdx > 0 ? brandModels[currentIdx - 1] : null;
+    const nextRaw =
+      currentIdx < brandModels.length - 1 ? brandModels[currentIdx + 1] : null;
+
+    const prevModel = prevRaw
+      ? { slug: prevRaw.slug, ...extractModelInfo(prevRaw.name, prevRaw.slug), year: prevRaw.year }
+      : null;
+    const nextModel = nextRaw
+      ? { slug: nextRaw.slug, ...extractModelInfo(nextRaw.name, nextRaw.slug), year: nextRaw.year }
+      : null;
+
+    const modelBoards = catalog.bvBoards
+      .filter((b) => b.modelId === model.id && b.isPublished && b.status !== 'draft')
+      .sort((a, b) => a.id - b.id)
+      .map((b, idx) => {
+        let parsedViews: string[] = [];
+        try {
+          parsedViews = JSON.parse(b.sideViews);
+        } catch {
+          parsedViews = ['top', 'bottom'];
+        }
+        const viewsSet = new Set(parsedViews.map((v) => v.toLowerCase()));
+        const availableViews = [
+          viewsSet.has('top') ? 'Top' : null,
+          viewsSet.has('bottom') ? 'Bottom' : null,
+          'Schematic',
+        ].filter(Boolean) as string[];
+        const sizeMb = idx === 0 ? 18.4 + (model.id % 5) * 1.2 : 9.6 + (model.id % 4) * 0.8;
+        return {
+          id: b.id,
+          modelId: b.modelId,
+          boardVersion: b.boardVersion,
+          sideViews: b.sideViews,
+          status: b.status,
+          accessLevel: b.accessLevel,
+          dataUrl: b.dataUrl,
+          updatedAt: b.updatedAt,
+          availableViews,
+          dataSize: `${sizeMb.toFixed(1)} MB`,
+          lastUpdated: `${model.year >= 2024 ? '2025-02' : '2024-11'}-${String(
+            10 + ((model.id + idx * 3) % 18)
+          )}`,
+        };
+      });
+
+    const notes = getSeededNotesForModel(model);
+
+    const publishedBoards = catalog.bvBoards.filter((b) => b.isPublished && b.status !== 'draft');
+    const boardByModelId = new Map<number, BvBoardRecord>();
+    for (const b of publishedBoards) {
+      if (!boardByModelId.has(b.modelId)) boardByModelId.set(b.modelId, b);
+    }
+
+    const relatedModels = brandModels
+      .filter((m) => m.id !== model.id)
+      .sort((a, b) => {
+        const aSame = a.series === model.series ? 1 : 0;
+        const bSame = b.series === model.series ? 1 : 0;
+        return bSame - aSame || b.year - a.year;
+      })
+      .slice(0, 6)
+      .map((m) => {
+        const info = extractModelInfo(m.name, m.slug);
+        const primaryBoard = boardByModelId.get(m.id);
+        return {
+          ...m,
+          displayName: info.displayName,
+          modelNumber: info.modelNumber,
+          brandSlug: brand.slug,
+          brandNameAr: brand.nameAr,
+          brandNameEn: brand.nameEn || brand.name,
+          brandAccent: brand.accentColor,
+          accessLevel: primaryBoard?.accessLevel ?? 'free',
+        };
+      });
+
+    return jsonResponse({
+      brand,
+      model: {
+        ...model,
+        displayName,
+        modelNumber,
+        ...specs,
+      },
+      boards: modelBoards,
+      notes,
+      prevModel,
+      nextModel,
+      relatedModels,
+    });
+  }
+
+  // Device Circuits & Circuit Sections
+  const deviceCircuitsMatch = path.match(/^\/api\/boardviews\/devices\/(\d+)\/circuits$/);
+  if (deviceCircuitsMatch && method === 'GET') {
+    const boardId = Number(deviceCircuitsMatch[1]);
+    const board = catalog.bvBoards.find((b) => b.id === boardId && b.isPublished && b.status !== 'draft');
+    if (!board) return jsonResponse({ error: 'الجهاز أو اللوحة غير موجودة' }, 404);
+    const model = catalog.bvModels.find((m) => m.id === board.modelId);
+    const brand = model ? catalog.brands.find((b) => b.id === model.brandId) : undefined;
+    if (!model || !brand) return jsonResponse({ error: 'الجهاز أو اللوحة غير موجودة' }, 404);
+
+    const doc = buildEdgeConnectivityDoc(board, model, brand);
+    const info = extractModelInfo(model.name, model.slug);
+    const circuitsList: BoardCircuitMeta[] =
+      doc.circuits && doc.circuits.length > 0
+        ? doc.circuits
+        : CIRCUIT_CATEGORIES.map((c) => ({
+            id: c.slug,
+            slug: c.slug,
+            nameAr: c.nameAr,
+            nameEn: c.nameEn,
+            icon: c.icon,
+            sortOrder: c.sortOrder,
+            sectionsCount: 0,
+            componentsCount: 0,
+          }));
+
+    return jsonResponse({
+      board: {
+        id: board.id,
+        modelId: board.modelId,
+        boardVersion: board.boardVersion,
+        accessLevel: board.accessLevel,
+        status: board.status,
+      },
+      model: {
+        id: model.id,
+        name: model.name,
+        displayName: info.displayName,
+        modelNumber: info.modelNumber,
+        slug: model.slug,
+        chipset: model.chipset,
+        year: model.year,
+        imageUrl: model.imageUrl,
+      },
+      brand: {
+        id: brand.id,
+        slug: brand.slug,
+        name: brand.name,
+        nameAr: brand.nameAr,
+        nameEn: brand.nameEn || brand.name,
+        accentColor: brand.accentColor,
+      },
+      circuits: [...circuitsList].sort((a, b) => a.sortOrder - b.sortOrder),
+      totalComponentsCount: doc.components.length,
+    });
+  }
+
+  const circuitSectionsMatch = path.match(/^\/api\/boardviews\/devices\/(\d+)\/circuits\/([^/]+)$/);
+  if (circuitSectionsMatch && method === 'GET') {
+    const boardId = Number(circuitSectionsMatch[1]);
+    const circuitSlug = decodeURIComponent(circuitSectionsMatch[2]).trim().toLowerCase();
+    const board = catalog.bvBoards.find((b) => b.id === boardId && b.isPublished && b.status !== 'draft');
+    if (!board) return jsonResponse({ error: 'الدائرة المطلوبة غير موجودة' }, 404);
+    const model = catalog.bvModels.find((m) => m.id === board.modelId);
+    const brand = model ? catalog.brands.find((b) => b.id === model.brandId) : undefined;
+    if (!model || !brand) return jsonResponse({ error: 'الدائرة المطلوبة غير موجودة' }, 404);
+
+    const doc = buildEdgeConnectivityDoc(board, model, brand);
+    const info = extractModelInfo(model.name, model.slug);
+    const circuit = (doc.circuits ?? []).find((c) => c.slug === circuitSlug);
+    if (!circuit) return jsonResponse({ error: 'الدائرة المطلوبة غير موجودة' }, 404);
+
+    const matchingSections = (doc.sections ?? [])
+      .filter((s) => s.circuitSlug === circuitSlug)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+
+    const sectionCards: CircuitSectionCard[] = matchingSections.map((sec) => {
+      const secComps = doc.components.filter(
+        (c) => c.sectionSlug === sec.slug || String(c.sectionId) === String(sec.id)
+      );
+      const keyComps = secComps
+        .filter(
+          (c) =>
+            c.isKey ||
+            c.kind === 'ic' ||
+            c.kind === 'bga' ||
+            c.kind === 'connector' ||
+            c.kind === 'inductor'
+        )
+        .slice(0, 8)
+        .map((c) => ({
+          id: c.id,
+          designator: c.designator,
+          kind: c.kind,
+          value: c.value,
+          package: c.package,
+          description: c.description,
+          side: c.side,
+        }));
+
+      const netPointsMap = new Map<string, Array<{ x: number; y: number }>>();
+      for (const c of secComps) {
+        for (const p of c.pins) {
+          if (!p.net || p.net === 'GND') continue;
+          const arr = netPointsMap.get(p.net) ?? [];
+          arr.push({
+            x: c.x + p.rx + p.rw / 2,
+            y: c.y + p.ry + p.rh / 2,
+          });
+          netPointsMap.set(p.net, arr);
+        }
+      }
+
+      const previewTraces: Array<Array<{ x: number; y: number }>> = [];
+      for (const pts of netPointsMap.values()) {
+        if (pts.length >= 2) {
+          for (const l of computeOrthogonalNetTraces(pts)) {
+            previewTraces.push(l);
+          }
+        }
+      }
+
+      return {
+        id: sec.id,
+        circuitId: sec.circuitId,
+        slug: sec.slug,
+        nameAr: sec.nameAr,
+        description: sec.description ?? '',
+        bbox: sec.bbox,
+        sortOrder: sec.sortOrder,
+        componentCount: secComps.length,
+        keyComponents: keyComps,
+        previewComponents: secComps.map((c) => ({
+          designator: c.designator,
+          kind: c.kind,
+          x: c.x,
+          y: c.y,
+          w: c.w,
+          h: c.h,
+          isKey: c.isKey,
+        })),
+        previewTraces,
+      };
+    });
+
+    return jsonResponse({
+      board: {
+        id: board.id,
+        boardVersion: board.boardVersion,
+        accessLevel: board.accessLevel,
+      },
+      model: {
+        id: model.id,
+        displayName: info.displayName,
+        modelNumber: info.modelNumber,
+        slug: model.slug,
+        chipset: model.chipset,
+      },
+      brand: {
+        slug: brand.slug,
+        nameAr: brand.nameAr,
+        nameEn: brand.nameEn || brand.name,
+        accentColor: brand.accentColor,
+      },
+      circuit,
+      sections: sectionCards,
+    });
+  }
+
+  // Verify user auth if provided (optionalAuth or requireAuth depending on route)
+  const verifiedUser = await verifyFirebaseBearerToken(request.headers.get('authorization'));
+  const currentUser = verifiedUser ? getOrSyncEdgeUser(verifiedUser) : null;
+  const viewerKey = getViewerKey(request, currentUser);
+
+  // Access status
+  if (path === '/api/boardviews/access-status' && method === 'GET') {
+    const status = getEdgeAccessStatus(currentUser, viewerKey);
+    return jsonResponse({
+      isAuthenticated: status.isAuthenticated,
+      isAdmin: status.isAdmin,
+      dailyLimit: status.dailyLimit,
+      usedToday: status.usedToday,
+      remainingToday: status.remainingToday,
+      hasUnlimitedDaily: status.hasUnlimitedDaily,
+      activeSubscription: status.activeSubscription,
+      creditsBalance: status.creditsBalance,
+      unlockedModelIds: status.unlockedModelIds,
+    });
+  }
+
+  // Single Board Viewer Detail
+  const boardDetailMatch = path.match(/^\/api\/boardviews\/boards\/(\d+)$/);
+  if (boardDetailMatch && method === 'GET') {
+    const boardId = Number(boardDetailMatch[1]);
+    const isAdmin = currentUser?.role === 'admin';
+    const board = catalog.bvBoards.find(
+      (b) => b.id === boardId && (isAdmin || (b.isPublished && b.status !== 'draft'))
+    );
+    if (!board) return jsonResponse({ error: 'المخطط غير موجود' }, 404);
+    const model = catalog.bvModels.find((m) => m.id === board.modelId);
+    if (!model) return jsonResponse({ error: 'المخطط غير موجود' }, 404);
+    const brand = catalog.brands.find((b) => b.id === model.brandId) ?? null;
+
+    const status = getEdgeAccessStatus(currentUser, viewerKey);
+    const publicStatus = {
+      isAuthenticated: status.isAuthenticated,
+      isAdmin: status.isAdmin,
+      dailyLimit: status.dailyLimit,
+      usedToday: status.usedToday,
+      remainingToday: status.remainingToday,
+      hasUnlimitedDaily: status.hasUnlimitedDaily,
+      activeSubscription: status.activeSubscription,
+      creditsBalance: status.creditsBalance,
+      unlockedModelIds: status.unlockedModelIds,
+    };
+
+    const level = (board.accessLevel || 'free').toLowerCase();
+    const subCode = status.activeSubscription?.planCode;
+    const hasModelUnlock = status.unlockedModelIds.includes(model.id);
+    const subCovers =
+      status.isAdmin ||
+      subCode === 'yearly_vip' ||
+      (subCode === 'monthly_pro' && (level === 'free' || level === 'pro'));
+
+    if (!subCovers && !hasModelUnlock) {
+      if (level === 'free') {
+        const alreadyViewed = status.viewedBoardIdsToday.includes(board.id);
+        if (!alreadyViewed && status.usedToday >= FREE_DAILY_VIEW_LIMIT) {
+          return jsonResponse(
+            {
+              error: `وصلت إلى الحد اليومي المجاني (${FREE_DAILY_VIEW_LIMIT} مخططات يومياً). اشترك في باقة Pro أو VIP للمشاهدة بلا حدود.`,
+              code: 'DAILY_LIMIT_REACHED',
+              requiredLevel: 'pro',
+              modelId: model.id,
+              boardVersion: board.boardVersion,
+              accessStatus: publicStatus,
+            },
+            403
+          );
+        }
+        const recordUsage = url.searchParams.get('consume') !== '0';
+        if (!alreadyViewed && recordUsage) {
+          const set = dailyViewsByKey.get(status.dailyKey) ?? new Set<number>();
+          set.add(board.id);
+          dailyViewsByKey.set(status.dailyKey, set);
+          publicStatus.usedToday = set.size;
+          publicStatus.remainingToday = Math.max(0, FREE_DAILY_VIEW_LIMIT - set.size);
+        }
+      } else {
+        return jsonResponse(
+          {
+            error:
+              level === 'vip'
+                ? 'هذا المخطط مخصص لمشتركي باقة VIP السنوية، أو يمكنك فتح الموديل بشكل دائم باستخدام 1 رصيد موديلات.'
+                : 'هذا المخطط متاح لمشتركي باقة Pro / VIP، أو يمكنك فتح الموديل بشكل دائم باستخدام 1 رصيد موديلات.',
+            code: 'PAYWALL_REQUIRED',
+            requiredLevel: level,
+            modelId: model.id,
+            boardVersion: board.boardVersion,
+            accessStatus: publicStatus,
+          },
+          403
+        );
+      }
+    }
+
+    const siblingBoards = catalog.bvBoards
+      .filter((b) => b.modelId === model.id && (isAdmin || b.isPublished))
+      .sort((a, b) => a.id - b.id)
+      .map((b) => ({
+        id: b.id,
+        modelId: b.modelId,
+        boardVersion: b.boardVersion,
+        sideViews: b.sideViews,
+        status: b.status,
+        accessLevel: b.accessLevel,
+        dataUrl: b.dataUrl,
+      }));
+
+    const connectivityDoc = brand ? buildEdgeConnectivityDoc(board, model, brand) : null;
+
+    return jsonResponse({
+      board,
+      model,
+      brand,
+      siblingBoards,
+      connectivityDoc,
+      accessStatus: publicStatus,
+    });
+  }
+
+  // Require Authentication below this line
+  if (!currentUser) {
+    return jsonResponse({ error: 'يرجى تسجيل الدخول للمتابعة' }, 401);
+  }
+
+  // Auth User Profile & Student Dashboard
+  if (path === '/api/me' && method === 'GET') {
+    return jsonResponse({ user: currentUser });
+  }
+
+  if (path === '/api/me' && method === 'PATCH') {
+    const body = await readJsonBody(request);
+    if (typeof body.displayName === 'string' && body.displayName.trim()) {
+      currentUser.displayName = body.displayName.trim();
+    }
+    if (typeof body.phone === 'string') {
+      currentUser.phone = body.phone.trim();
+    }
+    return jsonResponse({ user: currentUser });
+  }
+
+  if (path === '/api/dashboard' && method === 'GET') {
+    const enrolls = userEnrollments.get(currentUser.id) ?? [];
+    const progressRows = userProgress.get(currentUser.id) ?? [];
+    const courseMap = new Map(catalog.courses.map((c) => [c.id, c]));
+
+    const enrolledCourses = enrolls
+      .map((e) => {
+        const course = courseMap.get(e.courseId);
+        if (!course) return null;
+        const cLessons = catalog.lessons.filter((l) => l.courseId === course.id);
+        const completedIds = progressRows
+          .filter((p) => p.courseId === course.id && p.completed)
+          .map((p) => p.lessonId);
+        const completedSet = new Set(completedIds);
+        const total = cLessons.length;
+        const completedCount = cLessons.filter((l) => completedSet.has(l.id)).length;
+        return {
+          enrollmentId: e.id,
+          enrolledAt: e.enrolledAt,
+          course,
+          totalLessons: total,
+          completedLessons: completedCount,
+          progressPercent: total > 0 ? Math.round((completedCount / total) * 100) : 0,
+          completedLessonIds: completedIds,
+        };
+      })
+      .filter(Boolean);
+
+    return jsonResponse({
+      enrolledCourses,
+      completedLessonIds: progressRows.filter((p) => p.completed).map((p) => p.lessonId),
+    });
+  }
+
+  if (path === '/api/enrollments' && method === 'POST') {
+    const body = await readJsonBody(request);
+    const courseId = Number(body.courseId);
+    if (!Number.isInteger(courseId) || courseId <= 0) {
+      return jsonResponse({ error: 'معرف الكورس غير صالح' }, 400);
+    }
+    const list = userEnrollments.get(currentUser.id) ?? [];
+    let existing = list.find((e) => e.courseId === courseId);
+    if (!existing) {
+      existing = {
+        id: nextSeqId(),
+        userId: currentUser.id,
+        courseId,
+        status: 'active',
+        enrolledAt: new Date().toISOString(),
+      };
+      list.push(existing);
+      userEnrollments.set(currentUser.id, list);
+    }
+    return jsonResponse(existing, 201);
+  }
+
+  if (path === '/api/progress' && method === 'POST') {
+    const body = await readJsonBody(request);
+    const courseId = Number(body.courseId);
+    const lessonId = Number(body.lessonId);
+    const completed = Boolean(body.completed);
+    if (!Number.isInteger(courseId) || !Number.isInteger(lessonId)) {
+      return jsonResponse({ error: 'بيانات الدرس غير صالحة' }, 400);
+    }
+    const list = userProgress.get(currentUser.id) ?? [];
+    const idx = list.findIndex((p) => p.lessonId === lessonId);
+    const entry = {
+      userId: currentUser.id,
+      courseId,
+      lessonId,
+      completed,
+      completedAt: new Date().toISOString(),
+    };
+    if (idx >= 0) list[idx] = entry;
+    else list.push(entry);
+    userProgress.set(currentUser.id, list);
+    return jsonResponse(entry);
+  }
+
+  // Store Authenticated Routes
+  if (path === '/api/store/wallet' && method === 'GET') {
+    return jsonResponse(getOrCreateEdgeWallet(currentUser.id));
+  }
+
+  if (path === '/api/store/wallet/topup' && method === 'POST') {
+    const body = await readJsonBody(request);
+    const amountEgp = Number(body.amountEgp);
+    const paymentMethod = String(body.paymentMethod || 'فودافون كاش');
+    if (!Number.isInteger(amountEgp) || amountEgp < 50 || amountEgp > 50000) {
+      return jsonResponse(
+        { error: 'مبلغ الشحن يجب أن يكون بين 50 و 50,000 ج.م' },
+        400
+      );
+    }
+    const entry = getOrCreateEdgeWallet(currentUser.id);
+    entry.wallet.balanceEgp += amountEgp;
+    entry.wallet.updatedAt = new Date().toISOString();
+    const tx = {
+      id: nextSeqId(),
+      walletId: entry.wallet.id,
+      userId: currentUser.id,
+      type: 'topup',
+      amountEgp,
+      paymentMethod,
+      description: `شحن رصيد المحفظة عبر ${paymentMethod}`,
+      status: 'completed',
+      createdAt: new Date().toISOString(),
+    };
+    entry.transactions.unshift(tx);
+    return jsonResponse({ wallet: entry.wallet, transaction: tx }, 201);
+  }
+
+  if (path === '/api/store/orders' && method === 'GET') {
+    return jsonResponse(userOrders.get(currentUser.id) ?? []);
+  }
+
+  if (path === '/api/store/orders' && method === 'POST') {
+    const body = await readJsonBody(request);
+    if (!body.ownershipConfirmed) {
+      return jsonResponse(
+        { error: 'يجب الموافقة على إقرار ملكية الجهاز أو التفويض.' },
+        400
+      );
+    }
+    const serviceId = Number(body.serviceId);
+    const service = catalog.storeServices.find((s) => s.id === serviceId);
+    if (!service) return jsonResponse({ error: 'الخدمة المطلوبة غير موجودة.' }, 400);
+    if (service.status !== 'available') {
+      return jsonResponse({ error: 'هذه الخدمة غير متاحة للطلب حالياً.' }, 400);
+    }
+    const cat = catalog.storeCategories.find((c) => c.id === service.categoryId);
+    let finalPriceEgp = service.priceEgp;
+    let finalPriceUsd = service.priceUsd;
+    const pkgLabel = body.selectedPackageLabel
+      ? String(body.selectedPackageLabel)
+      : undefined;
+    if (pkgLabel) {
+      try {
+        const meta = JSON.parse(service.metadataJson || '{}') as {
+          packages?: Array<{ label: string; priceEgp: number; priceUsd: string }>;
+        };
+        const matched = meta.packages?.find((p) => p.label === pkgLabel);
+        if (matched) {
+          finalPriceEgp = matched.priceEgp;
+          finalPriceUsd = matched.priceUsd;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    const paymentMethod = String(body.paymentMethod || 'vodafone_cash');
+    if (paymentMethod === 'wallet') {
+      const entry = getOrCreateEdgeWallet(currentUser.id);
+      if (entry.wallet.balanceEgp < finalPriceEgp) {
+        return jsonResponse(
+          {
+            error: `رصيد المحفظة غير كافٍ (${entry.wallet.balanceEgp} ج.م). يرجى شحن المحفظة أو اختيار وسيلة دفع أخرى.`,
+          },
+          400
+        );
+      }
+      entry.wallet.balanceEgp -= finalPriceEgp;
+      entry.transactions.unshift({
+        id: nextSeqId(),
+        walletId: entry.wallet.id,
+        userId: currentUser.id,
+        type: 'order_payment',
+        amountEgp: -finalPriceEgp,
+        paymentMethod: 'wallet',
+        description: `دفع طلب خدمة: ${service.name}`,
+        status: 'completed',
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    const order = {
+      id: nextSeqId(),
+      orderCode: `MTA-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`,
+      userId: currentUser.id,
+      serviceId: service.id,
+      serviceName: pkgLabel ? `${service.name} (${pkgLabel})` : service.name,
+      categorySlug: cat?.slug ?? '',
+      inputValuesJson: JSON.stringify(body.inputValues || {}),
+      paymentMethod,
+      currency: body.currency === 'USD' ? 'USD' : 'EGP',
+      amountEgp: finalPriceEgp,
+      amountUsd: finalPriceUsd,
+      status: 'pending_review',
+      ownershipConfirmed: true,
+      adminNotes: '',
+      resultOutput: '',
+      createdAt: new Date().toISOString(),
+    };
+    const ordersList = userOrders.get(currentUser.id) ?? [];
+    ordersList.unshift(order);
+    userOrders.set(currentUser.id, ordersList);
+    return jsonResponse(order, 201);
+  }
+
+  // Boardviews User Actions (Notes, Favorites, Recent, Subscriptions, Credits)
+  const notePostMatch = path.match(/^\/api\/boardviews\/brands\/([^/]+)\/([^/]+)\/notes$/);
+  if (notePostMatch && method === 'POST') {
+    const brandSlug = decodeURIComponent(notePostMatch[1]).toLowerCase();
+    const modelSlug = decodeURIComponent(notePostMatch[2]).toLowerCase();
+    const body = await readJsonBody(request);
+    const title = String(body.title || '').trim();
+    const content = String(body.content || '').trim();
+    const pinTag = String(body.pinTag || 'عام').trim();
+    if (!title || !content) {
+      return jsonResponse({ error: 'يرجى كتابة عنوان الملاحظة وتفاصيلها' }, 400);
+    }
+    const brand = catalog.brands.find((b) => b.slug === brandSlug);
+    const model = brand
+      ? catalog.bvModels.find((m) => m.brandId === brand.id && m.slug === modelSlug)
+      : undefined;
+    if (!model) return jsonResponse({ error: 'الموديل غير موجود' }, 400);
+
+    const existing = getSeededNotesForModel(model);
+    const created: BvNoteRecord = {
+      id: nextSeqId(),
+      modelId: model.id,
+      userId: currentUser.id,
+      authorName: currentUser.displayName || currentUser.email.split('@')[0] || 'فني صيانة',
+      authorRole: currentUser.role === 'admin' ? 'مهندس مشرف' : 'فني صيانة',
+      pinTag,
+      title,
+      content,
+      createdAt: new Date().toISOString(),
+    };
+    modelNotesMap.set(model.id, [created, ...existing]);
+    return jsonResponse(created, 201);
+  }
+
+  if (path === '/api/boardviews/favorites' && method === 'GET') {
+    const list = userFavorites.get(currentUser.id) ?? [];
+    const modelMap = new Map(catalog.bvModels.map((m) => [m.id, m]));
+    const brandMap = new Map(catalog.brands.map((b) => [b.id, b]));
+    return jsonResponse(
+      list
+        .map((fav) => {
+          const model = modelMap.get(fav.modelId);
+          if (!model) return null;
+          return { ...fav, model, brand: brandMap.get(model.brandId) ?? null };
+        })
+        .filter(Boolean)
+    );
+  }
+
+  if (path === '/api/boardviews/favorites' && method === 'POST') {
+    const body = await readJsonBody(request);
+    const modelId = Number(body.modelId);
+    const boardId = body.boardId !== undefined && body.boardId !== null ? Number(body.boardId) : null;
+    if (!Number.isInteger(modelId) || modelId <= 0) {
+      return jsonResponse({ error: 'معرف الموديل غير صالح' }, 400);
+    }
+    const list = userFavorites.get(currentUser.id) ?? [];
+    const idx = list.findIndex((f) => f.modelId === modelId);
+    if (idx >= 0) {
+      list.splice(idx, 1);
+      userFavorites.set(currentUser.id, list);
+      return jsonResponse({ favorited: false, modelId });
+    }
+    const created = {
+      id: nextSeqId(),
+      userId: currentUser.id,
+      modelId,
+      boardId,
+      createdAt: new Date().toISOString(),
+    };
+    list.unshift(created);
+    userFavorites.set(currentUser.id, list);
+    return jsonResponse({ favorited: true, modelId, favorite: created });
+  }
+
+  if (path === '/api/boardviews/recent' && method === 'GET') {
+    const list = userRecentViews.get(currentUser.id) ?? [];
+    const modelMap = new Map(catalog.bvModels.map((m) => [m.id, m]));
+    const brandMap = new Map(catalog.brands.map((b) => [b.id, b]));
+    return jsonResponse(
+      list
+        .map((row) => {
+          const model = modelMap.get(row.modelId);
+          if (!model) return null;
+          return { ...row, model, brand: brandMap.get(model.brandId) ?? null };
+        })
+        .filter(Boolean)
+    );
+  }
+
+  if (path === '/api/boardviews/recent' && method === 'POST') {
+    const body = await readJsonBody(request);
+    const modelId = Number(body.modelId);
+    const boardId = body.boardId !== undefined && body.boardId !== null ? Number(body.boardId) : null;
+    if (!Number.isInteger(modelId) || modelId <= 0) {
+      return jsonResponse({ error: 'معرف الموديل غير صالح' }, 400);
+    }
+    const list = (userRecentViews.get(currentUser.id) ?? []).filter((r) => r.modelId !== modelId);
+    const created = {
+      id: nextSeqId(),
+      userId: currentUser.id,
+      modelId,
+      boardId,
+      viewedAt: new Date().toISOString(),
+    };
+    list.unshift(created);
+    userRecentViews.set(currentUser.id, list.slice(0, 16));
+    return jsonResponse(created, 201);
+  }
+
+  if (path === '/api/boardviews/subscribe' && method === 'POST') {
+    const body = await readJsonBody(request);
+    const planCode = String(body.planCode || '').trim();
+    const paymentMethod = String(body.paymentMethod || '').trim();
+    const paymentReference = String(body.paymentReference || '').trim();
+    if (!isAllowedPaymentMethod(paymentMethod)) {
+      return jsonResponse({ error: 'وسيلة الدفع المختارة غير مدعومة' }, 400);
+    }
+    const plan = BOARDVIEW_PLANS.find((p) => p.code === planCode);
+    if (!plan) return jsonResponse({ error: 'خطة الاشتراك المختارة غير صالحة.' }, 400);
+
+    if (paymentMethod === 'wallet') {
+      const entry = getOrCreateEdgeWallet(currentUser.id);
+      if (entry.wallet.balanceEgp < plan.priceEgp) {
+        return jsonResponse({ error: 'رصيد المحفظة غير كافٍ لإتمام هذه العملية.' }, 400);
+      }
+      entry.wallet.balanceEgp -= plan.priceEgp;
+    }
+
+    const startsAt = new Date();
+    const expiresAt = new Date(startsAt.getTime() + plan.durationDays * 86400000);
+    const subs = (userSubsMap.get(currentUser.id) ?? []).map((s) => ({
+      ...s,
+      status: s.status === 'active' ? 'replaced' : s.status,
+    }));
+    const subscription = {
+      id: nextSeqId(),
+      userId: currentUser.id,
+      planCode: plan.code,
+      planName: plan.name,
+      priceEgp: plan.priceEgp,
+      paymentMethod,
+      paymentReference:
+        paymentReference || `${paymentMethod.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`,
+      status: 'active',
+      startsAt: startsAt.toISOString(),
+      expiresAt: expiresAt.toISOString(),
+    };
+    subs.unshift(subscription);
+    userSubsMap.set(currentUser.id, subs);
+    if (plan.bonusCredits > 0) {
+      userCreditsMap.set(
+        currentUser.id,
+        (userCreditsMap.get(currentUser.id) ?? 0) + plan.bonusCredits
+      );
+    }
+    const accessStatus = getEdgeAccessStatus(currentUser, viewerKey);
+    return jsonResponse({ subscription, accessStatus }, 201);
+  }
+
+  if (path === '/api/boardviews/credits/purchase' && method === 'POST') {
+    const body = await readJsonBody(request);
+    const packCode = String(body.packCode || '').trim();
+    const paymentMethod = String(body.paymentMethod || '').trim();
+    const paymentReference = String(body.paymentReference || '').trim();
+    if (!isAllowedPaymentMethod(paymentMethod)) {
+      return jsonResponse({ error: 'وسيلة الدفع المختارة غير مدعومة' }, 400);
+    }
+    const pack = BOARDVIEW_CREDIT_PACKS.find((p) => p.code === packCode);
+    if (!pack) return jsonResponse({ error: 'باقة الرصيد المختارة غير صالحة.' }, 400);
+
+    if (paymentMethod === 'wallet') {
+      const entry = getOrCreateEdgeWallet(currentUser.id);
+      if (entry.wallet.balanceEgp < pack.priceEgp) {
+        return jsonResponse({ error: 'رصيد المحفظة غير كافٍ لإتمام هذه العملية.' }, 400);
+      }
+      entry.wallet.balanceEgp -= pack.priceEgp;
+    }
+
+    const purchase = {
+      id: nextSeqId(),
+      userId: currentUser.id,
+      packCode: pack.code,
+      creditsAdded: pack.credits,
+      priceEgp: pack.priceEgp,
+      paymentMethod,
+      paymentReference:
+        paymentReference || `${paymentMethod.toUpperCase()}-${Date.now().toString(36).toUpperCase()}`,
+      createdAt: new Date().toISOString(),
+    };
+    const purchases = userCreditPurchasesMap.get(currentUser.id) ?? [];
+    purchases.unshift(purchase);
+    userCreditPurchasesMap.set(currentUser.id, purchases);
+
+    const creditsBalance = (userCreditsMap.get(currentUser.id) ?? 0) + pack.credits;
+    userCreditsMap.set(currentUser.id, creditsBalance);
+    const accessStatus = getEdgeAccessStatus(currentUser, viewerKey);
+    return jsonResponse({ purchase, creditsBalance, accessStatus }, 201);
+  }
+
+  const unlockMatch = path.match(/^\/api\/boardviews\/models\/(\d+)\/unlock$/);
+  if (unlockMatch && method === 'POST') {
+    const modelId = Number(unlockMatch[1]);
+    const model = catalog.bvModels.find((m) => m.id === modelId);
+    if (!model) return jsonResponse({ error: 'الموديل غير موجود.' }, 400);
+
+    const unlocks = userModelUnlocksMap.get(currentUser.id) ?? [];
+    const existing = unlocks.find((u) => u.modelId === modelId);
+    if (existing) {
+      return jsonResponse({
+        alreadyUnlocked: true,
+        unlock: existing,
+        creditsBalance: userCreditsMap.get(currentUser.id) ?? 0,
+        accessStatus: getEdgeAccessStatus(currentUser, viewerKey),
+      });
+    }
+    const bal = userCreditsMap.get(currentUser.id) ?? 0;
+    if (bal < 1) {
+      return jsonResponse(
+        {
+          error:
+            'لا يوجد رصيد موديلات كافٍ. يمكنك شحن باقة رصيد موديلات أو الاشتراك الشهري.',
+        },
+        400
+      );
+    }
+    userCreditsMap.set(currentUser.id, bal - 1);
+    const unlock = {
+      id: nextSeqId(),
+      modelId,
+      creditsSpent: 1,
+      unlockedAt: new Date().toISOString(),
+    };
+    unlocks.unshift(unlock);
+    userModelUnlocksMap.set(currentUser.id, unlocks);
+    return jsonResponse({
+      alreadyUnlocked: false,
+      unlock,
+      creditsBalance: bal - 1,
+      accessStatus: getEdgeAccessStatus(currentUser, viewerKey),
+    });
+  }
+
+  if (path === '/api/boardviews/dashboard' && method === 'GET') {
+    const accessRaw = getEdgeAccessStatus(currentUser, viewerKey);
+    const modelMap = new Map(catalog.bvModels.map((m) => [m.id, m]));
+    const brandMap = new Map(catalog.brands.map((b) => [b.id, b]));
+
+    const unlockedModels = (userModelUnlocksMap.get(currentUser.id) ?? [])
+      .map((u) => {
+        const model = modelMap.get(u.modelId);
+        if (!model) return null;
+        const brand = brandMap.get(model.brandId);
+        return {
+          ...u,
+          modelName: model.name,
+          modelSlug: model.slug,
+          year: model.year,
+          chipset: model.chipset,
+          imageUrl: model.imageUrl,
+          brandSlug: brand?.slug ?? '',
+          brandNameAr: brand?.nameAr ?? '',
+        };
+      })
+      .filter(Boolean);
+
+    const favs = (userFavorites.get(currentUser.id) ?? [])
+      .map((f) => {
+        const m = modelMap.get(f.modelId);
+        return m ? { ...f, model: m, brand: brandMap.get(m.brandId) ?? null } : null;
+      })
+      .filter(Boolean);
+
+    const recents = (userRecentViews.get(currentUser.id) ?? [])
+      .map((r) => {
+        const m = modelMap.get(r.modelId);
+        return m ? { ...r, model: m, brand: brandMap.get(m.brandId) ?? null } : null;
+      })
+      .filter(Boolean);
+
+    return jsonResponse({
+      accessStatus: {
+        isAuthenticated: accessRaw.isAuthenticated,
+        isAdmin: accessRaw.isAdmin,
+        dailyLimit: accessRaw.dailyLimit,
+        usedToday: accessRaw.usedToday,
+        remainingToday: accessRaw.remainingToday,
+        hasUnlimitedDaily: accessRaw.hasUnlimitedDaily,
+        activeSubscription: accessRaw.activeSubscription,
+        creditsBalance: accessRaw.creditsBalance,
+        unlockedModelIds: accessRaw.unlockedModelIds,
+      },
+      subscriptionHistory: userSubsMap.get(currentUser.id) ?? [],
+      creditPurchases: userCreditPurchasesMap.get(currentUser.id) ?? [],
+      unlockedModels,
+      favorites: favs,
+      recentViews: recents,
+      savedNotes: [],
+    });
+  }
+
+  // Admin Area Endpoints
+  if (path.startsWith('/api/admin/')) {
+    if (currentUser.role !== 'admin') {
+      return jsonResponse({ error: 'صلاحيات الإدارة مطلوبة' }, 403);
+    }
+
+    if (path === '/api/admin/overview' && method === 'GET') {
+      const coursesWithMeta = catalog.courses.map((course) => {
+        const cls = catalog.lessons.filter((l) => l.courseId === course.id);
+        return {
+          ...course,
+          lessonsCount: cls.length,
+          totalMinutes: cls.reduce((s, x) => s + x.durationMinutes, 0),
+        };
+      });
+      const brandsWithCounts = catalog.brands.map((b) => ({
+        ...b,
+        servicesCount: catalog.serverServices.filter((s) => s.brandId === b.id).length,
+      }));
+      const brandById = new Map(catalog.brands.map((b) => [b.id, b]));
+      const serversWithBrand = catalog.serverServices.map((s) => {
+        const b = brandById.get(s.brandId);
+        return {
+          ...s,
+          brandName: b?.name ?? '',
+          brandNameAr: b?.nameAr ?? '',
+          brandSlug: b?.slug ?? '',
+          brandAccent: b?.accentColor ?? '#2F6BFF',
+        };
+      });
+      return jsonResponse({
+        courses: coursesWithMeta,
+        lessons: catalog.lessons,
+        brands: brandsWithCounts,
+        servers: serversWithBrand,
+        messages: contactMessagesList,
+      });
+    }
+
+    if (path === '/api/admin/store/overview' && method === 'GET') {
+      const cats = catalog.storeCategories.map((c) => ({
+        ...c,
+        servicesCount: catalog.storeServices.filter((s) => s.categoryId === c.id).length,
+      }));
+      const catById = new Map(catalog.storeCategories.map((c) => [c.id, c]));
+      const services = catalog.storeServices.map((s) => {
+        const cat = catById.get(s.categoryId);
+        return {
+          ...s,
+          categorySlug: cat?.slug ?? '',
+          categoryName: cat?.name ?? '',
+        };
+      });
+      const allOrders: Array<Record<string, unknown>> = [];
+      for (const list of userOrders.values()) allOrders.push(...list);
+      return jsonResponse({ categories: cats, services, orders: allOrders });
+    }
+
+    if (path === '/api/admin/boardviews/overview' && method === 'GET') {
+      const brandMap = new Map(catalog.brands.map((b) => [b.id, b]));
+      const modelMap = new Map(catalog.bvModels.map((m) => [m.id, m]));
+      const enrichedBrands = catalog.brands.map((b) => {
+        const bModels = catalog.bvModels.filter((m) => m.brandId === b.id);
+        const bModelIds = new Set(bModels.map((m) => m.id));
+        const bBoards = catalog.bvBoards.filter((bd) => bModelIds.has(bd.modelId));
+        return { ...b, modelsCount: bModels.length, boardsCount: bBoards.length };
+      });
+      const enrichedModels = catalog.bvModels.map((m) => {
+        const brand = brandMap.get(m.brandId);
+        const mBoards = catalog.bvBoards.filter((b) => b.modelId === m.id);
+        return {
+          ...m,
+          brandNameEn: brand?.nameEn || brand?.name || '',
+          brandNameAr: brand?.nameAr || '',
+          brandSlug: brand?.slug || '',
+          actualBoardsCount: mBoards.length,
+          viewsCount: 0,
+        };
+      });
+      const enrichedBoards = catalog.bvBoards.map((b) => {
+        const model = modelMap.get(b.modelId);
+        const brand = model ? brandMap.get(model.brandId) : undefined;
+        return {
+          ...b,
+          modelName: model?.name ?? 'موديل غير معروف',
+          modelSlug: model?.slug ?? '',
+          brandId: brand?.id ?? null,
+          brandSlug: brand?.slug ?? '',
+          brandNameEn: brand?.nameEn || brand?.name || '',
+        };
+      });
+      const usersList = Array.from(userProfiles.values());
+      const today = new Date();
+      const viewsPerDay = [];
+      for (let i = 13; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        const iso = d.toISOString().slice(0, 10);
+        viewsPerDay.push({ date: iso, label: iso.slice(5), views: 0 });
+      }
+      return jsonResponse({
+        dashboard: {
+          totals: {
+            brandsCount: enrichedBrands.length,
+            modelsCount: enrichedModels.length,
+            publishedModelsCount: enrichedModels.filter((m) => m.isPublished).length,
+            draftModelsCount: enrichedModels.filter((m) => !m.isPublished).length,
+            boardsCount: enrichedBoards.length,
+            publishedBoardsCount: enrichedBoards.filter((b) => b.isPublished && b.status !== 'draft').length,
+            draftBoardsCount: enrichedBoards.filter((b) => !b.isPublished || b.status === 'draft').length,
+            totalUsers: usersList.length,
+            newUsersLast30Days: usersList.length,
+            totalViews: 0,
+          },
+          mostViewedModels: enrichedModels.slice(0, 8),
+          newUsers: usersList.slice(0, 10),
+          viewsPerDay,
+          recentUploads: enrichedBoards.slice(0, 8),
+        },
+        brands: enrichedBrands,
+        models: enrichedModels,
+        boards: enrichedBoards,
+        auditLogs: [],
+      });
+    }
+  }
+
+  return jsonResponse({ error: 'المسار غير موجود' }, 404);
+}
