@@ -1,11 +1,20 @@
-<div align="center">
+# Soft Empire (إمبراطورية السوفت)
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+منصة **Soft Empire (إمبراطورية السوفت)** المتخصصة في تأهيل مهندسي وفنيي صيانة الهواتف الذكية في مصر والشرق الأوسط:
+- مسارات تدريبية في السوفت وير أونلاين وأوفلاين، والهارد وير المجهري، وسيرفرات الهواتف المحمولة.
+- مكتبة تفاعلية لمخططات الهواتف المحمولة (Boardviews) بنظام عرض الدوائر والمكونات والقياسات المرجعية.
+- متجر خدمات رقمية وسيرفرات تفعيل وفك تشفير لأشهر الماركات العالمية.
 
-  <h1>Built with AI Studio</h2>
+## التشغيل المحلي
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+```bash
+npm install
+npm run dev
+```
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## البناء والتشغيل في الإنتاج
 
-</div>
+```bash
+npm run build
+npm start
+```

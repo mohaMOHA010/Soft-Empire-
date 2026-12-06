@@ -1,0 +1,19 @@
+{
+  "name": "Soft Empire (إمبراطورية السوفت)",
+  "short_name": "Soft Empire",
+  "description": "منصة Soft Empire (إمبراطورية السوفت) لتعليم صيانة الهواتف الذكية، السوفت وير، الهارد وير، مخططات البورد فيو، وخدمات السيرفرات الرقمية.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0A0E1A",
+  "theme_color": "#2F6BFF",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

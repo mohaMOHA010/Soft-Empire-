@@ -1,0 +1,6 @@
+{
+  "name": "أكاديمية الموبايل والتكنولوجيا",
+  "description": "المنصة التعليمية الرائدة في مصر والشرق الأوسط لتعليم صيانة الموبايل سوفت وير وهارد وير وسيرفرات الهواتف المحمولة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
