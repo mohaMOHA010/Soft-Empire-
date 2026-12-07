@@ -80,6 +80,16 @@ const BoardviewViewerPage = lazy(() =>
     default: m.BoardviewViewerPage,
   }))
 );
+const TrackOrderPage = lazy(() =>
+  import('./pages/TrackOrderPage').then((m) => ({
+    default: m.TrackOrderPage,
+  }))
+);
+const AdminOrdersPage = lazy(() =>
+  import('./pages/AdminOrdersPage').then((m) => ({
+    default: m.AdminOrdersPage,
+  }))
+);
 
 function RouteLoadingFallback({ viewer = false }: { viewer?: boolean }) {
   return (
@@ -232,6 +242,20 @@ export default function App() {
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
           <ContactPage />
+        </Suspense>
+      );
+    }
+    if (pathname === '/track') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <TrackOrderPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname === '/admin/orders') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AdminOrdersPage onNavigate={navigate} />
         </Suspense>
       );
     }

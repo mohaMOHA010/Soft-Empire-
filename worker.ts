@@ -2,9 +2,15 @@ import { handleStandaloneApi } from './src/worker/standaloneApi.ts';
 
 interface WorkerEnv {
   BACKEND_API_URL?: string;
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHAT_ID?: string;
   ASSETS: {
     fetch(request: Request): Promise<Response>;
   };
+}
+
+interface WorkerExecutionContext {
+  waitUntil?(promise: Promise<unknown>): void;
 }
 
 async function proxyToBackend(
@@ -62,7 +68,11 @@ async function proxyToBackend(
 }
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: WorkerEnv,
+    ctx?: WorkerExecutionContext
+  ): Promise<Response> {
     const url = new URL(request.url);
     const backendBase = (env.BACKEND_API_URL || '').trim().replace(/\/+$/, '');
 
@@ -79,9 +89,10 @@ export default {
           `${url.pathname}${url.search}`
         );
       }
-      return handleStandaloneApi(request, env.ASSETS);
+      return handleStandaloneApi(request, env.ASSETS, env, ctx);
     }
 
     return env.ASSETS.fetch(request);
   },
 };
+

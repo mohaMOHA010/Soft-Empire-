@@ -55,6 +55,14 @@ import {
   topUpWallet,
 } from './src/db/storeRepository.ts';
 import {
+  GuestOrderError,
+  adminListGuestOrdersInDb,
+  adminUpdateGuestOrderStatusInDb,
+  createGuestOrderInDb,
+  getGuestOrderByTokenInDb,
+  lookupGuestOrderPublicInDb,
+} from './src/db/guestOrdersRepository.ts';
+import {
   createModelNote,
   getBoardById,
   getBoardviewsOverview,
@@ -727,6 +735,87 @@ async function startServer() {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر تنفيذ الطلب';
       res.status(400).json({ error: message });
+    }
+  });
+
+  // Guest Order Checkout & Public Tracking Routes (No Login Required)
+  app.post('/api/orders', async (req, res) => {
+    try {
+      const forwardedFor = req.headers['x-forwarded-for'];
+      const clientIp =
+        (typeof forwardedFor === 'string'
+          ? forwardedFor.split(',')[0]?.trim()
+          : undefined) ||
+        req.ip ||
+        'unknown';
+      const created = await createGuestOrderInDb(req.body ?? {}, clientIp);
+      res.status(201).json(created);
+    } catch (error: unknown) {
+      if (error instanceof GuestOrderError) {
+        return res.status(error.status).json({ error: error.message });
+      }
+      const message = error instanceof Error ? error.message : 'تعذر تسجيل الطلب';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.post('/api/orders/lookup', async (req, res) => {
+    try {
+      const ref = String(req.body?.ref || '');
+      const whatsapp = String(req.body?.whatsapp || '');
+      const found = await lookupGuestOrderPublicInDb(ref, whatsapp);
+      if (!found) {
+        return res.status(404).json({ error: 'مفيش طلب بالبيانات دي' });
+      }
+      res.json(found);
+    } catch {
+      res.status(404).json({ error: 'مفيش طلب بالبيانات دي' });
+    }
+  });
+
+  app.get('/api/orders/:ref', async (req, res) => {
+    try {
+      const token = typeof req.query.k === 'string' ? req.query.k : '';
+      const order = await getGuestOrderByTokenInDb(req.params.ref, token);
+      if (!order) {
+        return res.status(404).json({ error: 'الطلب غير موجود' });
+      }
+      res.json(order);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'تعذر تحميل حالة الطلب';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.get('/api/admin/orders', requireAuth, requireAdmin, async (req, res) => {
+    try {
+      const statusFilter =
+        typeof req.query.status === 'string' ? req.query.status : 'open';
+      const ordersList = await adminListGuestOrdersInDb(statusFilter);
+      res.json({ orders: ordersList });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'تعذر تحميل طلبات الزوار';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.post('/api/admin/orders/:ref/status', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+    try {
+      const status = String(req.body?.status || '');
+      const note = String(req.body?.note || '');
+      const updated = await adminUpdateGuestOrderStatusInDb(
+        req.params.ref,
+        status,
+        note,
+        req.dbUser?.email || 'admin'
+      );
+      res.json({ order: updated });
+    } catch (error: unknown) {
+      if (error instanceof GuestOrderError) {
+        return res.status(error.status).json({ error: error.message });
+      }
+      const message = error instanceof Error ? error.message : 'تعذر تحديث حالة الطلب';
+      res.status(500).json({ error: message });
     }
   });
 

@@ -10,7 +10,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ServiceCategoryIcon } from '../components/ServiceIcon';
-import { ServiceOrderModal } from '../components/ServiceOrderModal';
+import { GuestOrderCheckout } from '../components/GuestOrderCheckout';
 import { applySeoMetadata } from '../lib/seo';
 import {
   type CatalogSection,
@@ -340,16 +340,36 @@ export function ServicesStorePage({
           </p>
         </div>
 
-        {!loading && catalog && (
-          <p className="text-xs sm:text-sm font-medium text-slate-400 tabular-nums">
-            إجمالي النتائج:{' '}
-            <span className="font-bold text-white">
-              {filteredServices.length.toLocaleString('en-US')}
-            </span>{' '}
-            خدمة
-          </p>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {!loading && catalog && !selectedService && (
+            <p className="text-xs sm:text-sm font-medium text-slate-400 tabular-nums">
+              إجمالي النتائج:{' '}
+              <span className="font-bold text-white">
+                {filteredServices.length.toLocaleString('en-US')}
+              </span>{' '}
+              خدمة
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={() => onNavigate('/track')}
+            className="cursor-pointer inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400/50 hover:text-white transition-colors"
+          >
+            <Search className="h-3.5 w-3.5" />
+            <span>تتبع طلب سابق</span>
+          </button>
+        </div>
       </div>
+
+      {selectedService ? (
+        <GuestOrderCheckout
+          service={selectedService}
+          section={sectionsMap.get(selectedService.section_id) ?? null}
+          onBack={() => setSelectedService(null)}
+          onNavigate={onNavigate}
+        />
+      ) : (
+        <>
 
       {/* Horizontal 13-Section Strip with scroll indicators & hidden scrollbar */}
       <div className="relative flex items-center gap-2">
@@ -622,51 +642,44 @@ export function ServicesStorePage({
                       </span>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setSelectedService(srv)}
-                      className="cursor-pointer flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#2459DF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                    >
-                      <span>طلب الخدمة</span>
-                      <ArrowLeft className="h-4 w-4" />
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-
-          {visibleCount < filteredServices.length && (
-            <div className="flex justify-center pt-4">
-              <button
-                type="button"
-                onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="cursor-pointer inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-[#1e293b] bg-[#0D1324] px-7 py-3 text-sm font-bold text-white hover:border-[#22d3ee] transition-colors"
-              >
-                <span>
-                  تحميل المزيد (
-                  {(filteredServices.length - visibleCount).toLocaleString(
-                    'en-US'
-                  )}{' '}
-                  متبقية)
-                </span>
-              </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedService(srv);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="cursor-pointer flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#2459DF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                      >
+                        <span>طلب الخدمة</span>
+                        <ArrowLeft className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
             </div>
-          )}
+
+            {visibleCount < filteredServices.length && (
+              <div className="flex justify-center pt-4">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                  className="cursor-pointer inline-flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-[#1e293b] bg-[#0D1324] px-7 py-3 text-sm font-bold text-white hover:border-[#22d3ee] transition-colors"
+                >
+                  <span>
+                    تحميل المزيد (
+                    {(filteredServices.length - visibleCount).toLocaleString(
+                      'en-US'
+                    )}{' '}
+                    متبقية)
+                  </span>
+                </button>
+              </div>
+            )}
+          </>
+        )}
         </>
       )}
-
-      {/* Catalog Service Detail & Order Modal */}
-      <ServiceOrderModal
-        catalogService={selectedService}
-        catalogSection={
-          selectedService
-            ? sectionsMap.get(selectedService.section_id) ?? null
-            : null
-        }
-        onClose={() => setSelectedService(null)}
-        onNavigate={onNavigate}
-      />
     </div>
   );
 }

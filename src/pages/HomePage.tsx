@@ -1,4 +1,5 @@
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
+import { HeroSlider } from '../components/HeroSlider';
 import {
   AnimatedCounter,
   CircuitBackdrop,
@@ -34,6 +36,34 @@ import { Brand, COURSE_CATEGORY_LABELS, Course } from '../types';
 
 interface HomePageProps {
   onNavigate: (path: string) => void;
+}
+
+function ResponsiveBanner({
+  desktopSrc,
+  mobileSrc,
+  alt,
+  eager = false,
+}: {
+  desktopSrc: string;
+  mobileSrc: string;
+  alt: string;
+  eager?: boolean;
+}) {
+  return (
+    <picture className="block w-full">
+      <source media="(min-width: 768px)" srcSet={desktopSrc} />
+      <source media="(max-width: 767px)" srcSet={mobileSrc} />
+      <img
+        src={desktopSrc}
+        alt={alt}
+        loading={eager ? 'eager' : 'lazy'}
+        decoding={eager ? 'sync' : 'async'}
+        fetchPriority={eager ? 'high' : undefined}
+        referrerPolicy="no-referrer"
+        className="block w-full h-auto"
+      />
+    </picture>
+  );
 }
 
 const WHY_US = [
@@ -100,6 +130,7 @@ const FAQS = [
 ];
 
 export function HomePage({ onNavigate }: HomePageProps) {
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const [courses, setCourses] = useState<Course[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
   const [loading, setLoading] = useState(true);
@@ -170,6 +201,9 @@ export function HomePage({ onNavigate }: HomePageProps) {
 
   return (
     <div>
+      {/* 5-Slide Responsive Hero Slider with Animated Canvas Dots */}
+      <HeroSlider />
+
       {/* Hero Section */}
       <section className="relative overflow-hidden border-b border-sky-400/10">
         <CircuitBackdrop />
@@ -186,15 +220,30 @@ export function HomePage({ onNavigate }: HomePageProps) {
                 <span>شهادات ومناهج 2026</span>
               </div>
 
-              <h1 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold leading-[1.2] tracking-tight text-white [text-wrap:balance]">
+              <motion.h1
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0, ease: [0.16, 1, 0.3, 1] }}
+                className="text-3xl sm:text-5xl lg:text-[3.5rem] font-extrabold leading-[1.2] tracking-tight text-white [text-wrap:balance]"
+              >
                 تعلّم صيانة الموبايل باحتراف
-              </h1>
+              </motion.h1>
 
-              <p className="max-w-xl text-base sm:text-lg leading-8 text-slate-300">
+              <motion.p
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+                className="max-w-xl text-base sm:text-lg leading-8 text-slate-300"
+              >
                 ابدأ مسارك المهني في صيانة الهواتف الذكية مع Soft Empire (إمبراطورية السوفت) عبر مناهج تطبيقية متكاملة في السوفت وير أونلاين وأوفلاين، والهارد وير المجهري، ومخططات البورد فيو، وإدارة سيرفرات الموبايل لأشهر الماركات العالمية.
-              </p>
+              </motion.p>
 
-              <div className="flex flex-wrap items-center gap-4 pt-2">
+              <motion.div
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="flex flex-wrap items-center gap-4 pt-2"
+              >
                 <button
                   type="button"
                   onClick={() => onNavigate('/courses')}
@@ -210,7 +259,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
                 >
                   <span>تصفح الكورسات والسيرفرات</span>
                 </button>
-              </div>
+              </motion.div>
             </div>
 
             {/* Hero Media Column */}
@@ -305,6 +354,14 @@ export function HomePage({ onNavigate }: HomePageProps) {
 
       {/* Our Services (خدماتنا) Section */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 border-b border-sky-400/10">
+        <div className="mb-8 overflow-hidden rounded-2xl border border-sky-400/15">
+          <ResponsiveBanner
+            desktopSrc="https://files.catbox.moe/prkrre.png"
+            mobileSrc="https://files.catbox.moe/verlsy.png"
+            alt="بنر قسم خدماتنا – خدمات السوفت وير وتفعيل الأدوات في Soft Empire"
+          />
+        </div>
+
         <div className="space-y-6 mb-8">
           <div className="space-y-2">
             <h2 className="text-2xl sm:text-4xl font-extrabold text-white">
@@ -444,6 +501,14 @@ export function HomePage({ onNavigate }: HomePageProps) {
 
       {/* Featured Courses Section */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mb-8 overflow-hidden rounded-2xl border border-sky-400/15">
+          <ResponsiveBanner
+            desktopSrc="https://files.catbox.moe/r3l5wu.png"
+            mobileSrc="https://files.catbox.moe/z3jn38.png"
+            alt="بنر قسم الكورسات التدريبية الرئيسية في Soft Empire"
+          />
+        </div>
+
         <FadeSlideUp>
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
@@ -537,6 +602,14 @@ export function HomePage({ onNavigate }: HomePageProps) {
       {/* Supported Brands Strip */}
       <section className="border-y border-sky-400/10 bg-[#0D1222]/60 py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-8 overflow-hidden rounded-2xl border border-sky-400/15">
+            <ResponsiveBanner
+              desktopSrc="https://files.catbox.moe/95d8sp.png"
+              mobileSrc="https://files.catbox.moe/lzz1vb.png"
+              alt="بنر قسم كتالوج سيرفرات الماركات العالمية في Soft Empire"
+            />
+          </div>
+
           <FadeSlideUp>
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
               <div>
@@ -588,6 +661,14 @@ export function HomePage({ onNavigate }: HomePageProps) {
 
       {/* Why Us Section */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="mb-8 overflow-hidden rounded-2xl border border-sky-400/15">
+          <ResponsiveBanner
+            desktopSrc="https://files.catbox.moe/ypo1we.png"
+            mobileSrc="https://files.catbox.moe/b8eda1.png"
+            alt="بنر قسم لماذا تختار Soft Empire ومنهجية التدريب"
+          />
+        </div>
+
         <FadeSlideUp>
           <div className="max-w-2xl mb-10">
             <p className="text-sm font-semibold text-cyan-300">منهجية التدريب</p>

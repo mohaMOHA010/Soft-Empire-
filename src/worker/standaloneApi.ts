@@ -37,6 +37,26 @@ import {
   type VerifiedEdgeUser,
   verifyFirebaseBearerToken,
 } from './firebaseJwt.ts';
+import {
+  GUEST_ORDER_STATUS_LABELS,
+  type GuestOrderStatus,
+  OPEN_GUEST_ORDER_STATUSES,
+  maskEgyptianWhatsapp,
+  normalizeEgyptianWhatsappE164,
+} from '../config/paymentConfig.ts';
+import {
+  ALLOWED_GUEST_STATUSES,
+  type CatalogServiceSpec,
+  type GuestOrderRecord,
+  type GuestOrderStatusHistoryItem,
+  generateLookupToken,
+  generateRandomOrderRef,
+  sendTelegramOrderNotification,
+  serializeGuestOrderForPolling,
+  serializeGuestOrderForPublicLookup,
+  timingSafeEqualStr,
+  validateAndNormalizeGuestOrderInput,
+} from '../lib/guestOrderValidation.ts';
 
 interface CourseRecord {
   id: number;
@@ -317,6 +337,8 @@ const userCreditsMap = new Map<number, number>();
 const userCreditPurchasesMap = new Map<number, Array<Record<string, unknown>>>();
 const userModelUnlocksMap = new Map<number, Array<{ id: number; modelId: number; creditsSpent: number; unlockedAt: string }>>();
 const contactMessagesList: Array<Record<string, unknown>> = [];
+const guestOrdersByRef = new Map<string, GuestOrderRecord>();
+const guestOrderIpTimestamps = new Map<string, number[]>();
 
 let seqCounter = 5000;
 function nextSeqId() {
@@ -586,16 +608,27 @@ interface EdgeCatalogInputField {
   required?: boolean;
   min?: number | string | null;
   max?: number | string | null;
+  options?: string[];
 }
 
-interface EdgeCatalogService {
+interface EdgeCatalogService extends CatalogServiceSpec {
   id: number;
   section_id: number;
   name: string;
   price_egp: number;
   price_egp_form_total: number;
   price_usd: number;
+  delivery_time?: string | null;
   input_fields: EdgeCatalogInputField[];
+}
+
+interface EdgeWorkerEnv {
+  TELEGRAM_BOT_TOKEN?: string;
+  TELEGRAM_CHAT_ID?: string;
+}
+
+interface EdgeWorkerCtx {
+  waitUntil?(promise: Promise<unknown>): void;
 }
 
 const EDGE_STORE_PAYMENT_METHODS = new Set([
@@ -637,7 +670,9 @@ async function getEdgeCatalogService(
 
 export async function handleStandaloneApi(
   request: Request,
-  assets?: EdgeAssetsBinding
+  assets?: EdgeAssetsBinding,
+  env?: EdgeWorkerEnv,
+  ctx?: EdgeWorkerCtx
 ): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -1602,6 +1637,174 @@ export async function handleStandaloneApi(
     });
   }
 
+  // Guest Checkout & Public Order Tracking (No Authentication Required)
+  if (path === '/api/orders' && method === 'POST') {
+    const body = await readJsonBody(request);
+    const serviceId = Number(body.serviceId);
+    if (!Number.isInteger(serviceId) || serviceId <= 0) {
+      return jsonResponse({ error: 'معرف الخدمة غير صالح.' }, 400);
+    }
+
+    const serviceSpec = await getEdgeCatalogService(serviceId, request.url, assets);
+    if (!serviceSpec) {
+      return jsonResponse({ error: 'الخدمة غير موجودة أو غير متاحة حالياً.' }, 404);
+    }
+
+    const validation = validateAndNormalizeGuestOrderInput(body, serviceSpec);
+    if (validation.ok === false) {
+      return jsonResponse({ error: validation.error }, validation.status);
+    }
+    const { data } = validation;
+
+    const clientIp =
+      request.headers.get('cf-connecting-ip') ||
+      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+      'unknown';
+
+    const nowMs = Date.now();
+    const oneHourAgoMs = nowMs - 60 * 60 * 1000;
+    if (clientIp !== 'unknown') {
+      const recentHits = (guestOrderIpTimestamps.get(clientIp) ?? []).filter(
+        (ts) => ts >= oneHourAgoMs
+      );
+      if (recentHits.length >= 5) {
+        guestOrderIpTimestamps.set(clientIp, recentHits);
+        return jsonResponse(
+          {
+            error:
+              'تم الوصول للحد الأقصى للطلبات من هذا الاتصال (5 طلبات في الساعة). حاول لاحقاً.',
+          },
+          429
+        );
+      }
+      recentHits.push(nowMs);
+      guestOrderIpTimestamps.set(clientIp, recentHits);
+    }
+
+    let openCount = 0;
+    const tenMinutesAgoMs = nowMs - 10 * 60 * 1000;
+    for (const existing of guestOrdersByRef.values()) {
+      if (
+        existing.whatsapp === data.whatsapp &&
+        (existing.status === 'awaiting_transfer' || existing.status === 'awaiting_review')
+      ) {
+        openCount += 1;
+      }
+      if (
+        existing.service.id === serviceId &&
+        existing.whatsapp === data.whatsapp &&
+        existing.transferReference === data.transferReference &&
+        new Date(existing.createdAt).getTime() >= tenMinutesAgoMs
+      ) {
+        return jsonResponse(
+          {
+            error: `تم إرسال نفس الطلب بالفعل برقم ${existing.ref} خلال الدقائق الماضية.`,
+          },
+          409
+        );
+      }
+    }
+
+    if (openCount >= 3) {
+      return jsonResponse(
+        {
+          error:
+            'لديك 3 طلبات مفتوحة بالفعل قيد المراجعة على هذا الرقم. يرجى انتظار مراجعتها أولاً.',
+        },
+        429
+      );
+    }
+
+    let ref = generateRandomOrderRef();
+    for (let attempt = 0; attempt < 5 && guestOrdersByRef.has(ref); attempt += 1) {
+      ref = generateRandomOrderRef();
+    }
+    const lookupToken = generateLookupToken();
+    const nowIso = new Date(nowMs).toISOString();
+    const initialStatus: GuestOrderStatus = 'awaiting_review';
+    const record: GuestOrderRecord = {
+      ref,
+      lookupToken,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      status: initialStatus,
+      statusHistory: [
+        {
+          status: initialStatus,
+          note: 'تم تسجيل الطلب واستلام بيانات التحويل',
+          at: nowIso,
+        },
+      ],
+      service: data.serviceMeta,
+      qty: data.qty,
+      total: data.total,
+      method: data.method,
+      methodAccount: data.methodAccount,
+      fields: data.fields,
+      whatsapp: data.whatsapp,
+      transferReference: data.transferReference,
+      transferSubmittedAt: nowIso,
+      notes: '',
+      clientIp,
+    };
+
+    guestOrdersByRef.set(ref, record);
+
+    const telegramPromise = sendTelegramOrderNotification(record, {
+      botToken: env?.TELEGRAM_BOT_TOKEN,
+      chatId: env?.TELEGRAM_CHAT_ID,
+    });
+    if (ctx?.waitUntil) {
+      ctx.waitUntil(telegramPromise);
+    } else {
+      void telegramPromise;
+    }
+
+    return jsonResponse(
+      {
+        ref: record.ref,
+        lookupToken: record.lookupToken,
+        status: record.status,
+        statusLabel: GUEST_ORDER_STATUS_LABELS[record.status],
+        serviceTitle: record.service.title,
+        qty: record.qty,
+        total: record.total,
+        method: record.method,
+        methodAccount: record.methodAccount,
+        whatsappMasked: maskEgyptianWhatsapp(record.whatsapp),
+        createdAt: record.createdAt,
+      },
+      201
+    );
+  }
+
+  if (path === '/api/orders/lookup' && method === 'POST') {
+    const body = await readJsonBody(request);
+    const ref = String(body.ref || '').trim().toUpperCase();
+    const normalizedWhatsapp = normalizeEgyptianWhatsappE164(
+      String(body.whatsapp || '')
+    );
+    if (!ref || !normalizedWhatsapp) {
+      return jsonResponse({ error: 'مفيش طلب بالبيانات دي' }, 404);
+    }
+    const order = guestOrdersByRef.get(ref);
+    if (!order || order.whatsapp !== normalizedWhatsapp) {
+      return jsonResponse({ error: 'مفيش طلب بالبيانات دي' }, 404);
+    }
+    return jsonResponse(serializeGuestOrderForPublicLookup(order));
+  }
+
+  const guestOrderGetMatch = path.match(/^\/api\/orders\/([^/]+)$/);
+  if (guestOrderGetMatch && method === 'GET') {
+    const ref = decodeURIComponent(guestOrderGetMatch[1]).trim().toUpperCase();
+    const token = (url.searchParams.get('k') || '').trim();
+    const order = guestOrdersByRef.get(ref);
+    if (!order || !timingSafeEqualStr(order.lookupToken, token)) {
+      return jsonResponse({ error: 'الطلب غير موجود' }, 404);
+    }
+    return jsonResponse(serializeGuestOrderForPolling(order));
+  }
+
   // Require Authentication below this line
   if (!currentUser) {
     return jsonResponse({ error: 'يرجى تسجيل الدخول للمتابعة' }, 401);
@@ -2212,6 +2415,84 @@ export async function handleStandaloneApi(
   if (path.startsWith('/api/admin/')) {
     if (currentUser.role !== 'admin') {
       return jsonResponse({ error: 'صلاحيات الإدارة مطلوبة' }, 403);
+    }
+
+    if (path === '/api/admin/orders' && method === 'GET') {
+      const statusFilter = url.searchParams.get('status') || 'open';
+      const list = Array.from(guestOrdersByRef.values())
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .map((r) => ({
+          ref: r.ref,
+          createdAt: r.createdAt,
+          updatedAt: r.updatedAt,
+          status: r.status,
+          statusLabel: GUEST_ORDER_STATUS_LABELS[r.status] || r.status,
+          statusHistory: r.statusHistory,
+          service: r.service,
+          qty: r.qty,
+          total: r.total,
+          method: r.method,
+          methodAccount: r.methodAccount,
+          fields: r.fields,
+          whatsapp: r.whatsapp,
+          transferReference: r.transferReference,
+          transferSubmittedAt: r.transferSubmittedAt,
+          notes: r.notes,
+        }));
+      const filtered =
+        statusFilter === 'open'
+          ? list.filter((r) => OPEN_GUEST_ORDER_STATUSES.has(r.status))
+          : list;
+      return jsonResponse({ orders: filtered });
+    }
+
+    const adminOrderStatusMatch = path.match(/^\/api\/admin\/orders\/([^/]+)\/status$/);
+    if (adminOrderStatusMatch && method === 'POST') {
+      const ref = decodeURIComponent(adminOrderStatusMatch[1]).trim().toUpperCase();
+      const order = guestOrdersByRef.get(ref);
+      if (!order) {
+        return jsonResponse({ error: 'الطلب غير موجود.' }, 404);
+      }
+      const body = await readJsonBody(request);
+      const nextStatus = String(body.status || '').trim() as GuestOrderStatus;
+      const note = String(body.note || '').trim();
+      if (!ALLOWED_GUEST_STATUSES.has(nextStatus)) {
+        return jsonResponse({ error: 'حالة الطلب غير صالحة.' }, 400);
+      }
+      if (nextStatus === 'rejected' && !note) {
+        return jsonResponse({ error: 'يرجى كتابة سبب الرفض.' }, 400);
+      }
+      const nowIso = new Date().toISOString();
+      const historyItem: GuestOrderStatusHistoryItem = {
+        status: nextStatus,
+        note: note || GUEST_ORDER_STATUS_LABELS[nextStatus],
+        at: nowIso,
+        by: currentUser.email,
+      };
+      order.status = nextStatus;
+      order.updatedAt = nowIso;
+      if (note) order.notes = note;
+      order.statusHistory = [...order.statusHistory, historyItem];
+      return jsonResponse({
+        order: {
+          ref: order.ref,
+          createdAt: order.createdAt,
+          updatedAt: order.updatedAt,
+          status: order.status,
+          statusLabel: GUEST_ORDER_STATUS_LABELS[order.status] || order.status,
+          statusHistory: order.statusHistory,
+          service: order.service,
+          qty: order.qty,
+          total: order.total,
+          method: order.method,
+          methodAccount: order.methodAccount,
+          fields: order.fields,
+          whatsapp: order.whatsapp,
+          transferReference: order.transferReference,
+          transferSubmittedAt: order.transferSubmittedAt,
+          notes: order.notes,
+        },
+      });
     }
 
     if (path === '/api/admin/overview' && method === 'GET') {

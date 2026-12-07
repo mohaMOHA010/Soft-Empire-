@@ -601,6 +601,30 @@ export const pinsRelations = relations(pins, ({ one }) => ({
   }),
 }));
 
+// Guest Checkout Orders (No login required)
+export const guestOrders = pgTable('guest_orders', {
+  id: serial('id').primaryKey(),
+  ref: text('ref').notNull().unique(),
+  lookupToken: text('lookup_token').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  status: text('status').notNull().default('awaiting_review'),
+  statusHistoryJson: text('status_history_json').notNull().default('[]'),
+  serviceId: integer('service_id').notNull(),
+  serviceJson: text('service_json').notNull(),
+  qty: integer('qty').notNull().default(1),
+  total: integer('total').notNull(),
+  method: text('method').notNull(),
+  methodAccount: text('method_account').notNull(),
+  fieldsJson: text('fields_json').notNull().default('[]'),
+  whatsapp: text('whatsapp').notNull(),
+  transferReference: text('transfer_reference').notNull(),
+  transferSubmittedAt: timestamp('transfer_submitted_at').defaultNow().notNull(),
+  notes: text('notes').notNull().default(''),
+  clientIp: text('client_ip').notNull().default(''),
+});
+
+
 
 
 
