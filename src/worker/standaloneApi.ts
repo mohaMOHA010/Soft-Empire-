@@ -548,6 +548,7 @@ function buildDynamicSitemapXml(origin: string): string {
     { loc: `${origin}/`, priority: '1.0', changefreq: 'daily', lastmod: today },
     { loc: `${origin}/courses`, priority: '0.9', changefreq: 'weekly', lastmod: today },
     { loc: `${origin}/services`, priority: '0.9', changefreq: 'weekly', lastmod: today },
+    { loc: `${origin}/vulnerabilities`, priority: '0.85', changefreq: 'weekly', lastmod: today },
     { loc: `${origin}/servers`, priority: '0.8', changefreq: 'weekly', lastmod: today },
     { loc: `${origin}/boardviews`, priority: '0.95', changefreq: 'daily', lastmod: today },
     { loc: `${origin}/about`, priority: '0.6', changefreq: 'monthly' },

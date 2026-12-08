@@ -73,6 +73,15 @@ export function Footer({ onNavigate }: { onNavigate: (path: string) => void }) {
               <li>
                 <button
                   type="button"
+                  onClick={() => onNavigate('/vulnerabilities')}
+                  className="cursor-pointer hover:text-cyan-300 transition-colors"
+                >
+                  مكتبة الثغرات وحماية الأجهزة
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onNavigate('/servers')}
                   className="cursor-pointer hover:text-cyan-300 transition-colors"
                 >
@@ -148,9 +157,14 @@ export function Footer({ onNavigate }: { onNavigate: (path: string) => void }) {
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-800/80 pt-6 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} Soft Empire - إمبراطورية السوفت. جميع الحقوق محفوظة.</p>
-          <p>مصر · السعودية · الإمارات · الأردن · الكويت</p>
+        <div className="mt-12 flex flex-col gap-3 border-t border-slate-800/80 pt-6 text-xs text-slate-500">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <p>© {new Date().getFullYear()} Soft Empire - إمبراطورية السوفت. جميع الحقوق محفوظة.</p>
+            <p>مصر · السعودية · الإمارات · الأردن · الكويت</p>
+          </div>
+          <p className="text-center text-slate-400">
+            المحتوى تعليمي لحماية جهازك، والملكية لأصحاب الفيديوهات على يوتيوب.
+          </p>
         </div>
       </div>
     </footer>

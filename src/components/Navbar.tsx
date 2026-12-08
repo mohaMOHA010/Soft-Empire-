@@ -11,6 +11,7 @@ interface NavbarProps {
 
 const NAV_LINKS = [
   { label: 'الرئيسية', path: '/' },
+  { label: 'الثغرات', path: '/vulnerabilities' },
   { label: 'الكورسات', path: '/courses' },
   { label: 'السيرفرات', path: '/servers' },
   { label: 'المخططات', path: '/boardviews' },
@@ -67,7 +68,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
         {/* Zone 2: Clean single-line nav links + Services Mega-Menu */}
         <nav
           aria-label="التنقل الرئيسي"
-          className="hidden md:flex items-center gap-6 text-sm font-medium"
+          className="hidden md:flex items-center gap-4 lg:gap-6 text-sm font-medium"
         >
           <button
             type="button"

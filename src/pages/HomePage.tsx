@@ -14,6 +14,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { HeroSlider } from '../components/HeroSlider';
+import { VulnerabilitiesHomeBlock } from './VulnerabilitiesPage';
 import {
   AnimatedCounter,
   CircuitBackdrop,
@@ -498,6 +499,9 @@ export function HomePage({ onNavigate }: HomePageProps) {
           </button>
         </div>
       </section>
+
+      {/* Vulnerabilities (الثغرات) Block */}
+      <VulnerabilitiesHomeBlock onNavigate={onNavigate} />
 
       {/* Featured Courses Section */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">

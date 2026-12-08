@@ -352,8 +352,16 @@ export function ServicesStorePage({
           )}
           <button
             type="button"
+            onClick={() => onNavigate('/vulnerabilities')}
+            className="cursor-pointer inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+          >
+            <span>الثغرات</span>
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate('/track')}
-            className="cursor-pointer inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400/50 hover:text-white transition-colors"
+            className="cursor-pointer inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400/50 hover:text-white transition-colors"
           >
             <Search className="h-3.5 w-3.5" />
             <span>تتبع طلب سابق</span>

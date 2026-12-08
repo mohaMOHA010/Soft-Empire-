@@ -90,6 +90,11 @@ const AdminOrdersPage = lazy(() =>
     default: m.AdminOrdersPage,
   }))
 );
+const VulnerabilitiesPage = lazy(() =>
+  import('./pages/VulnerabilitiesPage').then((m) => ({
+    default: m.VulnerabilitiesPage,
+  }))
+);
 
 function RouteLoadingFallback({ viewer = false }: { viewer?: boolean }) {
   return (
@@ -162,6 +167,13 @@ export default function App() {
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
           <ServicesStorePage sectionSlug={slug} onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname === '/vulnerabilities' || pathname === '/vulnerabilities/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <VulnerabilitiesPage onNavigate={navigate} />
         </Suspense>
       );
     }
