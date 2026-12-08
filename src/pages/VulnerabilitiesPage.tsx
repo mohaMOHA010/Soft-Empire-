@@ -61,7 +61,7 @@ export const VIDEOS: VulnerabilityVideo[] = [
 {"id":"JwGou2GyOsY","t":"Without Pc - Samsung A20s Frp Bypass | SM-A207F U4 Frp Unlock (Clear Data Not Supported) Android 11","s":972,"d":"2023-04-12","th":"https://i.ytimg.com/vi/JwGou2GyOsY/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass","android 11","no pc"],"p":true},
 {"id":"RYy0cjt78oU","t":"الخروج الآمن مؤقت من المنظومة ويمكن العودة مرة اخري دون عناء .A7 T505n  تابلت الثانوية العامة الجديد","s":888,"d":"2023-03-26","th":"https://i.ytimg.com/vi/RYy0cjt78oU/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"account_lock","l":"ar","g":["samsung","android","account_lock"],"p":true},
 {"id":"ElbHc5Azwhw","t":"بدون سيرفر او فك الجهازGalaxy A20s A207F U3 FRP Bypass No PC Notification Bar- Package Disable Pro","s":3027,"d":"2023-01-24","th":"https://i.ytimg.com/vi/ElbHc5Azwhw/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"ar","g":["samsung","android","frp_bypass","android 11","no pc"],"p":true},
-{"id":"7jCEreOrBkw","t":"Infinix Hot 11/11 Play FRP Bypass Android 11 2022 Without Computer | Infinix X662B Google Account","s":707,"d":"2022-06-02","th":"https://i.ytimg.com/vi/7jCEreOrBkw/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"unlock_tool","l":"en","g":["samsung","android","unlock_tool","android 11"],"p":true},
+{"id":"7jCEreOrBkw","t":"Infinix Hot 11/11 Play FRP Bypass Android 11 2022 Without Computer | Infinix X662B Google Account","s":707,"d":"2022-06-02","th":"https://i.ytimg.com/vi/7jCEreOrBkw/maxresdefault.jpg","sh":false,"c":"android","b":"infinix","k":"unlock_tool","l":"en","g":["infinix","android","unlock_tool","android 11"],"p":true},
 {"id":"3Yz43fksbh4","t":"All Xiaomi MIUI 13 Android12 Frp Bypass | تخطي حساب جوجل بعد فورمات لجميع اجهزة شاومي","s":686,"d":"2022-05-09","th":"https://i.ytimg.com/vi/3Yz43fksbh4/maxresdefault.jpg","sh":false,"c":"android","b":"xiaomi","k":"frp_bypass","l":"ar","g":["xiaomi","android","frp_bypass","android 12"],"p":true},
 {"id":"dGHKHIcNkRg","t":"FRP Unlock 2022 - All SAMSUNG Devices [Android 11/12] Without Knox, No Alliance Shield-No Test Point","s":1312,"d":"2022-04-23","th":"https://i.ytimg.com/vi/dGHKHIcNkRg/hqdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass","android 10","android 11"],"p":true},
 {"id":"ubHhq-6zb4o","t":"Samsung A12 FRP Bypass Android 11/12  Without PC | New Method 2024","s":556,"d":"2022-03-10","th":"https://i.ytimg.com/vi/ubHhq-6zb4o/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass","android 11","android 13","no pc"],"p":true},
@@ -91,12 +91,13 @@ export const VIDEOS: VulnerabilityVideo[] = [
 
 type SortOption = 'newest' | 'oldest' | 'longest' | 'shortest' | 'alpha';
 
-type FilterGroupKey = 'c' | 'b' | 'k' | 'l';
+type FilterGroupKey = 'c' | 'b' | 'k' | 't' | 'l';
 
 interface FilterState {
   c: string[];
   b: string[];
   k: string[];
+  t: string[];
   l: string[];
 }
 
@@ -104,45 +105,9 @@ const EMPTY_FILTERS: FilterState = {
   c: [],
   b: [],
   k: [],
+  t: [],
   l: [],
 };
-
-const FILTER_GROUPS: Array<{
-  key: FilterGroupKey;
-  label: string;
-  options: readonly string[];
-}> = [
-  {
-    key: 'c',
-    label: 'النظام',
-    options: ['أندرويد', 'آيفون', 'متعدد'],
-  },
-  {
-    key: 'b',
-    label: 'الماركة',
-    options: [
-      'سامسونج',
-      'أوبو',
-      'هواوي',
-      'فيفو',
-      'شاومي',
-      'ريلمي',
-      'سوني',
-      'إنفينكس',
-      'أخرى',
-    ],
-  },
-  {
-    key: 'k',
-    label: 'النوع',
-    options: ['فيديو', 'شورتس'],
-  },
-  {
-    key: 'l',
-    label: 'اللغة',
-    options: ['عربي', 'إنجليزي', 'أخرى'],
-  },
-];
 
 const SORT_LABELS: Array<{ value: SortOption; label: string }> = [
   { value: 'newest', label: 'الأحدث' },
@@ -179,7 +144,83 @@ function normalizeText(input: string): string {
   for (const ch of input) {
     out += normalizeChar(ch);
   }
-  return out;
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+const RAW_ALIAS_ENTRIES: Array<{ en: string; aliases: string[] }> = [
+  { en: 'samsung', aliases: ['سامسونج'] },
+  { en: 'huawei', aliases: ['هواوي', 'هواوى'] },
+  { en: 'oppo', aliases: ['أوبو', 'اوبو'] },
+  { en: 'vivo', aliases: ['فيفو'] },
+  { en: 'xiaomi', aliases: ['شاومي'] },
+  { en: 'realme', aliases: ['ريلمي'] },
+  { en: 'infinix', aliases: ['إنفينكس', 'انفينكس'] },
+  { en: 'sony', aliases: ['سوني'] },
+  { en: 'apple', aliases: ['آيفون', 'ايفون', 'ابل'] },
+  { en: 'short', aliases: ['شورتس', 'شورت'] },
+  {
+    en: 'frp',
+    aliases: ['تجاوز', 'فتح', 'ازالة', 'إزالة', 'فرمتة', 'فرمطة', 'فورمات'],
+  },
+  { en: 'unlock', aliases: ['فتح', 'قفل'] },
+  { en: 'account_lock', aliases: ['قفل الحساب'] },
+  { en: 'activation_lock', aliases: ['قفل التنشيط', 'آيكلاود', 'ايكلاود'] },
+];
+
+const ALIAS_TOKEN_MAP: Map<string, string[]> = (() => {
+  const map = new Map<string, string[]>();
+  for (const entry of RAW_ALIAS_ENTRIES) {
+    for (const rawAlias of entry.aliases) {
+      const normAlias = normalizeText(rawAlias);
+      if (!normAlias) continue;
+      const existing = map.get(normAlias) ?? [];
+      if (!existing.includes(entry.en)) {
+        existing.push(entry.en);
+      }
+      map.set(normAlias, existing);
+    }
+  }
+  return map;
+})();
+
+interface QueryTerm {
+  rawWord: string;
+  matchTokens: string[];
+}
+
+function buildQueryTerms(query: string): QueryTerm[] {
+  const norm = normalizeText(query);
+  if (!norm) return [];
+  const rawWords = norm.split(' ').filter(Boolean);
+  const terms: QueryTerm[] = [];
+
+  for (let i = 0; i < rawWords.length; i++) {
+    if (i + 1 < rawWords.length) {
+      const twoWord = `${rawWords[i]} ${rawWords[i + 1]}`;
+      const phraseAliases = ALIAS_TOKEN_MAP.get(twoWord);
+      if (phraseAliases && phraseAliases.length > 0) {
+        terms.push({
+          rawWord: twoWord,
+          matchTokens: [twoWord, ...phraseAliases],
+        });
+        i += 1;
+        continue;
+      }
+    }
+
+    const w = rawWords[i];
+    const wordAliases = ALIAS_TOKEN_MAP.get(w) ?? [];
+    const matchTokens = [w];
+    for (const tok of wordAliases) {
+      if (!matchTokens.includes(tok)) matchTokens.push(tok);
+    }
+    terms.push({
+      rawWord: w,
+      matchTokens,
+    });
+  }
+
+  return terms;
 }
 
 function mapNormalizedWithOffsets(input: string): {
@@ -206,25 +247,25 @@ function mapNormalizedWithOffsets(input: string): {
   return { norm, startOffsets, endOffsets };
 }
 
-function renderHighlightedTitle(title: string, queryWords: string[]) {
-  if (queryWords.length === 0) return title;
+function renderHighlightedTitle(title: string, highlightTokens: string[]) {
+  if (highlightTokens.length === 0) return title;
 
   const { norm, startOffsets, endOffsets } = mapNormalizedWithOffsets(title);
   if (!norm) return title;
 
   const ranges: Array<[number, number]> = [];
-  for (const word of queryWords) {
-    if (!word) continue;
+  for (const token of highlightTokens) {
+    if (!token) continue;
     let from = 0;
     while (from < norm.length) {
-      const idx = norm.indexOf(word, from);
+      const idx = norm.indexOf(token, from);
       if (idx === -1) break;
       const origStart = startOffsets[idx];
-      const origEnd = endOffsets[idx + word.length - 1];
+      const origEnd = endOffsets[idx + token.length - 1];
       if (origStart !== undefined && origEnd !== undefined && origEnd > origStart) {
         ranges.push([origStart, origEnd]);
       }
-      from = idx + word.length;
+      from = idx + token.length;
     }
   }
 
@@ -272,55 +313,86 @@ function renderHighlightedTitle(title: string, queryWords: string[]) {
   );
 }
 
+const PLATFORM_LABELS: Record<string, string> = {
+  android: 'أندرويد',
+  اندرويد: 'أندرويد',
+  ios: 'آيفون',
+  iphone: 'آيفون',
+  apple: 'آيفون',
+  ايفون: 'آيفون',
+  multi: 'متعدد',
+  متعدد: 'متعدد',
+};
+
+const BRAND_LABELS: Record<string, string> = {
+  samsung: 'سامسونج',
+  سامسونج: 'سامسونج',
+  oppo: 'أوبو',
+  اوبو: 'أوبو',
+  huawei: 'هواوي',
+  هواوي: 'هواوي',
+  vivo: 'فيفو',
+  فيفو: 'فيفو',
+  xiaomi: 'شاومي',
+  شاومي: 'شاومي',
+  realme: 'ريلمي',
+  ريلمي: 'ريلمي',
+  sony: 'سوني',
+  سوني: 'سوني',
+  infinix: 'إنفينكس',
+  انفينكس: 'إنفينكس',
+  apple: 'أبل',
+  ابل: 'أبل',
+  generic: 'أخرى',
+  other: 'أخرى',
+  اخري: 'أخرى',
+};
+
+const TECHNIQUE_LABELS: Record<string, string> = {
+  frp_bypass: 'تجاوز حماية جوجل',
+  unlock_tool: 'أدوات فك القفل',
+  account_lock: 'قفل الحساب',
+  activation_lock: 'قفل التنشيط',
+};
+
+const LANGUAGE_LABELS: Record<string, string> = {
+  ar: 'عربي',
+  arabic: 'عربي',
+  عربي: 'عربي',
+  en: 'إنجليزي',
+  english: 'إنجليزي',
+  انجليزي: 'إنجليزي',
+};
+
 function getCanonicalPlatform(video: VulnerabilityVideo): string {
-  const n = normalizeText(video.c || '').trim();
-  if (n === 'اندرويد' || n === 'android') return 'أندرويد';
-  if (n === 'ايفون' || n === 'iphone' || n === 'ios' || n === 'apple') {
-    return 'آيفون';
-  }
-  if (n === 'متعدد' || n === 'multi' || n === 'cross' || n === 'all') {
-    return 'متعدد';
-  }
-  return 'متعدد';
+  const n = normalizeText(video.c || '');
+  return PLATFORM_LABELS[n] ?? 'متعدد';
 }
 
 function getCanonicalBrand(video: VulnerabilityVideo): string {
-  const n = normalizeText(video.b || '').trim();
-  if (n === 'سامسونج' || n === 'samsung') return 'سامسونج';
-  if (n === 'اوبو' || n === 'oppo') return 'أوبو';
-  if (n === 'هواوي' || n === 'huawei' || n === 'honor') return 'هواوي';
-  if (n === 'فيفو' || n === 'vivo') return 'فيفو';
-  if (n === 'شاومي' || n === 'xiaomi' || n === 'redmi' || n === 'poco') {
-    return 'شاومي';
-  }
-  if (n === 'ريلمي' || n === 'realme') return 'ريلمي';
-  if (n === 'سوني' || n === 'sony') return 'سوني';
-  if (n === 'انفينكس' || n === 'infinix') return 'إنفينكس';
-  return 'أخرى';
+  const n = normalizeText(video.b || '');
+  return BRAND_LABELS[n] ?? 'أخرى';
 }
 
 function getCanonicalKind(video: VulnerabilityVideo): 'فيديو' | 'شورتس' {
-  if (video.sh) return 'شورتس';
-  const n = normalizeText(video.k || '').trim();
-  if (n === 'شورتس' || n === 'شورت' || n === 'short' || n === 'shorts') {
-    return 'شورتس';
-  }
-  return 'فيديو';
+  return video.sh ? 'شورتس' : 'فيديو';
+}
+
+function getCanonicalTechnique(video: VulnerabilityVideo): string {
+  const n = normalizeText(video.k || '');
+  return TECHNIQUE_LABELS[n] ?? 'أخرى';
 }
 
 function getCanonicalLanguage(video: VulnerabilityVideo): string {
-  const n = normalizeText(video.l || '').trim();
-  if (n === 'عربي' || n === 'ar' || n === 'arabic') return 'عربي';
-  if (n === 'انجليزي' || n === 'انكليزي' || n === 'en' || n === 'english') {
-    return 'إنجليزي';
-  }
-  return 'أخرى';
+  const n = normalizeText(video.l || '');
+  return LANGUAGE_LABELS[n] ?? 'أخرى';
 }
 
 function getGroupValue(video: VulnerabilityVideo, key: FilterGroupKey): string {
   if (key === 'c') return getCanonicalPlatform(video);
   if (key === 'b') return getCanonicalBrand(video);
   if (key === 'k') return getCanonicalKind(video);
+  if (key === 't') return getCanonicalTechnique(video);
   return getCanonicalLanguage(video);
 }
 
@@ -353,32 +425,47 @@ function formatIsoDuration(seconds: number): string {
   return iso;
 }
 
-function matchesSearchWords(
+function getAlphaSortKey(title: string): string {
+  return title.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+}
+
+function matchesQueryTerms(
   video: VulnerabilityVideo,
-  queryWords: string[]
+  terms: QueryTerm[]
 ): boolean {
-  if (queryWords.length === 0) return true;
-  const normTitle = normalizeText(video.t || '');
-  const normTags = Array.isArray(video.g)
-    ? video.g.map((tag) => normalizeText(String(tag || '')))
-    : [];
-  return queryWords.every(
-    (word) =>
-      normTitle.includes(word) || normTags.some((tag) => tag.includes(word))
+  if (terms.length === 0) return true;
+
+  const searchableFields = [
+    normalizeText(video.t || ''),
+    ...(Array.isArray(video.g)
+      ? video.g.map((tag) => normalizeText(String(tag || '')))
+      : []),
+    normalizeText(video.b || ''),
+    normalizeText(video.k || ''),
+    normalizeText(video.c || ''),
+  ];
+
+  return terms.every((term) =>
+    term.matchTokens.some((token) =>
+      searchableFields.some((field) => field.includes(token))
+    )
   );
 }
 
-function parseStateFromSearch(searchStr: string): {
+function parseStateFromSearch(
+  searchStr: string,
+  allowedByGroup: Record<FilterGroupKey, Set<string>>
+): {
   q: string;
   filters: FilterState;
   sort: SortOption;
   videoId: string | null;
 } {
   const params = new URLSearchParams(searchStr);
-  const splitList = (key: FilterGroupKey, allowed: readonly string[]) => {
+  const splitList = (key: FilterGroupKey) => {
     const raw = params.get(key) || '';
     if (!raw) return [];
-    const allowedSet = new Set(allowed);
+    const allowedSet = allowedByGroup[key];
     return raw
       .split(',')
       .map((s) => s.trim())
@@ -401,10 +488,11 @@ function parseStateFromSearch(searchStr: string): {
   return {
     q: params.get('q') || '',
     filters: {
-      c: splitList('c', FILTER_GROUPS[0].options),
-      b: splitList('b', FILTER_GROUPS[1].options),
-      k: splitList('k', FILTER_GROUPS[2].options),
-      l: splitList('l', FILTER_GROUPS[3].options),
+      c: splitList('c'),
+      b: splitList('b'),
+      k: splitList('k'),
+      t: splitList('t'),
+      l: splitList('l'),
     },
     sort,
     videoId: vRaw ? vRaw.trim() : null,
@@ -422,6 +510,7 @@ function buildSearchString(state: {
   if (state.filters.c.length > 0) params.set('c', state.filters.c.join(','));
   if (state.filters.b.length > 0) params.set('b', state.filters.b.join(','));
   if (state.filters.k.length > 0) params.set('k', state.filters.k.join(','));
+  if (state.filters.t.length > 0) params.set('t', state.filters.t.join(','));
   if (state.filters.l.length > 0) params.set('l', state.filters.l.join(','));
   if (state.sort !== 'newest') params.set('sort', state.sort);
   if (state.videoId) params.set('v', state.videoId);
@@ -449,14 +538,14 @@ function usePrefersReducedMotion(): boolean {
 function VideoCard({
   video,
   isShort,
-  queryWords,
+  highlightTokens,
   revealed,
   delayClass,
   onOpen,
 }: {
   video: VulnerabilityVideo;
   isShort: boolean;
-  queryWords: string[];
+  highlightTokens: string[];
   revealed: boolean;
   delayClass: string;
   onOpen: (video: VulnerabilityVideo, triggerEl: HTMLButtonElement) => void;
@@ -496,9 +585,9 @@ function VideoCard({
         <span
           title={video.t}
           dir="auto"
-          className="line-clamp-2 w-full text-right text-sm font-bold leading-snug text-white"
+          className="line-clamp-2 min-h-[2.5rem] w-full text-right text-sm font-bold leading-5 text-white"
         >
-          {renderHighlightedTitle(video.t, queryWords)}
+          {renderHighlightedTitle(video.t, highlightTokens)}
         </span>
       </div>
     </button>
@@ -511,17 +600,8 @@ export function VulnerabilitiesHomeBlock({
   onNavigate: (path: string) => void;
 }) {
   const latestSix = useMemo(
-    () => VIDEOS.filter((v) => v.p === true).slice(0, 6),
+    () => VIDEOS.filter((v) => v.p === true && !v.sh).slice(0, 6),
     []
-  );
-
-  const regularSix = useMemo(
-    () => latestSix.filter((v) => getCanonicalKind(v) !== 'شورتس'),
-    [latestSix]
-  );
-  const shortSix = useMemo(
-    () => latestSix.filter((v) => getCanonicalKind(v) === 'شورتس'),
-    [latestSix]
   );
 
   const handleOpenVideo = useCallback(
@@ -545,7 +625,7 @@ export function VulnerabilitiesHomeBlock({
             الثغرات
           </h2>
           <p className="text-sm text-slate-300 sm:text-base">
-            مكتبة فيديوهات مشروحة للثغرات وحماية الأجهزة.
+            مكتبة فيديوهات مشروحة للثغرات وحماية الأجهزة
           </p>
         </div>
 
@@ -569,38 +649,18 @@ export function VulnerabilitiesHomeBlock({
           </p>
         </div>
       ) : (
-        <div className="space-y-6">
-          {regularSix.length > 0 && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {regularSix.map((video) => (
-                <VideoCard
-                  key={video.id}
-                  video={video}
-                  isShort={false}
-                  queryWords={[]}
-                  revealed
-                  delayClass="delay-0"
-                  onOpen={(v) => handleOpenVideo(v)}
-                />
-              ))}
-            </div>
-          )}
-
-          {shortSix.length > 0 && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {shortSix.map((video) => (
-                <VideoCard
-                  key={video.id}
-                  video={video}
-                  isShort
-                  queryWords={[]}
-                  revealed
-                  delayClass="delay-0"
-                  onOpen={(v) => handleOpenVideo(v)}
-                />
-              ))}
-            </div>
-          )}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {latestSix.map((video) => (
+            <VideoCard
+              key={video.id}
+              video={video}
+              isShort={false}
+              highlightTokens={[]}
+              revealed
+              delayClass="delay-0"
+              onOpen={(v) => handleOpenVideo(v)}
+            />
+          ))}
         </div>
       )}
     </section>
@@ -614,12 +674,96 @@ export function VulnerabilitiesPage({
 }) {
   const prefersReducedMotion = usePrefersReducedMotion();
 
+  const publishedVideos = useMemo(
+    () => VIDEOS.filter((v) => v.p === true),
+    []
+  );
+
+  // Build filter options dynamically from the published data
+  const dynamicFilterGroups = useMemo(() => {
+    const collectOptions = (key: FilterGroupKey, preferredOrder?: string[]) => {
+      const counts = new Map<string, number>();
+      for (const v of publishedVideos) {
+        const label = getGroupValue(v, key);
+        counts.set(label, (counts.get(label) ?? 0) + 1);
+      }
+      const list = Array.from(counts.keys());
+      if (preferredOrder) {
+        list.sort((a, b) => {
+          const ia = preferredOrder.indexOf(a);
+          const ib = preferredOrder.indexOf(b);
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+          if (a === 'أخرى') return 1;
+          if (b === 'أخرى') return -1;
+          return (counts.get(b) ?? 0) - (counts.get(a) ?? 0);
+        });
+      } else {
+        list.sort((a, b) => {
+          if (a === 'أخرى') return 1;
+          if (b === 'أخرى') return -1;
+          return (counts.get(b) ?? 0) - (counts.get(a) ?? 0);
+        });
+      }
+      return list;
+    };
+
+    const groups: Array<{
+      key: FilterGroupKey;
+      label: string;
+      options: string[];
+    }> = [
+      {
+        key: 'c',
+        label: 'النظام',
+        options: collectOptions('c', ['أندرويد', 'آيفون', 'متعدد']),
+      },
+      {
+        key: 'b',
+        label: 'الماركة',
+        options: collectOptions('b'),
+      },
+      {
+        key: 'k',
+        label: 'النوع',
+        options: collectOptions('k', ['فيديو', 'شورتس']),
+      },
+      {
+        key: 't',
+        label: 'التقنية',
+        options: collectOptions('t'),
+      },
+      {
+        key: 'l',
+        label: 'اللغة',
+        options: collectOptions('l', ['عربي', 'إنجليزي', 'أخرى']),
+      },
+    ];
+
+    return groups;
+  }, [publishedVideos]);
+
+  const allowedByGroup = useMemo(() => {
+    const record: Record<FilterGroupKey, Set<string>> = {
+      c: new Set(),
+      b: new Set(),
+      k: new Set(),
+      t: new Set(),
+      l: new Set(),
+    };
+    for (const g of dynamicFilterGroups) {
+      record[g.key] = new Set(g.options);
+    }
+    return record;
+  }, [dynamicFilterGroups]);
+
   const initialUrlState = useMemo(
     () =>
       typeof window !== 'undefined'
-        ? parseStateFromSearch(window.location.search)
+        ? parseStateFromSearch(window.location.search, allowedByGroup)
         : { q: '', filters: EMPTY_FILTERS, sort: 'newest' as SortOption, videoId: null },
-    []
+    [allowedByGroup]
   );
 
   const [searchInput, setSearchInput] = useState<string>(initialUrlState.q);
@@ -644,11 +788,6 @@ export function VulnerabilitiesPage({
   const [statsCounted, setStatsCounted] = useState<boolean>(prefersReducedMotion);
   const [animatedTotal, setAnimatedTotal] = useState<number>(0);
 
-  const publishedVideos = useMemo(
-    () => VIDEOS.filter((v) => v.p === true),
-    []
-  );
-
   // 120ms search debounce
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -660,7 +799,7 @@ export function VulnerabilitiesPage({
   // Sync browser popstate (Back/Forward button closes player before leaving page)
   useEffect(() => {
     const onPopState = () => {
-      const parsed = parseStateFromSearch(window.location.search);
+      const parsed = parseStateFromSearch(window.location.search, allowedByGroup);
       setSearchInput(parsed.q);
       setDebouncedSearch(parsed.q);
       setFilters(parsed.filters);
@@ -672,7 +811,7 @@ export function VulnerabilitiesPage({
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [allowedByGroup]);
 
   // Sync non-modal state (search, filters, sort) into query string cleanly
   useEffect(() => {
@@ -694,20 +833,26 @@ export function VulnerabilitiesPage({
     }
   }, [debouncedSearch, filters, sortBy, activeVideoId]);
 
-  const queryWords = useMemo(
-    () =>
-      normalizeText(debouncedSearch)
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean),
+  const queryTerms = useMemo(
+    () => buildQueryTerms(debouncedSearch),
     [debouncedSearch]
   );
+
+  const highlightTokens = useMemo(() => {
+    const tokens: string[] = [];
+    for (const term of queryTerms) {
+      for (const tok of term.matchTokens) {
+        if (!tokens.includes(tok)) tokens.push(tok);
+      }
+    }
+    return tokens;
+  }, [queryTerms]);
 
   const filteredByAllButGroup = useCallback(
     (excludedGroup: FilterGroupKey | null) => {
       return publishedVideos.filter((video) => {
-        if (!matchesSearchWords(video, queryWords)) return false;
-        for (const group of FILTER_GROUPS) {
+        if (!matchesQueryTerms(video, queryTerms)) return false;
+        for (const group of dynamicFilterGroups) {
           if (group.key === excludedGroup) continue;
           const active = filters[group.key];
           if (active.length === 0) continue;
@@ -717,18 +862,11 @@ export function VulnerabilitiesPage({
         return true;
       });
     },
-    [publishedVideos, queryWords, filters]
+    [publishedVideos, queryTerms, dynamicFilterGroups, filters]
   );
 
   const filterGroupsWithCounts = useMemo(() => {
-    return FILTER_GROUPS.map((group) => {
-      const totalByOption = new Map<string, number>();
-      for (const opt of group.options) totalByOption.set(opt, 0);
-      for (const video of publishedVideos) {
-        const val = getGroupValue(video, group.key);
-        totalByOption.set(val, (totalByOption.get(val) ?? 0) + 1);
-      }
-
+    return dynamicFilterGroups.map((group) => {
       const pool = filteredByAllButGroup(group.key);
       const liveByOption = new Map<string, number>();
       for (const opt of group.options) liveByOption.set(opt, 0);
@@ -737,26 +875,28 @@ export function VulnerabilitiesPage({
         liveByOption.set(val, (liveByOption.get(val) ?? 0) + 1);
       }
 
-      const availableOptions = group.options
-        .filter((opt) => (totalByOption.get(opt) ?? 0) > 0)
+      const visibleOptions = group.options
         .map((opt) => ({
           value: opt,
           count: liveByOption.get(opt) ?? 0,
-        }));
+          active: filters[group.key].includes(opt),
+        }))
+        .filter((opt) => opt.count > 0 || opt.active);
 
       return {
         key: group.key,
         label: group.label,
-        options: availableOptions,
-        hidden: availableOptions.length <= 1,
+        options: visibleOptions,
+        hidden: group.options.length <= 1 || visibleOptions.length <= 1,
       };
     });
-  }, [publishedVideos, filteredByAllButGroup]);
+  }, [dynamicFilterGroups, filteredByAllButGroup, filters]);
 
   const filteredAndSortedVideos = useMemo(() => {
     const matched = filteredByAllButGroup(null).map((video, index) => ({
       video,
       index,
+      alphaKey: getAlphaSortKey(video.t),
     }));
 
     matched.sort((a, b) => {
@@ -771,7 +911,7 @@ export function VulnerabilitiesPage({
       }
       if (sortBy === 'alpha') {
         return (
-          a.video.t.localeCompare(b.video.t, 'ar') || a.index - b.index
+          a.alphaKey.localeCompare(b.alphaKey, 'ar') || a.index - b.index
         );
       }
       return a.index - b.index;
@@ -826,9 +966,9 @@ export function VulnerabilitiesPage({
       .map(([name]) => name);
     if (top.length >= 2) return top;
     if (top.length === 1) {
-      return [top[0], top[0] === 'سامسونج' ? 'آيفون' : 'سامسونج'];
+      return [top[0], top[0] === 'سامسونج' ? 'أوبو' : 'سامسونج'];
     }
-    return ['سامسونج', 'آيفون'];
+    return ['سامسونج', 'أوبو'];
   }, [publishedVideos]);
 
   const hasActiveSearchOrFilter =
@@ -836,6 +976,7 @@ export function VulnerabilitiesPage({
     filters.c.length > 0 ||
     filters.b.length > 0 ||
     filters.k.length > 0 ||
+    filters.t.length > 0 ||
     filters.l.length > 0;
 
   // SEO & JSON-LD ItemList of VideoObject entries
@@ -977,7 +1118,7 @@ export function VulnerabilitiesPage({
     };
   }, [prefersReducedMotion, publishedVideos.length, statsCounted]);
 
-  // Slow parallax drift on hero visual (transforms only, IntersectionObserver-gated)
+  // Slow parallax drift on hero CSS gradient backdrop (transforms only, IntersectionObserver-gated)
   useEffect(() => {
     if (prefersReducedMotion || !heroVisualRef.current) return;
     const el = heroVisualRef.current;
@@ -1130,24 +1271,8 @@ export function VulnerabilitiesPage({
     setSortBy('newest');
   };
 
-  const handleSelectKindTab = (kind: 'الكل' | 'فيديو' | 'شورتس') => {
-    setFilters((prev) => ({
-      ...prev,
-      k: kind === 'الكل' ? [] : [kind],
-    }));
-  };
-
-  const activeKindTab: 'الكل' | 'فيديو' | 'شورتس' =
-    filters.k.length === 1 && filters.k[0] === 'شورتس'
-      ? 'شورتس'
-      : filters.k.length === 1 && filters.k[0] === 'فيديو'
-        ? 'فيديو'
-        : 'الكل';
-
-  const heroPreviewVideo = publishedVideos[0] ?? null;
-
   return (
-    <div className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-6 sm:pb-16 sm:pt-8 lg:px-8 space-y-6">
+    <div className="mx-auto max-w-7xl px-4 pb-32 pt-6 sm:px-6 sm:pb-24 sm:pt-8 lg:px-8 space-y-6">
       {/* Breadcrumb */}
       <nav aria-label="مسار التنقل" className="flex items-center gap-2 text-xs text-slate-400">
         <button
@@ -1161,7 +1286,7 @@ export function VulnerabilitiesPage({
         <span className="font-semibold text-cyan-300">الثغرات</span>
       </nav>
 
-      {/* Section Header with Fade+Rise & Hero Parallax Visual */}
+      {/* Section Header with Fade+Rise & CSS Gradient Parallax */}
       <header
         ref={headerRef}
         className={`relative overflow-hidden rounded-2xl border border-sky-400/15 bg-gradient-to-br from-[#0F172A] via-[#0D1324] to-[#080C17] p-6 sm:p-8 transition-[transform,opacity] duration-500 ease-out motion-reduce:transform-none motion-reduce:transition-none ${
@@ -1171,24 +1296,8 @@ export function VulnerabilitiesPage({
         <div
           ref={heroVisualRef}
           aria-hidden="true"
-          className="pointer-events-none absolute -left-16 -top-16 h-64 w-64 rounded-full bg-[#2F6BFF]/10 blur-3xl will-change-transform motion-reduce:transform-none"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#2F6BFF]/15 via-transparent to-[#22D3EE]/10 will-change-transform motion-reduce:transform-none"
         />
-        {heroPreviewVideo && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 hidden w-2/5 overflow-hidden opacity-15 lg:block"
-          >
-            <img
-              src={getSafeThumbnailUrl(heroPreviewVideo)}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#0D1324]" />
-          </div>
-        )}
 
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl space-y-2">
@@ -1217,7 +1326,7 @@ export function VulnerabilitiesPage({
         </div>
       </header>
 
-      {/* Sticky Mobile Search Bar */}
+      {/* Sticky Mobile Search Bar + Single Clear All Button */}
       <section className="sticky top-16 z-30 -mx-4 border-y border-sky-400/10 bg-[#0A0E1A]/95 px-4 py-2.5 backdrop-blur-md md:static md:mx-0 md:rounded-2xl md:border md:border-[#1e293b] md:bg-[#0D1324]/85 md:p-4">
         <div className="relative flex items-center gap-2">
           <div className="relative flex-1">
@@ -1245,89 +1354,51 @@ export function VulnerabilitiesPage({
         </div>
       </section>
 
-      {/* Filter Chip Groups + Kind Tabs */}
+      {/* Filter Chip Groups (Dynamic from Data, Zero-Count Chips Hidden/Disabled) */}
       {filterGroupsWithCounts.some((g) => !g.hidden) && (
         <section
           aria-label="فلاتر البحث"
-          className="space-y-3 rounded-2xl border border-[#1e293b] bg-[#0D1324]/70 p-4"
+          className="space-y-2.5 rounded-2xl border border-[#1e293b] bg-[#0D1324]/70 p-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
-            <div
-              role="tablist"
-              aria-label="تبويب النوع"
-              className="flex items-center gap-1.5"
-            >
-              {(['الكل', 'فيديو', 'شورتس'] as const).map((tab) => {
-                const selected = activeKindTab === tab;
-                return (
-                  <button
-                    key={tab}
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    onClick={() => handleSelectKindTab(tab)}
-                    className={`inline-flex min-h-[44px] cursor-pointer items-center justify-center whitespace-nowrap rounded-xl border px-4 py-2 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
-                      selected
-                        ? 'border-[#2F6BFF] bg-[#2F6BFF] text-white'
-                        : 'border-[#1e293b] bg-[#0A0E1A]/75 text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {tab}
-                  </button>
-                );
-              })}
-            </div>
-
-            {hasActiveSearchOrFilter && (
-              <button
-                type="button"
-                onClick={clearAll}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1e293b] bg-[#0A0E1A] px-3.5 py-2 text-xs font-bold text-slate-300 transition-colors hover:border-cyan-400/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+          {filterGroupsWithCounts.map((group) => {
+            if (group.hidden) return null;
+            return (
+              <div
+                key={group.key}
+                className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3"
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span>مسح الكل</span>
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-2.5">
-            {filterGroupsWithCounts.map((group) => {
-              if (group.hidden) return null;
-              return (
-                <div
-                  key={group.key}
-                  className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3"
-                >
-                  <span className="shrink-0 text-xs font-bold text-slate-400 sm:w-16">
-                    {group.label}:
-                  </span>
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    {group.options.map((opt) => {
-                      const active = filters[group.key].includes(opt.value);
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => toggleChip(group.key, opt.value)}
-                          className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
-                            active
-                              ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-100'
-                              : 'border-[#1e293b] bg-[#0A0E1A]/80 text-slate-300 hover:border-slate-600 hover:text-white'
-                          }`}
-                        >
-                          <span>{opt.value}</span>
-                          <span className="font-mono text-[11px] tabular-nums text-slate-400">
-                            ({opt.count.toLocaleString('en-US')})
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                <span className="shrink-0 text-xs font-bold text-slate-400 sm:w-16">
+                  {group.label}:
+                </span>
+                <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {group.options.map((opt) => {
+                    const isDisabled = opt.count === 0;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={opt.active}
+                        disabled={isDisabled}
+                        onClick={() => toggleChip(group.key, opt.value)}
+                        className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                          isDisabled
+                            ? 'cursor-not-allowed border-slate-800 bg-[#0A0E1A]/40 text-slate-500 opacity-45'
+                            : opt.active
+                              ? 'cursor-pointer border-cyan-400/70 bg-cyan-500/20 text-cyan-100'
+                              : 'cursor-pointer border-[#1e293b] bg-[#0A0E1A]/80 text-slate-300 hover:border-slate-600 hover:text-white'
+                        }`}
+                      >
+                        <span>{opt.value}</span>
+                        <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                          ({opt.count.toLocaleString('en-US')})
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
         </section>
       )}
 
@@ -1393,7 +1464,7 @@ export function VulnerabilitiesPage({
       </div>
 
       {/* Main Content: Grids or Empty State */}
-      <div ref={gridContainerRef}>
+      <div ref={gridContainerRef} className="pb-16 sm:pb-10">
         {filteredAndSortedVideos.length === 0 ? (
           <div className="rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-8 text-center space-y-5 sm:p-12">
             <div className="space-y-2">
@@ -1441,7 +1512,7 @@ export function VulnerabilitiesPage({
                     key={video.id}
                     video={video}
                     isShort={false}
-                    queryWords={queryWords}
+                    highlightTokens={highlightTokens}
                     revealed={gridVisible}
                     delayClass={
                       STAGGER_DELAY_CLASSES[idx % STAGGER_DELAY_CLASSES.length]
@@ -1465,7 +1536,7 @@ export function VulnerabilitiesPage({
                       key={video.id}
                       video={video}
                       isShort
-                      queryWords={queryWords}
+                      highlightTokens={highlightTokens}
                       revealed={gridVisible}
                       delayClass={
                         STAGGER_DELAY_CLASSES[idx % STAGGER_DELAY_CLASSES.length]
