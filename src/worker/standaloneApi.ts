@@ -38,6 +38,15 @@ import {
   verifyFirebaseBearerToken,
 } from './firebaseJwt.ts';
 import {
+  type AuthUserRecord,
+  type D1Database,
+  authenticateD1Session,
+  handleAuthApi,
+  recordAuditLog,
+  requirePermission,
+  verifySameOrigin,
+} from './authD1.ts';
+import {
   GUEST_ORDER_STATUS_LABELS,
   type GuestOrderStatus,
   OPEN_GUEST_ORDER_STATUSES,
@@ -624,12 +633,29 @@ interface EdgeCatalogService extends CatalogServiceSpec {
 }
 
 interface EdgeWorkerEnv {
+  DB?: D1Database;
+  ADMIN_SETUP_TOKEN?: string;
+  APP_URL?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
 }
 
 interface EdgeWorkerCtx {
   waitUntil?(promise: Promise<unknown>): void;
+}
+
+async function requireEdgePermission(
+  env: EdgeWorkerEnv | undefined,
+  d1User: AuthUserRecord | null,
+  allowedKeys: string[]
+): Promise<{ ok: true } | { ok: false; response: Response }> {
+  let lastFail: { ok: false; response: Response } | null = null;
+  for (const key of allowedKeys) {
+    const res = await requirePermission(env, d1User, key);
+    if (res.ok) return { ok: true };
+    lastFail = res;
+  }
+  return lastFail!;
 }
 
 const EDGE_STORE_PAYMENT_METHODS = new Set([
@@ -680,6 +706,17 @@ export async function handleStandaloneApi(
   const method = request.method.toUpperCase();
 
   if (method === 'OPTIONS') {
+    const isSensitiveRoute =
+      path.startsWith('/api/auth/') || path.startsWith('/api/admin/');
+    if (isSensitiveRoute) {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        },
+      });
+    }
     return new Response(null, {
       status: 204,
       headers: {
@@ -688,6 +725,12 @@ export async function handleStandaloneApi(
         'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       },
     });
+  }
+
+  // Accounts, RBAC, Sessions & Audit Log endpoints
+  const authApiResponse = await handleAuthApi(request, env);
+  if (authApiResponse) {
+    return authApiResponse;
   }
 
   if (path === '/robots.txt' && method === 'GET') {
@@ -1516,9 +1559,26 @@ export async function handleStandaloneApi(
     });
   }
 
-  // Verify user auth if provided (optionalAuth or requireAuth depending on route)
-  const verifiedUser = await verifyFirebaseBearerToken(request.headers.get('authorization'));
-  const currentUser = verifiedUser ? getOrSyncEdgeUser(verifiedUser) : null;
+  // Verify user auth if provided (D1 session cookie first, then optional Firebase Bearer fallback)
+  const d1Session = await authenticateD1Session(request, env);
+  const d1User: AuthUserRecord | null = d1Session ? d1Session.user : null;
+  let currentUser: VerifiedEdgeUser | null = null;
+  if (d1User) {
+    currentUser = getOrSyncEdgeUser({
+      id: d1User.id,
+      uid: `d1:${d1User.id}`,
+      email: d1User.email,
+      displayName: d1User.name,
+      phone: '',
+      role: d1User.role === 'admin' ? 'admin' : 'student',
+      createdAt: new Date().toISOString(),
+    });
+  } else {
+    const verifiedUser = await verifyFirebaseBearerToken(
+      request.headers.get('authorization')
+    );
+    currentUser = verifiedUser ? getOrSyncEdgeUser(verifiedUser) : null;
+  }
   const viewerKey = getViewerKey(request, currentUser);
 
   // Access status
@@ -1809,6 +1869,19 @@ export async function handleStandaloneApi(
   // Require Authentication below this line
   if (!currentUser) {
     return jsonResponse({ error: 'يرجى تسجيل الدخول للمتابعة' }, 401);
+  }
+
+  // Enforce Origin match for cookie-authenticated mutating requests
+  if (
+    d1User &&
+    method !== 'GET' &&
+    method !== 'HEAD' &&
+    !verifySameOrigin(request, env)
+  ) {
+    return jsonResponse(
+      { error: 'طلب غير مصرح به: مصدر الطلب غير مطابق للموقع' },
+      403
+    );
   }
 
   // Auth User Profile & Student Dashboard
@@ -2412,13 +2485,14 @@ export async function handleStandaloneApi(
     });
   }
 
-  // Admin Area Endpoints
+  // Admin / Staff Area Endpoints (permission-gated)
   if (path.startsWith('/api/admin/')) {
-    if (currentUser.role !== 'admin') {
-      return jsonResponse({ error: 'صلاحيات الإدارة مطلوبة' }, 403);
-    }
-
     if (path === '/api/admin/orders' && method === 'GET') {
+      const check = await requireEdgePermission(env, d1User, [
+        'orders.view',
+        'orders.edit',
+      ]);
+      if (check.ok === false) return check.response;
       const statusFilter = url.searchParams.get('status') || 'open';
       const list = Array.from(guestOrdersByRef.values())
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
@@ -2449,6 +2523,9 @@ export async function handleStandaloneApi(
 
     const adminOrderStatusMatch = path.match(/^\/api\/admin\/orders\/([^/]+)\/status$/);
     if (adminOrderStatusMatch && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['orders.edit']);
+      if (check.ok === false) return check.response;
+
       const ref = decodeURIComponent(adminOrderStatusMatch[1]).trim().toUpperCase();
       const order = guestOrdersByRef.get(ref);
       if (!order) {
@@ -2468,12 +2545,24 @@ export async function handleStandaloneApi(
         status: nextStatus,
         note: note || GUEST_ORDER_STATUS_LABELS[nextStatus],
         at: nowIso,
-        by: currentUser.email,
+        by: d1User?.email || currentUser.email,
       };
       order.status = nextStatus;
       order.updatedAt = nowIso;
       if (note) order.notes = note;
       order.statusHistory = [...order.statusHistory, historyItem];
+
+      if (d1User) {
+        await recordAuditLog(env, request, {
+          actorUserId: d1User.id,
+          actorEmail: d1User.email,
+          action: 'order.status_update',
+          targetType: 'order',
+          targetId: order.ref,
+          details: { status: nextStatus, note },
+        });
+      }
+
       return jsonResponse({
         order: {
           ref: order.ref,
@@ -2497,6 +2586,13 @@ export async function handleStandaloneApi(
     }
 
     if (path === '/api/admin/overview' && method === 'GET') {
+      const check = await requireEdgePermission(env, d1User, [
+        'courses.manage',
+        'services.manage',
+        'messages.view',
+      ]);
+      if (check.ok === false) return check.response;
+
       const coursesWithMeta = catalog.courses.map((course) => {
         const cls = catalog.lessons.filter((l) => l.courseId === course.id);
         return {
@@ -2530,6 +2626,13 @@ export async function handleStandaloneApi(
     }
 
     if (path === '/api/admin/store/overview' && method === 'GET') {
+      const check = await requireEdgePermission(env, d1User, [
+        'orders.view',
+        'orders.edit',
+        'services.manage',
+      ]);
+      if (check.ok === false) return check.response;
+
       const cats = catalog.storeCategories.map((c) => ({
         ...c,
         servicesCount: catalog.storeServices.filter((s) => s.categoryId === c.id).length,
@@ -2549,6 +2652,9 @@ export async function handleStandaloneApi(
     }
 
     if (path === '/api/admin/boardviews/overview' && method === 'GET') {
+      const check = await requireEdgePermission(env, d1User, ['boardviews.manage']);
+      if (check.ok === false) return check.response;
+
       const brandMap = new Map(catalog.brands.map((b) => [b.id, b]));
       const modelMap = new Map(catalog.bvModels.map((m) => [m.id, m]));
       const enrichedBrands = catalog.brands.map((b) => {

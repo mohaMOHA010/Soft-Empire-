@@ -20,10 +20,11 @@ import {
   ShoppingBag,
   Sparkles,
   Unlock,
-  User as UserIcon,
+  Users,
   Wallet as WalletIcon,
   WifiOff,
   XCircle,
+  ScrollText,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -52,10 +53,20 @@ export function DashboardPage({
   onNavigate,
 }: {
   initialTab?: string;
-  onNavigate: (path: string) => void;
+  onNavigate: (path: string, options?: { replace?: boolean }) => void;
 }) {
-  const { firebaseUser, dbUser, loading: authLoading, getToken, logout, refreshProfile } =
-    useAuth();
+  const {
+    user,
+    permissions,
+    firebaseUser,
+    dbUser,
+    loading: authLoading,
+    getToken,
+    logout,
+    refreshProfile,
+    hasPermission,
+    hasAnyPermission,
+  } = useAuth();
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<DashboardTab>(
@@ -114,6 +125,10 @@ export function DashboardPage({
   }, [dbUser]);
 
   const loadDashboardData = useCallback(async () => {
+    if (user) {
+      setLoading(false);
+      return;
+    }
     if (!firebaseUser) {
       setLoading(false);
       return;
@@ -146,13 +161,20 @@ export function DashboardPage({
     } finally {
       setLoading(false);
     }
-  }, [firebaseUser, getToken]);
+  }, [user, firebaseUser, getToken]);
 
   useEffect(() => {
-    if (!authLoading) {
-      loadDashboardData();
+    if (authLoading) return;
+    if (!user && !firebaseUser) {
+      onNavigate('/login?next=%2Fdashboard', { replace: true });
+      return;
     }
-  }, [authLoading, loadDashboardData]);
+    if (user && user.role === 'user') {
+      onNavigate('/no-access', { replace: true });
+      return;
+    }
+    loadDashboardData();
+  }, [authLoading, user, firebaseUser, onNavigate, loadDashboardData]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -253,7 +275,7 @@ export function DashboardPage({
     );
   };
 
-  if (authLoading || loading) {
+  if (authLoading || loading || (!user && !firebaseUser) || user?.role === 'user') {
     return (
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="glass-card h-80 rounded-3xl animate-pulse" />
@@ -261,27 +283,201 @@ export function DashboardPage({
     );
   }
 
-  if (!firebaseUser) {
+  if (user && (user.role === 'staff' || user.role === 'admin')) {
+    const staffCards: Array<{
+      id: string;
+      title: string;
+      description: string;
+      actionLabel: string;
+      path: string | null;
+      icon: typeof ShoppingBag;
+    }> = [];
+
+    if (hasAnyPermission('orders.view', 'orders.edit')) {
+      staffCards.push({
+        id: 'orders',
+        title: 'طلبات الزوار ومراجعة التحويلات',
+        description: hasPermission('orders.edit')
+          ? 'مراجعة مراجع الدفع وتحديث حالات الطلبات والتنفيذ.'
+          : 'استعراض طلبات الزوار ومراجعة تفاصيل التحويل (عرض فقط).',
+        actionLabel: 'فتح إدارة الطلبات',
+        path: '/admin/orders',
+        icon: ShoppingBag,
+      });
+    }
+
+    if (
+      hasAnyPermission(
+        'users.view',
+        'users.invite',
+        'users.manage',
+        'permissions.manage'
+      )
+    ) {
+      staffCards.push({
+        id: 'users',
+        title: 'الموظفون والصلاحيات',
+        description: 'إدارة حسابات الموظفين، إرسال الدعوات، وتعديل الصلاحيات.',
+        actionLabel: 'فتح قائمة المستخدمين',
+        path: '/admin/users',
+        icon: Users,
+      });
+    }
+
+    if (hasPermission('audit.view')) {
+      staffCards.push({
+        id: 'audit',
+        title: 'سجل المراجعة',
+        description: 'متابعة سجل الدخول وتعديلات الحالات والصلاحيات.',
+        actionLabel: 'عرض سجل المراجعة',
+        path: '/admin/audit',
+        icon: ScrollText,
+      });
+    }
+
+    if (hasPermission('services.manage')) {
+      staffCards.push({
+        id: 'services',
+        title: 'إدارة خدمات المتجر والسيرفرات',
+        description: 'إدارة الخدمات والأسعار والأقسام في المتجر.',
+        actionLabel: user.role === 'admin' ? 'فتح لوحة الإدارة' : 'صلاحية مفعلة',
+        path: user.role === 'admin' ? '/admin' : null,
+        icon: Settings,
+      });
+    }
+
+    if (hasPermission('courses.manage')) {
+      staffCards.push({
+        id: 'courses',
+        title: 'إدارة الكورسات والدروس',
+        description: 'إضافة وتعديل الكورسات والدروس التعليمية.',
+        actionLabel: user.role === 'admin' ? 'فتح لوحة الإدارة' : 'صلاحية مفعلة',
+        path: user.role === 'admin' ? '/admin' : null,
+        icon: BookOpen,
+      });
+    }
+
+    if (hasPermission('boardviews.manage')) {
+      staffCards.push({
+        id: 'boardviews',
+        title: 'إدارة المخططات (Boardviews)',
+        description: 'رفع وتحديث ملفات المخططات والأقسام.',
+        actionLabel: user.role === 'admin' ? 'فتح لوحة الإدارة' : 'صلاحية مفعلة',
+        path: user.role === 'admin' ? '/admin' : null,
+        icon: Cpu,
+      });
+    }
+
+    if (hasPermission('messages.view')) {
+      staffCards.push({
+        id: 'messages',
+        title: 'رسائل التواصل',
+        description: 'استعراض رسائل العملاء الواردة من صفحة التواصل.',
+        actionLabel: user.role === 'admin' ? 'فتح لوحة الإدارة' : 'صلاحية مفعلة',
+        path: user.role === 'admin' ? '/admin' : null,
+        icon: MessageSquare,
+      });
+    }
+
     return (
-      <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <div className="glass-card rounded-3xl p-8 space-y-5">
-          <UserIcon className="mx-auto h-11 w-11 text-[#2F6BFF]" />
-          <h1 className="text-2xl font-extrabold text-white">
-            سجّل دخولك للوصول إلى لوحة الطالب
-          </h1>
-          <p className="text-sm text-slate-300">
-            تابع تقدمك في الكورسات المسجلة، وراقب حالة طلباتك في متجر الخدمات ورصيد محفظتك.
-          </p>
-          <button
-            type="button"
-            onClick={() => onNavigate('/auth?redirect=/dashboard')}
-            className="cursor-pointer w-full rounded-2xl bg-[#2F6BFF] px-6 py-3 text-sm font-bold text-white hover:bg-[#2459DF]"
-          >
-            تسجيل الدخول الآن
-          </button>
-        </div>
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 space-y-8">
+        <FadeSlideUp>
+          <div className="glass-card rounded-3xl p-7 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-cyan-300">
+                {user.role === 'admin' ? 'لوحة تحكم المدير' : 'لوحة عمل الموظف'}
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+                أهلاً بك، {user.name || user.email}
+              </h1>
+              <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-400">
+                <span dir="ltr">{user.email}</span>
+                <span aria-hidden="true">·</span>
+                <span className="text-cyan-300 font-bold">
+                  {permissions.length} صلاحية مفعلة
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {user.role === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/admin')}
+                  className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2.5 text-sm font-bold text-cyan-200 hover:bg-cyan-500/25 transition-colors"
+                >
+                  <Settings className="h-4 w-4" />
+                  <span>لوحة الإدارة الكاملة</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={async () => {
+                  await logout();
+                  onNavigate('/');
+                }}
+                className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:text-white transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>تسجيل الخروج</span>
+              </button>
+            </div>
+          </div>
+        </FadeSlideUp>
+
+        {staffCards.length === 0 ? (
+          <div className="glass-card rounded-3xl p-10 text-center space-y-3">
+            <h2 className="text-lg font-extrabold text-white">
+              لا توجد صلاحيات مفعلة لحسابك حالياً
+            </h2>
+            <p className="text-sm text-slate-400">
+              تواصل مع مدير النظام لتفعيل الصلاحيات المطلوبة لحسابك.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {staffCards.map((card) => {
+              const Icon = card.icon;
+              return (
+                <div
+                  key={card.id}
+                  className="glass-card rounded-2xl p-6 flex flex-col justify-between gap-5"
+                >
+                  <div className="space-y-2.5">
+                    <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#2F6BFF]/15 text-cyan-300">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h2 className="text-lg font-extrabold text-white">{card.title}</h2>
+                    <p className="text-sm text-slate-400 leading-relaxed">
+                      {card.description}
+                    </p>
+                  </div>
+
+                  {card.path ? (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(card.path!)}
+                      className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#2459DF] transition-colors"
+                    >
+                      <span>{card.actionLabel}</span>
+                      <ArrowLeft className="h-4 w-4" />
+                    </button>
+                  ) : (
+                    <div className="inline-flex items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2 text-xs font-bold text-emerald-300">
+                      {card.actionLabel}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
+  }
+
+  if (!firebaseUser) {
+    return null;
   }
 
   return (

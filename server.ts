@@ -4,10 +4,15 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import {
   type AuthRequest,
+  auditExpressAction,
+  expressToWebRequest,
+  getNodeAuthEnv,
   optionalAuth,
-  requireAdmin,
   requireAuth,
+  requirePermissionAny,
+  sendWebResponse,
 } from './src/middleware/auth.ts';
+import { handleAuthApi } from './src/worker/authD1.ts';
 import { updateUserProfile } from './src/db/users.ts';
 import {
   adminCreateBrand,
@@ -155,20 +160,18 @@ async function startServer() {
     .filter(Boolean);
 
   app.use((req, res, next) => {
+    const isSensitive =
+      req.path.startsWith('/api/auth/') || req.path.startsWith('/api/admin/');
     const origin = req.headers.origin;
-    if (origin) {
+    if (origin && !isSensitive) {
       const isAllowed =
-        configuredOrigins.includes('*') ||
         configuredOrigins.includes(origin) ||
         /^https:\/\/[a-z0-9-]+\.pages\.dev$/i.test(origin) ||
         /^https:\/\/[a-z0-9-]+\.workers\.dev$/i.test(origin) ||
         /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
 
       if (isAllowed) {
-        res.setHeader(
-          'Access-Control-Allow-Origin',
-          configuredOrigins.includes('*') ? '*' : origin
-        );
+        res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Vary', 'Origin');
         res.setHeader(
           'Access-Control-Allow-Methods',
@@ -187,6 +190,20 @@ async function startServer() {
   });
 
   app.use(express.json({ limit: '6mb' }));
+
+  app.use(async (req, res, next) => {
+    try {
+      const webReq = expressToWebRequest(req);
+      const handled = await handleAuthApi(webReq, getNodeAuthEnv());
+      if (handled) {
+        await sendWebResponse(res, handled);
+        return;
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, brand: 'Soft Empire' });
@@ -389,95 +406,121 @@ async function startServer() {
   });
 
   // Admin Panel Routes
-  app.get('/api/admin/overview', requireAuth, requireAdmin, async (_req, res) => {
-    try {
-      const [allCourses, allLessons, allBrands, allServices, messages] = await Promise.all([
-        listCourses(),
-        adminListAllLessons(),
-        listBrandsWithCounts(),
-        listServerServices(),
-        adminListContactMessages(),
-      ]);
-      res.json({
-        courses: allCourses,
-        lessons: allLessons,
-        brands: allBrands,
-        servers: allServices,
-        messages,
-      });
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'تعذر تحميل بيانات الإدارة';
-      res.status(500).json({ error: message });
-    }
-  });
-
-  app.post('/api/admin/courses', requireAuth, requireAdmin, async (req, res) => {
-    try {
-      const body = req.body ?? {};
-      if (!body.slug || !body.title || !body.category) {
-        return res.status(400).json({ error: 'يرجى إدخال الرابط والعنوان والتصنيف' });
+  app.get(
+    '/api/admin/overview',
+    requireAuth,
+    requirePermissionAny('courses.manage', 'services.manage', 'messages.view'),
+    async (_req, res) => {
+      try {
+        const [allCourses, allLessons, allBrands, allServices, messages] = await Promise.all([
+          listCourses(),
+          adminListAllLessons(),
+          listBrandsWithCounts(),
+          listServerServices(),
+          adminListContactMessages(),
+        ]);
+        res.json({
+          courses: allCourses,
+          lessons: allLessons,
+          brands: allBrands,
+          servers: allServices,
+          messages,
+        });
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'تعذر تحميل بيانات الإدارة';
+        res.status(500).json({ error: message });
       }
-      const created = await adminCreateCourse({
-        slug: String(body.slug).trim(),
-        title: String(body.title).trim(),
-        category: String(body.category).trim(),
-        shortDesc: String(body.shortDesc || '').trim(),
-        description: String(body.description || '').trim(),
-        duration: String(body.duration || '30 ساعة').trim(),
-        level: String(body.level || 'متوسط').trim(),
-        price: Number(body.price) || 0,
-        instructorName: String(body.instructorName || 'فريق Soft Empire').trim(),
-        instructorTitle: String(body.instructorTitle || 'مدرب معتمد').trim(),
-        imageUrl: String(
-          body.imageUrl || '/src/assets/images/course_software_online_1796497859534.jpg'
-        ).trim(),
-        isFeatured: body.isFeatured !== false,
-      });
-      res.status(201).json(created);
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'تعذر إضافة الكورس';
-      res.status(500).json({ error: message });
     }
-  });
+  );
 
-  app.put('/api/admin/courses/:id', requireAuth, requireAdmin, async (req, res) => {
-    try {
-      const id = Number(req.params.id);
-      const body = req.body ?? {};
-      const updated = await adminUpdateCourse(id, {
-        ...(body.title !== undefined ? { title: String(body.title).trim() } : {}),
-        ...(body.category !== undefined ? { category: String(body.category).trim() } : {}),
-        ...(body.shortDesc !== undefined ? { shortDesc: String(body.shortDesc).trim() } : {}),
-        ...(body.description !== undefined ? { description: String(body.description).trim() } : {}),
-        ...(body.duration !== undefined ? { duration: String(body.duration).trim() } : {}),
-        ...(body.level !== undefined ? { level: String(body.level).trim() } : {}),
-        ...(body.price !== undefined ? { price: Number(body.price) } : {}),
-        ...(body.instructorName !== undefined
-          ? { instructorName: String(body.instructorName).trim() }
-          : {}),
-        ...(body.instructorTitle !== undefined
-          ? { instructorTitle: String(body.instructorTitle).trim() }
-          : {}),
-        ...(body.imageUrl !== undefined ? { imageUrl: String(body.imageUrl).trim() } : {}),
-      });
-      res.json(updated);
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'تعذر تحديث الكورس';
-      res.status(500).json({ error: message });
+  app.post(
+    '/api/admin/courses',
+    requireAuth,
+    requirePermissionAny('courses.manage'),
+    async (req: AuthRequest, res) => {
+      try {
+        const body = req.body ?? {};
+        if (!body.slug || !body.title || !body.category) {
+          return res.status(400).json({ error: 'يرجى إدخال الرابط والعنوان والتصنيف' });
+        }
+        const created = await adminCreateCourse({
+          slug: String(body.slug).trim(),
+          title: String(body.title).trim(),
+          category: String(body.category).trim(),
+          shortDesc: String(body.shortDesc || '').trim(),
+          description: String(body.description || '').trim(),
+          duration: String(body.duration || '30 ساعة').trim(),
+          level: String(body.level || 'متوسط').trim(),
+          price: Number(body.price) || 0,
+          instructorName: String(body.instructorName || 'فريق Soft Empire').trim(),
+          instructorTitle: String(body.instructorTitle || 'مدرب معتمد').trim(),
+          imageUrl: String(
+            body.imageUrl || '/src/assets/images/course_software_online_1796497859534.jpg'
+          ).trim(),
+          isFeatured: body.isFeatured !== false,
+        });
+        await auditExpressAction(req, 'course.create', 'course', String(created.id), {
+          title: created.title,
+        });
+        res.status(201).json(created);
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'تعذر إضافة الكورس';
+        res.status(500).json({ error: message });
+      }
     }
-  });
+  );
 
-  app.delete('/api/admin/courses/:id', requireAuth, requireAdmin, async (req, res) => {
-    try {
-      await adminDeleteCourse(Number(req.params.id));
-      res.json({ ok: true });
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'تعذر حذف الكورس';
-      res.status(500).json({ error: message });
+  app.put(
+    '/api/admin/courses/:id',
+    requireAuth,
+    requirePermissionAny('courses.manage'),
+    async (req: AuthRequest, res) => {
+      try {
+        const id = Number(req.params.id);
+        const body = req.body ?? {};
+        const updated = await adminUpdateCourse(id, {
+          ...(body.title !== undefined ? { title: String(body.title).trim() } : {}),
+          ...(body.category !== undefined ? { category: String(body.category).trim() } : {}),
+          ...(body.shortDesc !== undefined ? { shortDesc: String(body.shortDesc).trim() } : {}),
+          ...(body.description !== undefined ? { description: String(body.description).trim() } : {}),
+          ...(body.duration !== undefined ? { duration: String(body.duration).trim() } : {}),
+          ...(body.level !== undefined ? { level: String(body.level).trim() } : {}),
+          ...(body.price !== undefined ? { price: Number(body.price) } : {}),
+          ...(body.instructorName !== undefined
+            ? { instructorName: String(body.instructorName).trim() }
+            : {}),
+          ...(body.instructorTitle !== undefined
+            ? { instructorTitle: String(body.instructorTitle).trim() }
+            : {}),
+          ...(body.imageUrl !== undefined ? { imageUrl: String(body.imageUrl).trim() } : {}),
+        });
+        await auditExpressAction(req, 'course.update', 'course', String(id));
+        res.json(updated);
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'تعذر تحديث الكورس';
+        res.status(500).json({ error: message });
+      }
     }
-  });
+  );
 
-  app.post('/api/admin/lessons', requireAuth, requireAdmin, async (req, res) => {
+  app.delete(
+    '/api/admin/courses/:id',
+    requireAuth,
+    requirePermissionAny('courses.manage'),
+    async (req: AuthRequest, res) => {
+      try {
+        const id = Number(req.params.id);
+        await adminDeleteCourse(id);
+        await auditExpressAction(req, 'course.delete', 'course', String(id));
+        res.json({ ok: true });
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : 'تعذر حذف الكورس';
+        res.status(500).json({ error: message });
+      }
+    }
+  );
+
+  app.post('/api/admin/lessons', requireAuth, requirePermissionAny('courses.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       if (!body.courseId || !body.title) {
@@ -499,6 +542,9 @@ async function startServer() {
             ? body.resourcesJson
             : JSON.stringify(body.resources || []),
       });
+      await auditExpressAction(req, 'lesson.create', 'lesson', String(created.id), {
+        title: created.title,
+      });
       res.status(201).json(created);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر إضافة الدرس';
@@ -506,7 +552,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/admin/lessons/:id', requireAuth, requireAdmin, async (req, res) => {
+  app.put('/api/admin/lessons/:id', requireAuth, requirePermissionAny('courses.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       const body = req.body ?? {};
@@ -523,6 +569,7 @@ async function startServer() {
           ? { isFreePreview: Boolean(body.isFreePreview) }
           : {}),
       });
+      await auditExpressAction(req, 'lesson.update', 'lesson', String(id));
       res.json(updated);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر تحديث الدرس';
@@ -530,9 +577,11 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/lessons/:id', requireAuth, requireAdmin, async (req, res) => {
+  app.delete('/api/admin/lessons/:id', requireAuth, requirePermissionAny('courses.manage'), async (req: AuthRequest, res) => {
     try {
-      await adminDeleteLesson(Number(req.params.id));
+      const id = Number(req.params.id);
+      await adminDeleteLesson(id);
+      await auditExpressAction(req, 'lesson.delete', 'lesson', String(id));
       res.json({ ok: true });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر حذف الدرس';
@@ -540,7 +589,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/brands', requireAuth, requireAdmin, async (req, res) => {
+  app.post('/api/admin/brands', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       if (!body.slug || !body.name || !body.nameAr) {
@@ -554,6 +603,9 @@ async function startServer() {
         accentColor: String(body.accentColor || '#2F6BFF').trim(),
         sortOrder: Number(body.sortOrder) || 99,
       });
+      await auditExpressAction(req, 'brand.create', 'brand', String(created.id), {
+        slug: created.slug,
+      });
       res.status(201).json(created);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر إضافة الماركة';
@@ -561,7 +613,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/admin/brands/:id', requireAuth, requireAdmin, async (req, res) => {
+  app.put('/api/admin/brands/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       const body = req.body ?? {};
@@ -571,6 +623,7 @@ async function startServer() {
         ...(body.tagline !== undefined ? { tagline: String(body.tagline).trim() } : {}),
         ...(body.accentColor !== undefined ? { accentColor: String(body.accentColor).trim() } : {}),
       });
+      await auditExpressAction(req, 'brand.update', 'brand', String(id));
       res.json(updated);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر تحديث الماركة';
@@ -578,9 +631,11 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/brands/:id', requireAuth, requireAdmin, async (req, res) => {
+  app.delete('/api/admin/brands/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
-      await adminDeleteBrand(Number(req.params.id));
+      const id = Number(req.params.id);
+      await adminDeleteBrand(id);
+      await auditExpressAction(req, 'brand.delete', 'brand', String(id));
       res.json({ ok: true });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر حذف الماركة';
@@ -588,7 +643,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/servers', requireAuth, requireAdmin, async (req, res) => {
+  app.post('/api/admin/servers', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       if (!body.brandId || !body.name || !body.priceLabel) {
@@ -603,6 +658,9 @@ async function startServer() {
         deliveryTime: String(body.deliveryTime || 'فوري').trim(),
         isPopular: Boolean(body.isPopular),
       });
+      await auditExpressAction(req, 'server.create', 'server', String(created.id), {
+        name: created.name,
+      });
       res.status(201).json(created);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر إضافة الخدمة';
@@ -610,7 +668,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/admin/servers/:id', requireAuth, requireAdmin, async (req, res) => {
+  app.put('/api/admin/servers/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       const body = req.body ?? {};
@@ -623,6 +681,7 @@ async function startServer() {
         ...(body.deliveryTime !== undefined ? { deliveryTime: String(body.deliveryTime).trim() } : {}),
         ...(body.isPopular !== undefined ? { isPopular: Boolean(body.isPopular) } : {}),
       });
+      await auditExpressAction(req, 'server.update', 'server', String(id));
       res.json(updated);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر تحديث الخدمة';
@@ -630,9 +689,11 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/servers/:id', requireAuth, requireAdmin, async (req, res) => {
+  app.delete('/api/admin/servers/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
-      await adminDeleteServerService(Number(req.params.id));
+      const id = Number(req.params.id);
+      await adminDeleteServerService(id);
+      await auditExpressAction(req, 'server.delete', 'server', String(id));
       res.json({ ok: true });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر حذف الخدمة';
@@ -787,7 +848,7 @@ async function startServer() {
     }
   });
 
-  app.get('/api/admin/orders', requireAuth, requireAdmin, async (req, res) => {
+  app.get('/api/admin/orders', requireAuth, requirePermissionAny('orders.view', 'orders.edit'), async (req, res) => {
     try {
       const statusFilter =
         typeof req.query.status === 'string' ? req.query.status : 'open';
@@ -799,7 +860,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/orders/:ref/status', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.post('/api/admin/orders/:ref/status', requireAuth, requirePermissionAny('orders.edit'), async (req: AuthRequest, res) => {
     try {
       const status = String(req.body?.status || '');
       const note = String(req.body?.note || '');
@@ -809,6 +870,10 @@ async function startServer() {
         note,
         req.dbUser?.email || 'admin'
       );
+      await auditExpressAction(req, 'order.status_update', 'order', String(req.params.ref), {
+        status,
+        note,
+      });
       res.json({ order: updated });
     } catch (error: unknown) {
       if (error instanceof GuestOrderError) {
@@ -842,7 +907,7 @@ async function startServer() {
   });
 
   // Services Store Admin Routes
-  app.get('/api/admin/store/overview', requireAuth, requireAdmin, async (_req, res) => {
+  app.get('/api/admin/store/overview', requireAuth, requirePermissionAny('orders.view', 'orders.edit', 'services.manage'), async (_req, res) => {
     try {
       const [categories, services, ordersList] = await Promise.all([
         listServiceCategories(),
@@ -856,7 +921,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/store/categories', requireAuth, requireAdmin, async (req, res) => {
+  app.post('/api/admin/store/categories', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       if (!body.slug || !body.name) {
@@ -870,6 +935,7 @@ async function startServer() {
         accentColor: String(body.accentColor || '#2F6BFF').trim(),
         sortOrder: Number(body.sortOrder) || 10,
       });
+      await auditExpressAction(req, 'store.category_create', 'store_category', String(created.id));
       res.status(201).json(created);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر إضافة القسم';
@@ -877,7 +943,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/admin/store/categories/:id', requireAuth, requireAdmin, async (req, res) => {
+  app.put('/api/admin/store/categories/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       const updated = await adminUpdateCategory(Number(req.params.id), {
@@ -887,6 +953,7 @@ async function startServer() {
         ...(body.accentColor !== undefined ? { accentColor: String(body.accentColor).trim() } : {}),
         ...(body.isActive !== undefined ? { isActive: Boolean(body.isActive) } : {}),
       });
+      await auditExpressAction(req, 'store.category_update', 'store_category', String(req.params.id));
       res.json(updated);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر تحديث القسم';
@@ -894,9 +961,10 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/store/categories/:id', requireAuth, requireAdmin, async (req, res) => {
+  app.delete('/api/admin/store/categories/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       await adminDeleteCategory(Number(req.params.id));
+      await auditExpressAction(req, 'store.category_delete', 'store_category', String(req.params.id));
       res.json({ ok: true });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر حذف القسم';
@@ -904,7 +972,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/store/services', requireAuth, requireAdmin, async (req, res) => {
+  app.post('/api/admin/store/services', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       if (!body.categoryId || !body.name || !body.priceEgp) {
@@ -925,6 +993,7 @@ async function startServer() {
         isPopular: Boolean(body.isPopular),
         notes: String(body.notes || ''),
       });
+      await auditExpressAction(req, 'store.service_create', 'store_service', String(created.id));
       res.status(201).json(created);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر إضافة الخدمة';
@@ -932,7 +1001,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/admin/store/services/:id', requireAuth, requireAdmin, async (req, res) => {
+  app.put('/api/admin/store/services/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       const updated = await adminUpdateStoreService(Number(req.params.id), {
@@ -947,6 +1016,7 @@ async function startServer() {
         ...(body.status !== undefined ? { status: String(body.status) } : {}),
         ...(body.isPopular !== undefined ? { isPopular: Boolean(body.isPopular) } : {}),
       });
+      await auditExpressAction(req, 'store.service_update', 'store_service', String(req.params.id));
       res.json(updated);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر تحديث الخدمة';
@@ -954,9 +1024,10 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/store/services/:id', requireAuth, requireAdmin, async (req, res) => {
+  app.delete('/api/admin/store/services/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       await adminDeleteStoreService(Number(req.params.id));
+      await auditExpressAction(req, 'store.service_delete', 'store_service', String(req.params.id));
       res.json({ ok: true });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر حذف الخدمة';
@@ -964,13 +1035,16 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/store/services/bulk-price', requireAuth, requireAdmin, async (req, res) => {
+  app.post('/api/admin/store/services/bulk-price', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       const result = await bulkUpdateStorePrices({
         categoryId: body.categoryId ? Number(body.categoryId) : undefined,
         mode: body.mode === 'fixed' ? 'fixed' : 'percent',
         amount: Number(body.amount) || 0,
+      });
+      await auditExpressAction(req, 'store.bulk_price_update', 'store_service', 'bulk', {
+        updatedCount: result.updatedCount,
       });
       res.json(result);
     } catch (error: unknown) {
@@ -979,10 +1053,13 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/store/services/import-csv', requireAuth, requireAdmin, async (req, res) => {
+  app.post('/api/admin/store/services/import-csv', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
     try {
       const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
       const result = await importStoreServicesCsv(rows);
+      await auditExpressAction(req, 'store.services_import', 'store_service', 'csv', {
+        importedCount: result.importedCount,
+      });
       res.status(201).json(result);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'تعذر استيراد البيانات';
@@ -990,7 +1067,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/admin/store/orders/:id', requireAuth, requireAdmin, async (req, res) => {
+  app.put('/api/admin/store/orders/:id', requireAuth, requirePermissionAny('orders.edit'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       const updated = await adminUpdateOrderStatus(Number(req.params.id), {
@@ -998,6 +1075,9 @@ async function startServer() {
         adminNotes: body.adminNotes !== undefined ? String(body.adminNotes) : undefined,
         resultOutput: body.resultOutput !== undefined ? String(body.resultOutput) : undefined,
         refundWallet: Boolean(body.refundWallet),
+      });
+      await auditExpressAction(req, 'store_order.update', 'store_order', String(req.params.id), {
+        status: String(body.status || ''),
       });
       res.json(updated);
     } catch (error: unknown) {
@@ -1320,7 +1400,7 @@ async function startServer() {
   });
 
   // Phone Boardviews Admin Area Routes (Admin Role Only)
-  app.get('/api/admin/boardviews/overview', requireAuth, requireAdmin, async (_req, res) => {
+  app.get('/api/admin/boardviews/overview', requireAuth, requirePermissionAny('boardviews.manage'), async (_req, res) => {
     try {
       const data = await getBoardviewsAdminOverview();
       res.json(data);
@@ -1330,7 +1410,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/boardviews/brands', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.post('/api/admin/boardviews/brands', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       const slug = String(body.slug || '')
@@ -1366,7 +1446,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/admin/boardviews/brands/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.put('/api/admin/boardviews/brands/:id', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
@@ -1397,7 +1477,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/boardviews/brands/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.delete('/api/admin/boardviews/brands/:id', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
@@ -1411,7 +1491,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/boardviews/models', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.post('/api/admin/boardviews/models', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       const brandId = Number(body.brandId);
@@ -1448,7 +1528,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/admin/boardviews/models/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.put('/api/admin/boardviews/models/:id', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
@@ -1478,7 +1558,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/boardviews/models/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.delete('/api/admin/boardviews/models/:id', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
@@ -1492,7 +1572,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/boardviews/models/import-csv', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.post('/api/admin/boardviews/models/import-csv', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
       if (rows.length === 0) {
@@ -1509,7 +1589,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/boardviews/models/bulk-edit', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.post('/api/admin/boardviews/models/bulk-edit', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       const modelIds = Array.isArray(body.modelIds)
@@ -1532,7 +1612,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/boardviews/boards', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.post('/api/admin/boardviews/boards', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       const modelId = Number(body.modelId);
@@ -1558,7 +1638,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/admin/boardviews/boards/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.put('/api/admin/boardviews/boards/:id', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
@@ -1583,7 +1663,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/boardviews/boards/:id/upload-data', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.post('/api/admin/boardviews/boards/:id/upload-data', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const boardId = Number(req.params.id);
       if (!Number.isInteger(boardId) || boardId <= 0) {
@@ -1625,7 +1705,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/boardviews/boards/:id', requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  app.delete('/api/admin/boardviews/boards/:id', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {

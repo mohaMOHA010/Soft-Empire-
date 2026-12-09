@@ -90,6 +90,36 @@ const AdminOrdersPage = lazy(() =>
     default: m.AdminOrdersPage,
   }))
 );
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({
+    default: m.LoginPage,
+  }))
+);
+const NoAccessPage = lazy(() =>
+  import('./pages/NoAccessPage').then((m) => ({
+    default: m.NoAccessPage,
+  }))
+);
+const AccountPage = lazy(() =>
+  import('./pages/AccountPage').then((m) => ({
+    default: m.AccountPage,
+  }))
+);
+const AdminUsersPage = lazy(() =>
+  import('./pages/AdminUsersPage').then((m) => ({
+    default: m.AdminUsersPage,
+  }))
+);
+const AdminUserPermissionsPage = lazy(() =>
+  import('./pages/AdminUserPermissionsPage').then((m) => ({
+    default: m.AdminUserPermissionsPage,
+  }))
+);
+const AdminAuditPage = lazy(() =>
+  import('./pages/AdminAuditPage').then((m) => ({
+    default: m.AdminAuditPage,
+  }))
+);
 const VulnerabilitiesPage = lazy(() =>
   import('./pages/VulnerabilitiesPage').then((m) => ({
     default: m.VulnerabilitiesPage,
@@ -128,13 +158,20 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const navigate = useCallback((path: string) => {
-    if (path !== getCurrentFullLocation()) {
-      window.history.pushState({}, '', path);
-      setLocationStr(path);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  const navigate = useCallback(
+    (path: string, options?: { replace?: boolean }) => {
+      if (path !== getCurrentFullLocation()) {
+        if (options?.replace) {
+          window.history.replaceState({}, '', path);
+        } else {
+          window.history.pushState({}, '', path);
+        }
+        setLocationStr(path);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    []
+  );
 
   const url = new URL(locationStr, window.location.origin);
   const pathname = url.pathname;
@@ -227,6 +264,33 @@ export default function App() {
         </Suspense>
       );
     }
+    if (pathname === '/login') {
+      const nextParam = searchParams.get('next') || undefined;
+      const inviteParam = searchParams.get('invite') || undefined;
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <LoginPage
+            nextPath={nextParam}
+            inviteToken={inviteParam}
+            onNavigate={navigate}
+          />
+        </Suspense>
+      );
+    }
+    if (pathname === '/account') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AccountPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname === '/no-access') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <NoAccessPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
     if (pathname === '/auth') {
       const redirect = searchParams.get('redirect') || undefined;
       return (
@@ -268,6 +332,31 @@ export default function App() {
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
           <AdminOrdersPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    const adminUserPermMatch = pathname.match(/^\/admin\/users\/(\d+)\/?$/);
+    if (adminUserPermMatch) {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AdminUserPermissionsPage
+            userId={adminUserPermMatch[1]}
+            onNavigate={navigate}
+          />
+        </Suspense>
+      );
+    }
+    if (pathname === '/admin/users' || pathname === '/admin/users/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AdminUsersPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname === '/admin/audit' || pathname === '/admin/audit/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AdminAuditPage onNavigate={navigate} />
         </Suspense>
       );
     }

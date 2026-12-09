@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Menu, X } from 'lucide-react';
+import { ChevronDown, LogOut, Menu, User as UserIcon, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from './BrandLogo';
 import { ServiceCategoryIcon, STORE_SECTION_CARDS } from './ServiceIcon';
@@ -20,11 +20,14 @@ const NAV_LINKS = [
 ];
 
 export function Navbar({ currentPath, onNavigate }: NavbarProps) {
-  const { dbUser, firebaseUser } = useAuth();
+  const { user, dbUser, firebaseUser, hasPermission, hasAnyPermission, logout } =
+    useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const megaContainerRef = useRef<HTMLDivElement | null>(null);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -34,6 +37,12 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
       ) {
         setMegaOpen(false);
       }
+      if (
+        userMenuRef.current &&
+        !userMenuRef.current.contains(e.target as Node)
+      ) {
+        setUserMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
@@ -42,8 +51,57 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
   const handleGo = (path: string) => {
     setMobileOpen(false);
     setMegaOpen(false);
+    setUserMenuOpen(false);
     onNavigate(path);
   };
+
+  const isSignedIn = Boolean(user || firebaseUser);
+  const displayName =
+    user?.name || dbUser?.displayName || user?.email || firebaseUser?.email || 'حسابي';
+
+  const permittedLinks: Array<{ label: string; path: string }> = [];
+  if (user) {
+    if (user.role === 'admin') {
+      permittedLinks.push(
+        { label: 'لوحة الإدارة', path: '/admin' },
+        { label: 'الموظفون والصلاحيات', path: '/admin/users' },
+        { label: 'طلبات الزوار', path: '/admin/orders' },
+        { label: 'سجل المراجعة', path: '/admin/audit' },
+        { label: 'لوحة المهام', path: '/dashboard' }
+      );
+    } else if (user.role === 'staff') {
+      permittedLinks.push({ label: 'لوحة الموظف', path: '/dashboard' });
+      if (hasAnyPermission('orders.view', 'orders.edit')) {
+        permittedLinks.push({ label: 'طلبات الزوار', path: '/admin/orders' });
+      }
+      if (
+        hasAnyPermission(
+          'users.view',
+          'users.invite',
+          'users.manage',
+          'permissions.manage'
+        )
+      ) {
+        permittedLinks.push({ label: 'الموظفون والصلاحيات', path: '/admin/users' });
+      }
+      if (hasPermission('audit.view')) {
+        permittedLinks.push({ label: 'سجل المراجعة', path: '/admin/audit' });
+      }
+    } else {
+      permittedLinks.push(
+        { label: 'حسابي', path: '/account' },
+        { label: 'لوحة الطالب', path: '/dashboard' }
+      );
+    }
+  } else if (firebaseUser) {
+    permittedLinks.push(
+      { label: 'حسابي', path: '/account' },
+      { label: 'لوحة الطالب', path: '/dashboard' }
+    );
+    if (dbUser?.role === 'admin') {
+      permittedLinks.push({ label: 'لوحة الإدارة', path: '/admin' });
+    }
+  }
 
   const isActive = (path: string) => {
     if (path === '/') return currentPath === '/';
@@ -178,20 +236,72 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
           })}
         </nav>
 
-        {/* Zone 3: 1 primary action (desktop) + mobile menu toggle */}
+        {/* Zone 3: Account menu / Login button (desktop) + mobile menu toggle */}
         <div className="flex items-center gap-3 shrink-0">
-          {firebaseUser ? (
-            <button
-              type="button"
-              onClick={() => handleGo('/dashboard')}
-              className="hidden md:inline-flex cursor-pointer items-center justify-center whitespace-nowrap shrink-0 rounded-xl bg-[#2F6BFF] px-4 py-2 text-sm font-semibold text-white shadow-[0_0_20px_-4px_rgba(47,107,255,0.7)] hover:bg-[#2558DB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-            >
-              {dbUser?.role === 'admin' ? 'لوحة الطالب والإدارة' : 'لوحة الطالب'}
-            </button>
+          {isSignedIn ? (
+            <div ref={userMenuRef} className="relative hidden md:block">
+              <button
+                type="button"
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                aria-expanded={userMenuOpen}
+                className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-sm font-semibold text-white hover:border-[#2F6BFF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                <UserIcon className="h-4 w-4 text-cyan-300 shrink-0" />
+                <span className="max-w-[140px] truncate">{displayName}</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
+                    userMenuOpen ? 'rotate-180 text-cyan-300' : ''
+                  }`}
+                />
+              </button>
+
+              {userMenuOpen && (
+                <div className="absolute left-0 top-full pt-2 w-56 z-50">
+                  <div className="glass-card rounded-2xl p-2 shadow-2xl border border-sky-400/25 space-y-1">
+                    {user && (
+                      <div className="px-3 py-2 border-b border-slate-800/80 mb-1">
+                        <div className="text-xs font-bold text-white truncate">
+                          {displayName}
+                        </div>
+                        <div className="text-[11px] text-slate-400 truncate" dir="ltr">
+                          {user.email}
+                        </div>
+                      </div>
+                    )}
+                    {permittedLinks.map((item) => (
+                      <button
+                        key={item.path}
+                        type="button"
+                        onClick={() => handleGo(item.path)}
+                        className={`cursor-pointer block w-full text-right rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                          currentPath === item.path
+                            ? 'bg-[#2F6BFF]/25 text-white'
+                            : 'text-slate-200 hover:bg-slate-800/70 hover:text-white'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setUserMenuOpen(false);
+                        await logout();
+                        handleGo('/');
+                      }}
+                      className="cursor-pointer flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/15 transition-colors border-t border-slate-800/80 mt-1 pt-2"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>تسجيل الخروج</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           ) : (
             <button
               type="button"
-              onClick={() => handleGo('/auth')}
+              onClick={() => handleGo('/login')}
               className="hidden md:inline-flex cursor-pointer items-center justify-center whitespace-nowrap shrink-0 rounded-xl bg-[#2F6BFF] px-4 py-2 text-sm font-semibold text-white shadow-[0_0_20px_-4px_rgba(47,107,255,0.7)] hover:bg-[#2558DB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               تسجيل الدخول
@@ -287,32 +397,39 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
           })}
 
           <div className="pt-2 border-t border-slate-800/80 space-y-2">
-            {firebaseUser ? (
+            {isSignedIn ? (
               <>
+                <div className="px-2 py-1 text-xs font-bold text-cyan-300">
+                  {displayName}
+                </div>
+                {permittedLinks.map((item) => (
+                  <button
+                    key={item.path}
+                    type="button"
+                    onClick={() => handleGo(item.path)}
+                    className="block w-full rounded-xl border border-sky-400/20 bg-[#0D1324] px-4 py-2.5 text-center text-sm font-semibold text-white hover:border-[#2F6BFF]"
+                  >
+                    {item.label}
+                  </button>
+                ))}
                 <button
                   type="button"
-                  onClick={() => handleGo('/dashboard')}
-                  className="block w-full rounded-xl bg-[#2F6BFF] px-4 py-3 text-center text-sm font-semibold text-white"
+                  onClick={async () => {
+                    await logout();
+                    handleGo('/');
+                  }}
+                  className="block w-full rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-center text-sm font-semibold text-rose-200"
                 >
-                  لوحة الطالب وطلباتي
+                  تسجيل الخروج
                 </button>
-                {dbUser?.role === 'admin' && (
-                  <button
-                    type="button"
-                    onClick={() => handleGo('/admin')}
-                    className="block w-full rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-4 py-3 text-center text-sm font-semibold text-cyan-300"
-                  >
-                    لوحة الإدارة
-                  </button>
-                )}
               </>
             ) : (
               <button
                 type="button"
-                onClick={() => handleGo('/auth')}
+                onClick={() => handleGo('/login')}
                 className="block w-full rounded-xl bg-[#2F6BFF] px-4 py-3 text-center text-sm font-semibold text-white"
               >
-                تسجيل الدخول / حساب جديد
+                تسجيل الدخول
               </button>
             )}
           </div>

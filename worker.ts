@@ -1,6 +1,10 @@
 import { handleStandaloneApi } from './src/worker/standaloneApi.ts';
+import type { D1Database } from './src/worker/authD1.ts';
 
 interface WorkerEnv {
+  DB?: D1Database;
+  ADMIN_SETUP_TOKEN?: string;
+  APP_URL?: string;
   BACKEND_API_URL?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_CHAT_ID?: string;
@@ -20,7 +24,14 @@ async function proxyToBackend(
 ): Promise<Response> {
   const targetUrl = `${backendBase}${pathnameWithQuery}`;
   const headers = new Headers();
-  const forwardNames = ['accept', 'authorization', 'content-type', 'user-agent'];
+  const forwardNames = [
+    'accept',
+    'authorization',
+    'content-type',
+    'cookie',
+    'origin',
+    'user-agent',
+  ];
   for (const name of forwardNames) {
     const val = request.headers.get(name);
     if (val) headers.set(name, val);
@@ -28,7 +39,7 @@ async function proxyToBackend(
 
   const incomingUrl = new URL(request.url);
   headers.set('x-forwarded-host', incomingUrl.host);
-  headers.set('x-forwarded-proto', 'https');
+  headers.set('x-forwarded-proto', incomingUrl.protocol.replace(':', '') || 'https');
 
   const clientIp =
     request.headers.get('cf-connecting-ip') ||

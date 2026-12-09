@@ -493,4 +493,62 @@ export interface BoardviewsUserDashboardSummary {
   savedNotes: BoardviewUserNoteItem[];
 }
 
+export type AuthUserRole = 'admin' | 'staff' | 'user';
+export type AuthUserStatus = 'invited' | 'active' | 'disabled';
+
+export interface AuthSessionUser {
+  id: number;
+  email: string;
+  name: string;
+  role: AuthUserRole;
+  status: AuthUserStatus;
+  lastLoginAt: string | null;
+}
+
+export interface AuthMeResponse {
+  dbConfigured: boolean;
+  authenticated: boolean;
+  user: AuthSessionUser | null;
+  permissions: string[];
+}
+
+export interface AuthStatusResponse {
+  dbConfigured: boolean;
+  pendingAdminActivation: boolean;
+  setupTokenConfigured: boolean;
+}
+
+export interface PermissionMeta {
+  key: string;
+  group_ar: string;
+  label_ar: string;
+  description_ar: string;
+  sort_order: number;
+}
+
+export interface AdminUserListItem {
+  id: number;
+  email: string;
+  name: string;
+  role: AuthUserRole;
+  status: AuthUserStatus;
+  lastLoginAt: string | null;
+  createdAt: string;
+  permissionsCount: number;
+  totalPermissionsAvailable: number;
+}
+
+export interface AuditLogItem {
+  id: number;
+  actor_user_id: number | null;
+  actor_email: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  details: string;
+  ip: string;
+  user_agent: string;
+  created_at: string;
+}
+
 

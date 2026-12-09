@@ -5,7 +5,6 @@ import {
   FileSpreadsheet,
   Percent,
   Plus,
-  ShieldAlert,
   Trash2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -36,9 +35,18 @@ type AdminTab =
   | 'store_orders'
   | 'messages';
 
-export function AdminPage({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const { firebaseUser, dbUser, loading: authLoading, getToken } = useAuth();
+export function AdminPage({
+  onNavigate,
+}: {
+  onNavigate: (path: string, options?: { replace?: boolean }) => void;
+}) {
+  const { user, firebaseUser, dbUser, loading: authLoading, getToken } = useAuth();
   const { showToast } = useToast();
+
+  const isSignedIn = Boolean(user || firebaseUser);
+  const isAdmin = user
+    ? user.role === 'admin'
+    : Boolean(firebaseUser && dbUser?.role === 'admin');
 
   const [tab, setTab] = useState<AdminTab>('store_orders');
   const [courses, setCourses] = useState<Course[]>([]);
@@ -215,12 +223,23 @@ export function AdminPage({ onNavigate }: { onNavigate: (path: string) => void }
   }, [getToken, lessonForm.courseId, serverForm.brandId, storeServiceForm.categoryId]);
 
   useEffect(() => {
-    if (!authLoading && firebaseUser && dbUser?.role === 'admin') {
+    if (authLoading) return;
+    if (!isSignedIn) {
+      onNavigate('/login?next=%2Fadmin', { replace: true });
+      return;
+    }
+    if (!isAdmin) {
+      onNavigate('/no-access', { replace: true });
+    }
+  }, [authLoading, isSignedIn, isAdmin, onNavigate]);
+
+  useEffect(() => {
+    if (!authLoading && isAdmin) {
       loadAll();
     } else if (!authLoading) {
       setLoading(false);
     }
-  }, [authLoading, firebaseUser, dbUser, loadAll]);
+  }, [authLoading, isAdmin, loadAll]);
 
   const notify = (msg: string) => {
     showToast(msg, 'success');
@@ -475,7 +494,7 @@ export function AdminPage({ onNavigate }: { onNavigate: (path: string) => void }
     }
   };
 
-  if (authLoading || loading) {
+  if (authLoading || loading || !isSignedIn || !isAdmin) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="glass-card h-80 rounded-3xl animate-pulse" />
@@ -483,57 +502,40 @@ export function AdminPage({ onNavigate }: { onNavigate: (path: string) => void }
     );
   }
 
-  if (!firebaseUser) {
-    return (
-      <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <div className="glass-card rounded-3xl p-8 space-y-4">
-          <ShieldAlert className="mx-auto h-11 w-11 text-amber-400" />
-          <h1 className="text-xl font-extrabold text-white">
-            يرجى تسجيل الدخول بحساب الإدارة
-          </h1>
-          <button
-            type="button"
-            onClick={() => onNavigate('/auth?redirect=/admin')}
-            className="cursor-pointer rounded-xl bg-[#2F6BFF] px-6 py-2.5 text-sm font-bold text-white"
-          >
-            تسجيل الدخول
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (dbUser?.role !== 'admin') {
-    return (
-      <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <div className="glass-card rounded-3xl p-8 space-y-4">
-          <ShieldAlert className="mx-auto h-11 w-11 text-rose-400" />
-          <h1 className="text-xl font-extrabold text-white">
-            هذه الصفحة مخصصة لإدارة Soft Empire (إمبراطورية السوفت) فقط
-          </h1>
-          <p className="text-sm text-slate-400">
-            حسابك الحالي ({dbUser?.email}) مسجل كحساب طالب.
-          </p>
-          <button
-            type="button"
-            onClick={() => onNavigate('/dashboard')}
-            className="cursor-pointer rounded-xl bg-[#2F6BFF] px-6 py-2.5 text-sm font-bold text-white"
-          >
-            العودة للوحة الطالب
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
       <div className="space-y-4">
-        <div>
-          <p className="text-sm font-semibold text-cyan-300">إدارة Soft Empire (إمبراطورية السوفت) والمتجر</p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
-            لوحة تحكم إدارة Soft Empire الشاملة
-          </h1>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <p className="text-sm font-semibold text-cyan-300">إدارة Soft Empire (إمبراطورية السوفت) والمتجر</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+              لوحة تحكم إدارة Soft Empire الشاملة
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onNavigate('/admin/orders')}
+              className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+            >
+              طلبات الزوار
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/admin/users')}
+              className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+            >
+              الموظفون والصلاحيات
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/admin/audit')}
+              className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+            >
+              سجل المراجعة
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2">

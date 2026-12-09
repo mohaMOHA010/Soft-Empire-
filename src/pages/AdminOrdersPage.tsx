@@ -77,9 +77,17 @@ function formatDateTime(iso: string): string {
 export function AdminOrdersPage({
   onNavigate,
 }: {
-  onNavigate: (path: string) => void;
+  onNavigate: (path: string, options?: { replace?: boolean }) => void;
 }) {
-  const { firebaseUser, dbUser, loading: authLoading, getToken } = useAuth();
+  const {
+    user,
+    firebaseUser,
+    dbUser,
+    loading: authLoading,
+    getToken,
+    hasPermission,
+    hasAnyPermission,
+  } = useAuth();
   const { showToast } = useToast();
 
   const [filter, setFilter] = useState<'open' | 'all'>('open');
@@ -91,6 +99,14 @@ export function AdminOrdersPage({
   const [rejectReason, setRejectReason] = useState('');
   const [copiedRef, setCopiedRef] = useState<string | null>(null);
 
+  const isSignedIn = Boolean(user || firebaseUser);
+  const canViewOrders =
+    hasAnyPermission('orders.view', 'orders.edit') ||
+    (!user && Boolean(firebaseUser) && dbUser?.role === 'admin');
+  const canEditOrders =
+    hasPermission('orders.edit') ||
+    (!user && Boolean(firebaseUser) && dbUser?.role === 'admin');
+
   useEffect(() => {
     applySeoMetadata({
       title: 'إدارة طلبات الزوار – Soft Empire',
@@ -99,8 +115,19 @@ export function AdminOrdersPage({
     });
   }, []);
 
+  useEffect(() => {
+    if (authLoading) return;
+    if (!isSignedIn) {
+      onNavigate('/login?next=%2Fadmin%2Forders', { replace: true });
+      return;
+    }
+    if (!canViewOrders) {
+      onNavigate('/no-access', { replace: true });
+    }
+  }, [authLoading, isSignedIn, canViewOrders, onNavigate]);
+
   const loadOrders = useCallback(async () => {
-    if (!firebaseUser || dbUser?.role !== 'admin') return;
+    if (!canViewOrders) return;
     setLoading(true);
     setError(null);
     try {
@@ -115,15 +142,15 @@ export function AdminOrdersPage({
     } finally {
       setLoading(false);
     }
-  }, [firebaseUser, dbUser?.role, filter, getToken]);
+  }, [canViewOrders, filter, getToken]);
 
   useEffect(() => {
-    if (!authLoading && firebaseUser && dbUser?.role === 'admin') {
+    if (!authLoading && canViewOrders) {
       void loadOrders();
     } else if (!authLoading) {
       setLoading(false);
     }
-  }, [authLoading, firebaseUser, dbUser?.role, loadOrders]);
+  }, [authLoading, canViewOrders, loadOrders]);
 
   const handleStatusUpdate = async (
     ref: string,
@@ -174,41 +201,10 @@ export function AdminOrdersPage({
     }
   };
 
-  if (authLoading) {
+  if (authLoading || !isSignedIn || !canViewOrders) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-16 text-center text-slate-300">
         جاري التحقق من صلاحيات الإدارة...
-      </div>
-    );
-  }
-
-  if (!firebaseUser) {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center space-y-4">
-        <ShieldAlert className="mx-auto h-10 w-10 text-amber-400" />
-        <h1 className="text-xl font-extrabold text-white">تسجيل الدخول مطلوب</h1>
-        <p className="text-sm text-slate-300">
-          هذه الصفحة مخصصة لإدارة المنصة لمراجعة طلبات الدفع.
-        </p>
-        <button
-          type="button"
-          onClick={() => onNavigate('/auth?redirect=/admin/orders')}
-          className="cursor-pointer inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#2F6BFF] px-6 py-2.5 text-sm font-bold text-white"
-        >
-          تسجيل الدخول
-        </button>
-      </div>
-    );
-  }
-
-  if (dbUser?.role !== 'admin') {
-    return (
-      <div className="mx-auto max-w-xl px-4 py-16 text-center space-y-4">
-        <ShieldAlert className="mx-auto h-10 w-10 text-rose-400" />
-        <h1 className="text-xl font-extrabold text-white">صلاحيات الإدارة مطلوبة</h1>
-        <p className="text-sm text-slate-400">
-          الحساب الحالي غير مخول للوصول إلى لوحة إدارة الطلبات.
-        </p>
       </div>
     );
   }
@@ -405,71 +401,79 @@ export function AdminOrdersPage({
                   </div>
                 </div>
 
-                {/* Admin Actions */}
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleStatusUpdate(order.ref, 'paid_confirmed')}
-                    className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-1.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>تأكيد الدفع</span>
-                  </button>
+                {/* Admin / Staff Actions */}
+                {canEditOrders ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleStatusUpdate(order.ref, 'paid_confirmed')}
+                        className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-3.5 py-1.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>تأكيد الدفع</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleStatusUpdate(order.ref, 'contacted')}
-                    className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-indigo-400/40 bg-indigo-500/15 px-3.5 py-1.5 text-xs font-bold text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-50"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    <span>تم التواصل</span>
-                  </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleStatusUpdate(order.ref, 'contacted')}
+                        className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-indigo-400/40 bg-indigo-500/15 px-3.5 py-1.5 text-xs font-bold text-indigo-200 hover:bg-indigo-500/25 disabled:opacity-50"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>تم التواصل</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleStatusUpdate(order.ref, 'delivered')}
-                    className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    <span>تم التسليم</span>
-                  </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleStatusUpdate(order.ref, 'delivered')}
+                        className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-50"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        <span>تم التسليم</span>
+                      </button>
 
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setRejectingRef(isRejecting ? null : order.ref);
-                      setRejectReason(order.notes || '');
-                    }}
-                    className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/15 px-3.5 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    <span>رفض بسبب</span>
-                  </button>
-                </div>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setRejectingRef(isRejecting ? null : order.ref);
+                          setRejectReason(order.notes || '');
+                        }}
+                        className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-rose-400/40 bg-rose-500/15 px-3.5 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-500/25 disabled:opacity-50"
+                      >
+                        <XCircle className="h-3.5 w-3.5" />
+                        <span>رفض بسبب</span>
+                      </button>
+                    </div>
 
-                {isRejecting && (
-                  <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-800/80">
-                    <input
-                      type="text"
-                      value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
-                      placeholder="اكتب سبب الرفض (مطلوب)..."
-                      className="min-h-[40px] flex-1 rounded-xl border border-rose-400/30 bg-[#0A0E1A] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      disabled={busy || !rejectReason.trim()}
-                      onClick={() =>
-                        void handleStatusUpdate(order.ref, 'rejected', rejectReason)
-                      }
-                      className="cursor-pointer min-h-[40px] rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50"
-                    >
-                      تأكيد الرفض
-                    </button>
+                    {isRejecting && (
+                      <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-800/80">
+                        <input
+                          type="text"
+                          value={rejectReason}
+                          onChange={(e) => setRejectReason(e.target.value)}
+                          placeholder="اكتب سبب الرفض (مطلوب)..."
+                          className="min-h-[40px] flex-1 rounded-xl border border-rose-400/30 bg-[#0A0E1A] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={busy || !rejectReason.trim()}
+                          onClick={() =>
+                            void handleStatusUpdate(order.ref, 'rejected', rejectReason)
+                          }
+                          className="cursor-pointer min-h-[40px] rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+                        >
+                          تأكيد الرفض
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/50 px-3 py-2 text-xs text-slate-400">
+                    وضع عرض فقط (صلاحية التعديل غير مفعلة لهذا الحساب).
                   </div>
                 )}
               </div>
