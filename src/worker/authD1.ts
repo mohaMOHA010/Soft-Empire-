@@ -50,7 +50,7 @@ export interface PermissionMeta {
 
 export const SESSION_COOKIE_NAME = 'se_session';
 export const SESSION_MAX_AGE_SECONDS = 604800; // 7 days
-const PBKDF2_ITERATIONS = 210000;
+const PBKDF2_ITERATIONS = 100000;
 const LAST_SEEN_THROTTLE_MS = 5 * 60 * 1000;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_PURGE_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -209,7 +209,7 @@ export async function verifyPassword(
   }
 
   const iterations = Number(parts[1]);
-  if (!Number.isInteger(iterations) || iterations < 100000 || iterations > 1000000) {
+  if (!Number.isInteger(iterations) || iterations < PBKDF2_ITERATIONS || iterations > 1000000) {
     return false;
   }
 
