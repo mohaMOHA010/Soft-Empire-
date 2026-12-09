@@ -14,3 +14,8 @@ run_worker_first = ["/api/*", "/sitemap.xml", "/robots.txt"]
 # binding = "DB"
 # database_name = "soft-empire-auth"
 # database_id = "YOUR_D1_DATABASE_ID"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "soft-empire-db"
+database_id = "8676d92a-367e-47e0-954b-99497375985e"
