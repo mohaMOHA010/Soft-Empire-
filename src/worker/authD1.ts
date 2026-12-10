@@ -657,11 +657,12 @@ export async function handleAuthApi(
 
       const adminRow = await db
         .prepare(
-          "SELECT id, email, role, status, password_hash FROM users WHERE LOWER(TRIM(email)) = ? AND role = 'admin' AND status = 'invited' LIMIT 1"
+          "SELECT id, rowid AS row_id, email, role, status, password_hash FROM users WHERE LOWER(TRIM(email)) = ? AND role = 'admin' AND status = 'invited' LIMIT 1"
         )
         .bind(email)
         .first<{
-          id: number;
+          id: number | null;
+          row_id: number;
           email: string;
           role: string;
           status: string;
@@ -675,38 +676,35 @@ export async function handleAuthApi(
         );
       }
 
+      const adminUserId = adminRow.id ?? adminRow.row_id;
+      if (adminUserId === null || adminUserId === undefined) {
+        return jsonResp({ error: 'تعذر تحديد معرف حساب المدير.' }, 500);
+      }
+
+      const adminEmail = normalizeEmail(adminRow.email);
       const passwordHash = await hashPassword(password);
       const nowIso = new Date().toISOString();
       const ip = getClientIp(request);
       const userAgent = getUserAgent(request);
 
-      await db
-        .prepare(
-          "UPDATE users SET password_hash = ?, status = 'active', updated_at = ? WHERE email = ? AND role = 'admin' AND status = 'invited'"
-        )
-        .bind(passwordHash, nowIso, adminRow.email)
-        .run();
-
-      const resolvedAdmin = await db
-        .prepare('SELECT id FROM users WHERE email = ? LIMIT 1')
-        .bind(adminRow.email)
-        .first<{ id: number | null }>();
-      const adminUserId = resolvedAdmin?.id ?? adminRow.id;
-      if (adminUserId === null || adminUserId === undefined) {
-        return jsonResp({ error: 'تعذر تحديد معرف حساب المدير.' }, 500);
-      }
-
-      await buildAuditStatement(db, {
-        actorUserId: adminUserId,
-        actorEmail: adminRow.email,
-        action: 'admin.activate',
-        targetType: 'user',
-        targetId: String(adminUserId),
-        details: { role: 'admin' },
-        ip,
-        userAgent,
-        createdAt: nowIso,
-      }).run();
+      await db.batch([
+        db
+          .prepare(
+            "UPDATE users SET id = COALESCE(id, ?), password_hash = ?, status = 'active', updated_at = ? WHERE LOWER(TRIM(email)) = ? AND role = 'admin' AND status = 'invited'"
+          )
+          .bind(adminUserId, passwordHash, nowIso, adminEmail),
+        buildAuditStatement(db, {
+          actorUserId: adminUserId,
+          actorEmail: adminEmail,
+          action: 'admin.activate',
+          targetType: 'user',
+          targetId: String(adminUserId),
+          details: { role: 'admin' },
+          ip,
+          userAgent,
+          createdAt: nowIso,
+        }),
+      ]);
 
       return jsonResp({
         ok: true,
@@ -792,11 +790,12 @@ export async function handleAuthApi(
 
       const userRow = await db
         .prepare(
-          'SELECT id, email, name, password_hash, role, status FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1'
+          'SELECT id, rowid AS row_id, email, name, password_hash, role, status FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1'
         )
         .bind(email)
         .first<{
-          id: number;
+          id: number | null;
+          row_id: number;
           email: string;
           name: string;
           password_hash: string;
@@ -819,24 +818,7 @@ export async function handleAuthApi(
         return jsonResp({ error: 'الإيميل أو الباسورد غير صح' }, 401);
       }
 
-      const rawSessionToken = randomTokenBase64Url(32);
-      const tokenHash = await sha256Hex(rawSessionToken);
-      const expiresAtIso = new Date(
-        nowMs + SESSION_MAX_AGE_SECONDS * 1000
-      ).toISOString();
-
-      await db
-        .prepare(
-          'UPDATE users SET last_login_at = ?, updated_at = ? WHERE email = ?'
-        )
-        .bind(nowIso, nowIso, userRow.email)
-        .run();
-
-      const resolvedLoginUser = await db
-        .prepare('SELECT id FROM users WHERE email = ? LIMIT 1')
-        .bind(userRow.email)
-        .first<{ id: number | null }>();
-      const sessionUserId = resolvedLoginUser?.id ?? userRow.id;
+      const sessionUserId = userRow.id ?? userRow.row_id;
       if (sessionUserId === null || sessionUserId === undefined) {
         return jsonResp(
           { error: 'تعذر تحديد معرف المستخدم لإنشاء الجلسة.' },
@@ -844,12 +826,24 @@ export async function handleAuthApi(
         );
       }
 
+      const userEmail = normalizeEmail(userRow.email) || email;
+      const rawSessionToken = randomTokenBase64Url(32);
+      const tokenHash = await sha256Hex(rawSessionToken);
+      const expiresAtIso = new Date(
+        nowMs + SESSION_MAX_AGE_SECONDS * 1000
+      ).toISOString();
+
       await db.batch([
         db
           .prepare(
             'INSERT INTO login_attempts (email, ip, succeeded, created_at) VALUES (?, ?, 1, ?)'
           )
           .bind(email, ip, nowIso),
+        db
+          .prepare(
+            'UPDATE users SET id = COALESCE(id, ?), last_login_at = ?, updated_at = ? WHERE LOWER(TRIM(email)) = ?'
+          )
+          .bind(sessionUserId, nowIso, nowIso, userEmail),
         db
           .prepare(
             'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
@@ -865,7 +859,7 @@ export async function handleAuthApi(
           ),
         buildAuditStatement(db, {
           actorUserId: sessionUserId,
-          actorEmail: userRow.email,
+          actorEmail: userEmail,
           action: 'auth.login',
           targetType: 'user',
           targetId: String(sessionUserId),
@@ -878,7 +872,7 @@ export async function handleAuthApi(
 
       const authUser: AuthUserRecord = {
         id: sessionUserId,
-        email: userRow.email,
+        email: userEmail,
         name: userRow.name,
         role: userRow.role,
         status: userRow.status,
@@ -1024,10 +1018,16 @@ export async function handleAuthApi(
 
       const invitedUser = await db
         .prepare(
-          "SELECT id, email, name, role FROM users WHERE invite_token_hash = ? AND status = 'invited' AND invite_expires_at > ? LIMIT 1"
+          "SELECT id, rowid AS row_id, email, name, role FROM users WHERE invite_token_hash = ? AND status = 'invited' AND invite_expires_at > ? LIMIT 1"
         )
         .bind(inviteHash, nowIso)
-        .first<{ id: number; email: string; name: string; role: UserRole }>();
+        .first<{
+          id: number | null;
+          row_id: number;
+          email: string;
+          name: string;
+          role: UserRole;
+        }>();
 
       if (!invitedUser) {
         return jsonResp(
@@ -1036,26 +1036,7 @@ export async function handleAuthApi(
         );
       }
 
-      const passwordHash = await hashPassword(password);
-      const finalName = name || invitedUser.name || invitedUser.email.split('@')[0];
-      const rawSessionToken = randomTokenBase64Url(32);
-      const sessionHash = await sha256Hex(rawSessionToken);
-      const expiresAtIso = new Date(
-        nowMs + SESSION_MAX_AGE_SECONDS * 1000
-      ).toISOString();
-
-      await db
-        .prepare(
-          "UPDATE users SET password_hash = ?, name = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL, last_login_at = ?, updated_at = ? WHERE email = ? AND status = 'invited'"
-        )
-        .bind(passwordHash, finalName, nowIso, nowIso, invitedUser.email)
-        .run();
-
-      const resolvedInvitedUser = await db
-        .prepare('SELECT id FROM users WHERE email = ? LIMIT 1')
-        .bind(invitedUser.email)
-        .first<{ id: number | null }>();
-      const sessionUserId = resolvedInvitedUser?.id;
+      const sessionUserId = invitedUser.id ?? invitedUser.row_id;
       if (sessionUserId === null || sessionUserId === undefined) {
         return jsonResp(
           { error: 'تعذر تحديد معرف المستخدم لإنشاء الجلسة.' },
@@ -1063,7 +1044,28 @@ export async function handleAuthApi(
         );
       }
 
+      const invitedEmail = normalizeEmail(invitedUser.email);
+      const passwordHash = await hashPassword(password);
+      const finalName = name || invitedUser.name || invitedEmail.split('@')[0];
+      const rawSessionToken = randomTokenBase64Url(32);
+      const sessionHash = await sha256Hex(rawSessionToken);
+      const expiresAtIso = new Date(
+        nowMs + SESSION_MAX_AGE_SECONDS * 1000
+      ).toISOString();
+
       await db.batch([
+        db
+          .prepare(
+            "UPDATE users SET id = COALESCE(id, ?), password_hash = ?, name = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL, last_login_at = ?, updated_at = ? WHERE LOWER(TRIM(email)) = ? AND status = 'invited'"
+          )
+          .bind(
+            sessionUserId,
+            passwordHash,
+            finalName,
+            nowIso,
+            nowIso,
+            invitedEmail
+          ),
         db
           .prepare(
             'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
@@ -1079,7 +1081,7 @@ export async function handleAuthApi(
           ),
         buildAuditStatement(db, {
           actorUserId: sessionUserId,
-          actorEmail: invitedUser.email,
+          actorEmail: invitedEmail,
           action: 'auth.login',
           targetType: 'user',
           targetId: String(sessionUserId),
@@ -1092,7 +1094,7 @@ export async function handleAuthApi(
 
       const authUser: AuthUserRecord = {
         id: sessionUserId,
-        email: invitedUser.email,
+        email: invitedEmail,
         name: finalName,
         role: invitedUser.role,
         status: 'active',
