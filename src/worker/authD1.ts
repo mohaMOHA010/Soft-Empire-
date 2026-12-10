@@ -680,24 +680,33 @@ export async function handleAuthApi(
       const ip = getClientIp(request);
       const userAgent = getUserAgent(request);
 
-      await db.batch([
-        db
-          .prepare(
-            "UPDATE users SET password_hash = ?, status = 'active', updated_at = ? WHERE id = ? AND role = 'admin' AND status = 'invited'"
-          )
-          .bind(passwordHash, nowIso, adminRow.id),
-        buildAuditStatement(db, {
-          actorUserId: adminRow.id,
-          actorEmail: adminRow.email,
-          action: 'admin.activate',
-          targetType: 'user',
-          targetId: String(adminRow.id),
-          details: { role: 'admin' },
-          ip,
-          userAgent,
-          createdAt: nowIso,
-        }),
-      ]);
+      await db
+        .prepare(
+          "UPDATE users SET password_hash = ?, status = 'active', updated_at = ? WHERE email = ? AND role = 'admin' AND status = 'invited'"
+        )
+        .bind(passwordHash, nowIso, adminRow.email)
+        .run();
+
+      const resolvedAdmin = await db
+        .prepare('SELECT id FROM users WHERE email = ? LIMIT 1')
+        .bind(adminRow.email)
+        .first<{ id: number | null }>();
+      const adminUserId = resolvedAdmin?.id ?? adminRow.id;
+      if (adminUserId === null || adminUserId === undefined) {
+        return jsonResp({ error: 'تعذر تحديد معرف حساب المدير.' }, 500);
+      }
+
+      await buildAuditStatement(db, {
+        actorUserId: adminUserId,
+        actorEmail: adminRow.email,
+        action: 'admin.activate',
+        targetType: 'user',
+        targetId: String(adminUserId),
+        details: { role: 'admin' },
+        ip,
+        userAgent,
+        createdAt: nowIso,
+      }).run();
 
       return jsonResp({
         ok: true,
@@ -816,6 +825,25 @@ export async function handleAuthApi(
         nowMs + SESSION_MAX_AGE_SECONDS * 1000
       ).toISOString();
 
+      await db
+        .prepare(
+          'UPDATE users SET last_login_at = ?, updated_at = ? WHERE email = ?'
+        )
+        .bind(nowIso, nowIso, userRow.email)
+        .run();
+
+      const resolvedLoginUser = await db
+        .prepare('SELECT id FROM users WHERE email = ? LIMIT 1')
+        .bind(userRow.email)
+        .first<{ id: number | null }>();
+      const sessionUserId = resolvedLoginUser?.id ?? userRow.id;
+      if (sessionUserId === null || sessionUserId === undefined) {
+        return jsonResp(
+          { error: 'تعذر تحديد معرف المستخدم لإنشاء الجلسة.' },
+          500
+        );
+      }
+
       await db.batch([
         db
           .prepare(
@@ -824,15 +852,10 @@ export async function handleAuthApi(
           .bind(email, ip, nowIso),
         db
           .prepare(
-            'UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?'
-          )
-          .bind(nowIso, nowIso, userRow.id),
-        db
-          .prepare(
             'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
           )
           .bind(
-            userRow.id,
+            sessionUserId,
             tokenHash,
             expiresAtIso,
             nowIso,
@@ -841,11 +864,11 @@ export async function handleAuthApi(
             nowIso
           ),
         buildAuditStatement(db, {
-          actorUserId: userRow.id,
+          actorUserId: sessionUserId,
           actorEmail: userRow.email,
           action: 'auth.login',
           targetType: 'user',
-          targetId: String(userRow.id),
+          targetId: String(sessionUserId),
           details: { role: userRow.role },
           ip,
           userAgent,
@@ -854,7 +877,7 @@ export async function handleAuthApi(
       ]);
 
       const authUser: AuthUserRecord = {
-        id: userRow.id,
+        id: sessionUserId,
         email: userRow.email,
         name: userRow.name,
         role: userRow.role,
@@ -1021,18 +1044,32 @@ export async function handleAuthApi(
         nowMs + SESSION_MAX_AGE_SECONDS * 1000
       ).toISOString();
 
+      await db
+        .prepare(
+          "UPDATE users SET password_hash = ?, name = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL, last_login_at = ?, updated_at = ? WHERE email = ? AND status = 'invited'"
+        )
+        .bind(passwordHash, finalName, nowIso, nowIso, invitedUser.email)
+        .run();
+
+      const resolvedInvitedUser = await db
+        .prepare('SELECT id FROM users WHERE email = ? LIMIT 1')
+        .bind(invitedUser.email)
+        .first<{ id: number | null }>();
+      const sessionUserId = resolvedInvitedUser?.id;
+      if (sessionUserId === null || sessionUserId === undefined) {
+        return jsonResp(
+          { error: 'تعذر تحديد معرف المستخدم لإنشاء الجلسة.' },
+          500
+        );
+      }
+
       await db.batch([
-        db
-          .prepare(
-            "UPDATE users SET password_hash = ?, name = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL, last_login_at = ?, updated_at = ? WHERE id = ? AND status = 'invited'"
-          )
-          .bind(passwordHash, finalName, nowIso, nowIso, invitedUser.id),
         db
           .prepare(
             'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
           )
           .bind(
-            invitedUser.id,
+            sessionUserId,
             sessionHash,
             expiresAtIso,
             nowIso,
@@ -1041,11 +1078,11 @@ export async function handleAuthApi(
             nowIso
           ),
         buildAuditStatement(db, {
-          actorUserId: invitedUser.id,
+          actorUserId: sessionUserId,
           actorEmail: invitedUser.email,
           action: 'auth.login',
           targetType: 'user',
-          targetId: String(invitedUser.id),
+          targetId: String(sessionUserId),
           details: { via: 'invite_accept', role: invitedUser.role },
           ip,
           userAgent,
@@ -1054,7 +1091,7 @@ export async function handleAuthApi(
       ]);
 
       const authUser: AuthUserRecord = {
-        id: invitedUser.id,
+        id: sessionUserId,
         email: invitedUser.email,
         name: finalName,
         role: invitedUser.role,
