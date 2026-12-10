@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Edit3, Plus, Trash2, Video, X } from 'lucide-react';
+import { ChevronDown, Edit3, Plus, Trash2, Video, X } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { apiRequest } from '../../../lib/api';
@@ -79,7 +79,7 @@ function createInitialFormState() {
   return {
     youtubeUrl: '',
     title: '',
-    brand: 'samsung',
+    brand: 'generic',
     category: 'android',
     kind: 'frp_bypass',
     isShort: false,
@@ -100,6 +100,8 @@ export function VulnerabilitiesAdminSection() {
   const [saving, setSaving] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
+  const [extraOptionsOpen, setExtraOptionsOpen] = useState(false);
+  const [isShortTouched, setIsShortTouched] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(createInitialFormState);
 
@@ -133,6 +135,8 @@ export function VulnerabilitiesAdminSection() {
   const openAddForm = () => {
     setEditingId(null);
     setForm(createInitialFormState());
+    setExtraOptionsOpen(false);
+    setIsShortTouched(false);
     setFormOpen(true);
     setError(null);
   };
@@ -140,7 +144,9 @@ export function VulnerabilitiesAdminSection() {
   const openEditForm = (video: AdminVulnerabilityVideo) => {
     setEditingId(video.id);
     setForm({
-      youtubeUrl: `https://www.youtube.com/watch?v=${video.id}`,
+      youtubeUrl: video.isShort
+        ? `https://www.youtube.com/shorts/${video.id}`
+        : `https://www.youtube.com/watch?v=${video.id}`,
       title: video.title,
       brand: video.brand || 'generic',
       category: video.category || 'android',
@@ -151,12 +157,16 @@ export function VulnerabilitiesAdminSection() {
       publishedOn: video.publishedOn || getTodayDateString(),
       isPublished: Boolean(video.isPublished),
     });
+    setExtraOptionsOpen(false);
+    setIsShortTouched(false);
     setFormOpen(true);
     setError(null);
   };
 
   const closeForm = () => {
     setFormOpen(false);
+    setExtraOptionsOpen(false);
+    setIsShortTouched(false);
     setEditingId(null);
     setForm(createInitialFormState());
   };
@@ -166,7 +176,7 @@ export function VulnerabilitiesAdminSection() {
     setForm((prev) => ({
       ...prev,
       youtubeUrl: value,
-      isShort: looksLikeShort ? true : prev.isShort,
+      isShort: isShortTouched ? prev.isShort : looksLikeShort,
     }));
   };
 
@@ -186,14 +196,15 @@ export function VulnerabilitiesAdminSection() {
           method: 'PATCH',
           token,
           body: {
+            youtubeUrl: form.youtubeUrl,
             title: form.title,
-            brand: form.brand,
-            category: form.category,
-            kind: form.kind,
+            brand: form.brand || 'generic',
+            category: form.category || 'android',
+            kind: form.kind || 'frp_bypass',
             isShort: form.isShort,
-            lang: form.lang,
+            lang: form.lang || 'ar',
             tags,
-            publishedOn: form.publishedOn,
+            publishedOn: form.publishedOn || getTodayDateString(),
             isPublished: form.isPublished,
           },
         });
@@ -319,170 +330,189 @@ export function VulnerabilitiesAdminSection() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
-                لينك يوتيوب
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                required={!editingId}
-                disabled={Boolean(editingId)}
-                value={form.youtubeUrl}
-                onChange={(e) => handleYoutubeUrlChange(e.target.value)}
-                placeholder="https://www.youtube.com/watch?v=... أو youtu.be/..."
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white disabled:opacity-60"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
-                العنوان
-              </label>
-              <input
-                type="text"
-                required
-                value={form.title}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, title: e.target.value }))
-                }
-                placeholder="عنوان الفيديو كما سيظهر للزوار"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
-                الماركة
-              </label>
-              <select
-                value={form.brand}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, brand: e.target.value }))
-                }
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
-              >
-                {BRAND_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
-                التصنيف
-              </label>
-              <select
-                value={form.category}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, category: e.target.value }))
-                }
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
-              >
-                {CATEGORY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
-                النوع
-              </label>
-              <select
-                value={form.kind}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, kind: e.target.value }))
-                }
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
-              >
-                {KIND_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
-                اللغة
-              </label>
-              <select
-                value={form.lang}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, lang: e.target.value }))
-                }
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
-              >
-                {LANG_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
-                تاجات مفصولة بفاصلة
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={form.tagsText}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, tagsText: e.target.value }))
-                }
-                placeholder="samsung, android, frp_bypass, android 15"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
-                التاريخ
-              </label>
-              <input
-                type="date"
-                dir="ltr"
-                value={form.publishedOn}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, publishedOn: e.target.value }))
-                }
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
-              />
-            </div>
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-slate-300">
+              لينك يوتيوب
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              required
+              value={form.youtubeUrl}
+              onChange={(e) => handleYoutubeUrlChange(e.target.value)}
+              placeholder="https://www.youtube.com/watch?v=... أو youtu.be/..."
+              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+            />
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 pt-1">
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-200">
-              <input
-                type="checkbox"
-                checked={form.isPublished}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, isPublished: e.target.checked }))
-                }
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setExtraOptionsOpen((prev) => !prev)}
+              aria-expanded={extraOptionsOpen}
+              className="cursor-pointer inline-flex items-center gap-2 rounded-xl border border-sky-400/20 bg-[#0A0E1A]/60 px-4 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400/40 hover:text-white transition-colors"
+            >
+              <span>خيارات إضافية</span>
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-200 ${
+                  extraOptionsOpen ? 'rotate-180' : ''
+                }`}
               />
-              <span>منشور</span>
-            </label>
-
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
-              <input
-                type="checkbox"
-                checked={form.isShort}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, isShort: e.target.checked }))
-                }
-              />
-              <span>فيديو قصير (YouTube Short)</span>
-            </label>
+            </button>
           </div>
+
+          {extraOptionsOpen && (
+            <div className="space-y-4 rounded-xl border border-slate-800/80 bg-[#0A0E1A]/40 p-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-300">
+                    العنوان
+                  </label>
+                  <input
+                    type="text"
+                    value={form.title}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, title: e.target.value }))
+                    }
+                    placeholder="اختياري — يُجلب تلقائياً من يوتيوب لو فاضي"
+                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-300">
+                    الماركة
+                  </label>
+                  <select
+                    value={form.brand}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, brand: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                  >
+                    {BRAND_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-300">
+                    التصنيف
+                  </label>
+                  <select
+                    value={form.category}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, category: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                  >
+                    {CATEGORY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-300">
+                    النوع
+                  </label>
+                  <select
+                    value={form.kind}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, kind: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                  >
+                    {KIND_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-300">
+                    اللغة
+                  </label>
+                  <select
+                    value={form.lang}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, lang: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                  >
+                    {LANG_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-300">
+                    تاجات مفصولة بفاصلة
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={form.tagsText}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, tagsText: e.target.value }))
+                    }
+                    placeholder="samsung, android, frp_bypass, android 15"
+                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-300">
+                    التاريخ
+                  </label>
+                  <input
+                    type="date"
+                    dir="ltr"
+                    value={form.publishedOn}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, publishedOn: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6 pt-1">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={form.isPublished}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, isPublished: e.target.checked }))
+                    }
+                  />
+                  <span>منشور</span>
+                </label>
+
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={form.isShort}
+                    onChange={(e) => {
+                      setIsShortTouched(true);
+                      setForm((p) => ({ ...p, isShort: e.target.checked }));
+                    }}
+                  />
+                  <span>فيديو قصير (YouTube Short)</span>
+                </label>
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center gap-2 pt-2">
             <button

@@ -204,6 +204,50 @@ function normalizeDuration(raw: unknown): number {
   return Math.floor(n);
 }
 
+function buildCanonicalYouTubeUrl(rawInput: unknown, id: string, isShort = false): string {
+  if (typeof rawInput === 'string') {
+    const trimmed = rawInput.trim();
+    if (/^https?:\/\//i.test(trimmed)) {
+      return trimmed;
+    }
+    if (/^(www\.|m\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com)\//i.test(trimmed)) {
+      return `https://${trimmed}`;
+    }
+  }
+  return isShort
+    ? `https://www.youtube.com/shorts/${encodeURIComponent(id)}`
+    : `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
+}
+
+export async function resolveYouTubeTitle(
+  rawUrl: unknown,
+  id: string,
+  isShort = false
+): Promise<string> {
+  const targetUrl = buildCanonicalYouTubeUrl(rawUrl, id, isShort);
+  const oembedUrl = `https://www.youtube.com/oembed?url=${encodeURIComponent(targetUrl)}&format=json`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
+  try {
+    const res = await fetch(oembedUrl, {
+      method: 'GET',
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { title?: unknown };
+      if (typeof data?.title === 'string' && data.title.trim()) {
+        return data.title.trim();
+      }
+    }
+  } catch {
+    // Fall back to default title below
+  } finally {
+    clearTimeout(timeout);
+  }
+  return `فيديو يوتيوب ${id}`;
+}
+
 export async function handleVulnerabilitiesApi(
   request: Request,
   env?: AuthD1Env
@@ -292,11 +336,6 @@ export async function handleVulnerabilitiesApi(
       );
     }
 
-    const title = typeof body.title === 'string' ? body.title.trim() : '';
-    if (!title) {
-      return jsonResp({ error: 'عنوان الفيديو مطلوب.' }, 400);
-    }
-
     const existing = await db
       .prepare('SELECT id FROM vulnerability_videos WHERE id = ? LIMIT 1')
       .bind(id)
@@ -306,10 +345,6 @@ export async function handleVulnerabilitiesApi(
       return jsonResp({ error: 'هذا الفيديو مضاف بالفعل في المكتبة.' }, 409);
     }
 
-    const durationSeconds = normalizeDuration(body.durationSeconds);
-    const publishedOn = normalizeDateString(body.publishedOn, true);
-    const rawThumb = typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl.trim() : '';
-    const thumbnailUrl = rawThumb || buildDefaultThumbnailUrl(id);
     const isShort =
       typeof body.isShort === 'boolean'
         ? body.isShort
@@ -318,6 +353,14 @@ export async function handleVulnerabilitiesApi(
         : urlInfo.detectedShort
           ? 1
           : 0;
+
+    const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
+    const title = rawTitle || (await resolveYouTubeTitle(body.youtubeUrl, id, Boolean(isShort)));
+
+    const durationSeconds = normalizeDuration(body.durationSeconds);
+    const publishedOn = normalizeDateString(body.publishedOn, true);
+    const rawThumb = typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl.trim() : '';
+    const thumbnailUrl = rawThumb || buildDefaultThumbnailUrl(id);
     const category =
       typeof body.category === 'string' && body.category.trim()
         ? body.category.trim().slice(0, 64)
@@ -334,9 +377,13 @@ export async function handleVulnerabilitiesApi(
       typeof body.lang === 'string' && body.lang.trim()
         ? body.lang.trim().slice(0, 32)
         : 'ar';
-    const tagsJson = serializeTagsInput(body.tags);
+    const tagsJson = body.tags !== undefined ? serializeTagsInput(body.tags) : '[]';
     const isPublished =
-      body.isPublished === undefined ? 1 : body.isPublished ? 1 : 0;
+      body.isPublished === undefined || body.isPublished === null
+        ? 1
+        : body.isPublished
+          ? 1
+          : 0;
     const sortOrder =
       typeof body.sortOrder === 'number' && Number.isFinite(body.sortOrder)
         ? Math.floor(body.sortOrder)
@@ -437,12 +484,48 @@ export async function handleVulnerabilitiesApi(
     }
 
     const body = await readJsonBody(request);
-    const title =
-      body.title !== undefined
-        ? String(body.title || '').trim()
-        : existing.title;
-    if (!title) {
-      return jsonResp({ error: 'عنوان الفيديو لا يمكن أن يكون فارغاً.' }, 400);
+    let nextId = videoId;
+    let urlDetectedShort = false;
+
+    if (body.youtubeUrl !== undefined) {
+      const urlInfo = extractYouTubeInfo(body.youtubeUrl);
+      if (!urlInfo.id) {
+        return jsonResp({ error: 'رابط يوتيوب أو معرف الفيديو غير صالح.' }, 400);
+      }
+      urlDetectedShort = urlInfo.detectedShort;
+      if (urlInfo.id !== videoId) {
+        const collision = await db
+          .prepare('SELECT id FROM vulnerability_videos WHERE id = ? LIMIT 1')
+          .bind(urlInfo.id)
+          .first<{ id: string }>();
+        if (collision) {
+          return jsonResp({ error: 'هذا الفيديو مضاف بالفعل في المكتبة.' }, 409);
+        }
+        nextId = urlInfo.id;
+      }
+    }
+
+    const isShort =
+      typeof body.isShort === 'boolean'
+        ? body.isShort
+          ? 1
+          : 0
+        : body.youtubeUrl !== undefined
+          ? urlDetectedShort
+            ? 1
+            : Number(existing.is_short || 0)
+              ? 1
+              : 0
+          : Number(existing.is_short || 0)
+            ? 1
+            : 0;
+
+    let title: string;
+    if (body.title !== undefined) {
+      const trimmedTitle = String(body.title || '').trim();
+      title = trimmedTitle || (await resolveYouTubeTitle(body.youtubeUrl, nextId, Boolean(isShort)));
+    } else {
+      title = existing.title;
     }
 
     const durationSeconds =
@@ -452,41 +535,36 @@ export async function handleVulnerabilitiesApi(
 
     const publishedOn =
       body.publishedOn !== undefined
-        ? normalizeDateString(body.publishedOn, false) || existing.published_on || ''
-        : existing.published_on || '';
+        ? normalizeDateString(body.publishedOn, true)
+        : existing.published_on || normalizeDateString('', true);
 
+    const existingThumb = (existing.thumbnail_url || '').trim();
+    const isOldAutoThumb = existingThumb === buildDefaultThumbnailUrl(videoId);
     const thumbnailUrl =
       body.thumbnailUrl !== undefined
-        ? String(body.thumbnailUrl || '').trim() || buildDefaultThumbnailUrl(videoId)
-        : (existing.thumbnail_url || '').trim() || buildDefaultThumbnailUrl(videoId);
-
-    const isShort =
-      body.isShort !== undefined
-        ? body.isShort
-          ? 1
-          : 0
-        : Number(existing.is_short || 0)
-          ? 1
-          : 0;
+        ? String(body.thumbnailUrl || '').trim() || buildDefaultThumbnailUrl(nextId)
+        : nextId !== videoId && (!existingThumb || isOldAutoThumb)
+          ? buildDefaultThumbnailUrl(nextId)
+          : existingThumb || buildDefaultThumbnailUrl(nextId);
 
     const category =
-      body.category !== undefined && String(body.category || '').trim()
-        ? String(body.category).trim().slice(0, 64)
+      body.category !== undefined
+        ? String(body.category || '').trim().slice(0, 64) || 'android'
         : existing.category || 'android';
 
     const brand =
-      body.brand !== undefined && String(body.brand || '').trim()
-        ? String(body.brand).trim().slice(0, 64)
+      body.brand !== undefined
+        ? String(body.brand || '').trim().slice(0, 64) || 'generic'
         : existing.brand || 'generic';
 
     const kind =
-      body.kind !== undefined && String(body.kind || '').trim()
-        ? String(body.kind).trim().slice(0, 64)
+      body.kind !== undefined
+        ? String(body.kind || '').trim().slice(0, 64) || 'frp_bypass'
         : existing.kind || 'frp_bypass';
 
     const lang =
-      body.lang !== undefined && String(body.lang || '').trim()
-        ? String(body.lang).trim().slice(0, 32)
+      body.lang !== undefined
+        ? String(body.lang || '').trim().slice(0, 32) || 'ar'
         : existing.lang || 'ar';
 
     const tagsJson =
@@ -496,9 +574,11 @@ export async function handleVulnerabilitiesApi(
 
     const isPublished =
       body.isPublished !== undefined
-        ? body.isPublished
+        ? body.isPublished === null
           ? 1
-          : 0
+          : body.isPublished
+            ? 1
+            : 0
         : Number(existing.is_published || 0)
           ? 1
           : 0;
@@ -511,7 +591,8 @@ export async function handleVulnerabilitiesApi(
       db
         .prepare(
           `UPDATE vulnerability_videos
-           SET title = ?,
+           SET id = ?,
+               title = ?,
                duration_seconds = ?,
                published_on = ?,
                thumbnail_url = ?,
@@ -526,6 +607,7 @@ export async function handleVulnerabilitiesApi(
            WHERE id = ?`
         )
         .bind(
+          nextId,
           title,
           durationSeconds,
           publishedOn,
@@ -545,7 +627,7 @@ export async function handleVulnerabilitiesApi(
         actorEmail: actor.email,
         action: 'video.update',
         targetType: 'vulnerability_video',
-        targetId: videoId,
+        targetId: nextId,
         details: { title, isPublished: Boolean(isPublished) },
         ip,
         userAgent,
@@ -558,7 +640,7 @@ export async function handleVulnerabilitiesApi(
         `SELECT id, title, duration_seconds, published_on, thumbnail_url, is_short, category, brand, kind, lang, tags, is_published
          FROM vulnerability_videos WHERE id = ? LIMIT 1`
       )
-      .bind(videoId)
+      .bind(nextId)
       .first<VulnerabilityVideoRow>();
 
     return jsonResp({
