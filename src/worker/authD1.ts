@@ -589,447 +589,495 @@ export async function handleAuthApi(
 
   // GET /api/auth/me
   if (path === '/api/auth/me' && method === 'GET') {
-    const authSession = await authenticateD1Session(request, env);
-    if (!authSession) {
+    try {
+      const authSession = await authenticateD1Session(request, env);
+      if (!authSession) {
+        return jsonResp({
+          dbConfigured: true,
+          authenticated: false,
+          user: null,
+          permissions: [],
+        });
+      }
+      const perms = await permissionsFor(db, authSession.user);
       return jsonResp({
         dbConfigured: true,
-        authenticated: false,
-        user: null,
-        permissions: [],
+        authenticated: true,
+        user: authSession.user,
+        permissions: Array.from(perms),
       });
+    } catch (e: unknown) {
+      const msg =
+        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
+          ? String((e as { message?: unknown }).message)
+          : String(e);
+      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
     }
-    const perms = await permissionsFor(db, authSession.user);
-    return jsonResp({
-      dbConfigured: true,
-      authenticated: true,
-      user: authSession.user,
-      permissions: Array.from(perms),
-    });
   }
 
   // POST /api/auth/activate-admin
   if (path === '/api/auth/activate-admin' && method === 'POST') {
-    const secret = (env.ADMIN_SETUP_TOKEN || '').trim();
-    if (!secret) {
-      return jsonResp(
-        {
-          error:
-            'متغير ADMIN_SETUP_TOKEN غير مضبوط في إعدادات الخادم. أضفه أولاً لتفعيل حساب المدير الأول.',
-        },
-        503
-      );
-    }
+    try {
+      const secret = (env.ADMIN_SETUP_TOKEN || '').trim();
+      if (!secret) {
+        return jsonResp(
+          {
+            error:
+              'متغير ADMIN_SETUP_TOKEN غير مضبوط في إعدادات الخادم. أضفه أولاً لتفعيل حساب المدير الأول.',
+          },
+          503
+        );
+      }
 
-    const body = await readJsonBody(request);
-    const email = normalizeEmail(body.email);
-    const setupToken = typeof body.setupToken === 'string' ? body.setupToken.trim() : '';
-    const password = typeof body.password === 'string' ? body.password : '';
-    const confirmPassword =
-      typeof body.confirmPassword === 'string' ? body.confirmPassword : '';
+      const body = await readJsonBody(request);
+      const email = normalizeEmail(body.email);
+      const setupToken = typeof body.setupToken === 'string' ? body.setupToken.trim() : '';
+      const password = typeof body.password === 'string' ? body.password : '';
+      const confirmPassword =
+        typeof body.confirmPassword === 'string' ? body.confirmPassword : '';
 
-    if (!isValidEmail(email)) {
-      return jsonResp({ error: 'يرجى إدخال بريد إلكتروني صحيح.' }, 400);
-    }
-    if (!setupToken) {
-      return jsonResp({ error: 'يرجى إدخال رمز التفعيل (ADMIN_SETUP_TOKEN).' }, 400);
-    }
-    const pwErr = validatePasswordBounds(password);
-    if (pwErr) {
-      return jsonResp({ error: pwErr }, 400);
-    }
-    if (password !== confirmPassword) {
-      return jsonResp({ error: 'كلمتا المرور غير متطابقتين.' }, 400);
-    }
+      if (!isValidEmail(email)) {
+        return jsonResp({ error: 'يرجى إدخال بريد إلكتروني صحيح.' }, 400);
+      }
+      if (!setupToken) {
+        return jsonResp({ error: 'يرجى إدخال رمز التفعيل (ADMIN_SETUP_TOKEN).' }, 400);
+      }
+      const pwErr = validatePasswordBounds(password);
+      if (pwErr) {
+        return jsonResp({ error: pwErr }, 400);
+      }
+      if (password !== confirmPassword) {
+        return jsonResp({ error: 'كلمتا المرور غير متطابقتين.' }, 400);
+      }
 
-    const tokenMatches = await constantTimeEqualStrings(setupToken, secret);
-    if (!tokenMatches) {
-      return jsonResp({ error: 'رمز التفعيل غير صحيح.' }, 403);
-    }
+      const tokenMatches = await constantTimeEqualStrings(setupToken, secret);
+      if (!tokenMatches) {
+        return jsonResp({ error: 'رمز التفعيل غير صحيح.' }, 403);
+      }
 
-    const adminRow = await db
-      .prepare(
-        "SELECT id, email, role, status, password_hash FROM users WHERE LOWER(TRIM(email)) = ? AND role = 'admin' AND status = 'invited' LIMIT 1"
-      )
-      .bind(email)
-      .first<{
-        id: number;
-        email: string;
-        role: string;
-        status: string;
-        password_hash: string;
-      }>();
-
-    if (!adminRow || (adminRow.password_hash && adminRow.password_hash.trim() !== '')) {
-      return jsonResp(
-        { error: 'حساب المدير غير موجود أو تم تفعيله بالفعل.' },
-        400
-      );
-    }
-
-    const passwordHash = await hashPassword(password);
-    const nowIso = new Date().toISOString();
-    const ip = getClientIp(request);
-    const userAgent = getUserAgent(request);
-
-    await db.batch([
-      db
+      const adminRow = await db
         .prepare(
-          "UPDATE users SET password_hash = ?, status = 'active', updated_at = ? WHERE id = ? AND role = 'admin' AND status = 'invited'"
+          "SELECT id, email, role, status, password_hash FROM users WHERE LOWER(TRIM(email)) = ? AND role = 'admin' AND status = 'invited' LIMIT 1"
         )
-        .bind(passwordHash, nowIso, adminRow.id),
-      buildAuditStatement(db, {
-        actorUserId: adminRow.id,
-        actorEmail: adminRow.email,
-        action: 'admin.activate',
-        targetType: 'user',
-        targetId: String(adminRow.id),
-        details: { role: 'admin' },
-        ip,
-        userAgent,
-        createdAt: nowIso,
-      }),
-    ]);
+        .bind(email)
+        .first<{
+          id: number;
+          email: string;
+          role: string;
+          status: string;
+          password_hash: string;
+        }>();
 
-    return jsonResp({
-      ok: true,
-      message: 'تم تفعيل حساب المدير الأول بنجاح. يمكنك تسجيل الدخول الآن.',
-    });
+      if (!adminRow || (adminRow.password_hash && adminRow.password_hash.trim() !== '')) {
+        return jsonResp(
+          { error: 'حساب المدير غير موجود أو تم تفعيله بالفعل.' },
+          400
+        );
+      }
+
+      const passwordHash = await hashPassword(password);
+      const nowIso = new Date().toISOString();
+      const ip = getClientIp(request);
+      const userAgent = getUserAgent(request);
+
+      await db.batch([
+        db
+          .prepare(
+            "UPDATE users SET password_hash = ?, status = 'active', updated_at = ? WHERE id = ? AND role = 'admin' AND status = 'invited'"
+          )
+          .bind(passwordHash, nowIso, adminRow.id),
+        buildAuditStatement(db, {
+          actorUserId: adminRow.id,
+          actorEmail: adminRow.email,
+          action: 'admin.activate',
+          targetType: 'user',
+          targetId: String(adminRow.id),
+          details: { role: 'admin' },
+          ip,
+          userAgent,
+          createdAt: nowIso,
+        }),
+      ]);
+
+      return jsonResp({
+        ok: true,
+        message: 'تم تفعيل حساب المدير الأول بنجاح. يمكنك تسجيل الدخول الآن.',
+      });
+    } catch (e: unknown) {
+      const msg =
+        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
+          ? String((e as { message?: unknown }).message)
+          : String(e);
+      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
+    }
   }
 
   // POST /api/auth/login
   if (path === '/api/auth/login' && method === 'POST') {
-    const body = await readJsonBody(request);
-    const email = normalizeEmail(body.email);
-    const password = typeof body.password === 'string' ? body.password : '';
-    const ip = getClientIp(request);
-    const userAgent = getUserAgent(request);
+    try {
+      const body = await readJsonBody(request);
+      const email = normalizeEmail(body.email);
+      const password = typeof body.password === 'string' ? body.password : '';
+      const ip = getClientIp(request);
+      const userAgent = getUserAgent(request);
 
-    const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
-    const windowStartIso = new Date(nowMs - LOGIN_WINDOW_MS).toISOString();
-    const purgeCutoffIso = new Date(nowMs - LOGIN_PURGE_AGE_MS).toISOString();
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const windowStartIso = new Date(nowMs - LOGIN_WINDOW_MS).toISOString();
+      const purgeCutoffIso = new Date(nowMs - LOGIN_PURGE_AGE_MS).toISOString();
 
-    // Opportunistic cleanup of old login_attempts (> 7 days)
-    await db
-      .prepare('DELETE FROM login_attempts WHERE created_at < ?')
-      .bind(purgeCutoffIso)
-      .run();
+      // Opportunistic cleanup of old login_attempts (> 7 days)
+      await db
+        .prepare('DELETE FROM login_attempts WHERE created_at < ?')
+        .bind(purgeCutoffIso)
+        .run();
 
-    // Rate limit check BEFORE password verification
-    const emailFailRow = await db
-      .prepare(
-        `SELECT COUNT(*) AS cnt
-         FROM login_attempts
-         WHERE email = ?
-           AND succeeded = 0
-           AND created_at >= ?
-           AND created_at > COALESCE(
-             (SELECT MAX(created_at) FROM login_attempts WHERE email = ? AND succeeded = 1),
-             ''
-           )`
-      )
-      .bind(email, windowStartIso, email)
-      .first<{ cnt: number }>();
-
-    let ipFailures = 0;
-    if (ip !== 'unknown') {
-      const ipFailRow = await db
+      // Rate limit check BEFORE password verification
+      const emailFailRow = await db
         .prepare(
           `SELECT COUNT(*) AS cnt
            FROM login_attempts
-           WHERE ip = ?
+           WHERE email = ?
              AND succeeded = 0
              AND created_at >= ?
              AND created_at > COALESCE(
-               (SELECT MAX(created_at) FROM login_attempts WHERE ip = ? AND succeeded = 1),
+               (SELECT MAX(created_at) FROM login_attempts WHERE email = ? AND succeeded = 1),
                ''
              )`
         )
-        .bind(ip, windowStartIso, ip)
+        .bind(email, windowStartIso, email)
         .first<{ cnt: number }>();
-      ipFailures = Number(ipFailRow?.cnt || 0);
-    }
 
-    if (Number(emailFailRow?.cnt || 0) >= LOGIN_MAX_FAILURES || ipFailures >= LOGIN_MAX_FAILURES) {
-      return jsonResp({ error: 'حاول تاني بعد ١٥ دقيقة' }, 429);
-    }
+      let ipFailures = 0;
+      if (ip !== 'unknown') {
+        const ipFailRow = await db
+          .prepare(
+            `SELECT COUNT(*) AS cnt
+             FROM login_attempts
+             WHERE ip = ?
+               AND succeeded = 0
+               AND created_at >= ?
+               AND created_at > COALESCE(
+                 (SELECT MAX(created_at) FROM login_attempts WHERE ip = ? AND succeeded = 1),
+                 ''
+               )`
+          )
+          .bind(ip, windowStartIso, ip)
+          .first<{ cnt: number }>();
+        ipFailures = Number(ipFailRow?.cnt || 0);
+      }
 
-    if (!email || !password) {
-      await db
+      if (Number(emailFailRow?.cnt || 0) >= LOGIN_MAX_FAILURES || ipFailures >= LOGIN_MAX_FAILURES) {
+        return jsonResp({ error: 'حاول تاني بعد ١٥ دقيقة' }, 429);
+      }
+
+      if (!email || !password) {
+        await db
+          .prepare(
+            'INSERT INTO login_attempts (email, ip, succeeded, created_at) VALUES (?, ?, 0, ?)'
+          )
+          .bind(email || '', ip, nowIso)
+          .run();
+        return jsonResp({ error: 'الإيميل أو الباسورد غير صح' }, 401);
+      }
+
+      const userRow = await db
         .prepare(
-          'INSERT INTO login_attempts (email, ip, succeeded, created_at) VALUES (?, ?, 0, ?)'
+          'SELECT id, email, name, password_hash, role, status FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1'
         )
-        .bind(email || '', ip, nowIso)
-        .run();
-      return jsonResp({ error: 'الإيميل أو الباسورد غير صح' }, 401);
-    }
+        .bind(email)
+        .first<{
+          id: number;
+          email: string;
+          name: string;
+          password_hash: string;
+          role: UserRole;
+          status: UserStatus;
+        }>();
 
-    const userRow = await db
-      .prepare(
-        'SELECT id, email, name, password_hash, role, status FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1'
-      )
-      .bind(email)
-      .first<{
-        id: number;
-        email: string;
-        name: string;
-        password_hash: string;
-        role: UserRole;
-        status: UserStatus;
-      }>();
+      const validPassword =
+        userRow && userRow.status === 'active' && userRow.password_hash
+          ? await verifyPassword(password, userRow.password_hash)
+          : false;
 
-    const validPassword =
-      userRow && userRow.status === 'active' && userRow.password_hash
-        ? await verifyPassword(password, userRow.password_hash)
-        : false;
+      if (!userRow || userRow.status !== 'active' || !validPassword) {
+        await db
+          .prepare(
+            'INSERT INTO login_attempts (email, ip, succeeded, created_at) VALUES (?, ?, 0, ?)'
+          )
+          .bind(email, ip, nowIso)
+          .run();
+        return jsonResp({ error: 'الإيميل أو الباسورد غير صح' }, 401);
+      }
 
-    if (!userRow || userRow.status !== 'active' || !validPassword) {
-      await db
-        .prepare(
-          'INSERT INTO login_attempts (email, ip, succeeded, created_at) VALUES (?, ?, 0, ?)'
-        )
-        .bind(email, ip, nowIso)
-        .run();
-      return jsonResp({ error: 'الإيميل أو الباسورد غير صح' }, 401);
-    }
+      const rawSessionToken = randomTokenBase64Url(32);
+      const tokenHash = await sha256Hex(rawSessionToken);
+      const expiresAtIso = new Date(
+        nowMs + SESSION_MAX_AGE_SECONDS * 1000
+      ).toISOString();
 
-    const rawSessionToken = randomTokenBase64Url(32);
-    const tokenHash = await sha256Hex(rawSessionToken);
-    const expiresAtIso = new Date(
-      nowMs + SESSION_MAX_AGE_SECONDS * 1000
-    ).toISOString();
-
-    await db.batch([
-      db
-        .prepare(
-          'INSERT INTO login_attempts (email, ip, succeeded, created_at) VALUES (?, ?, 1, ?)'
-        )
-        .bind(email, ip, nowIso),
-      db
-        .prepare(
-          'UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?'
-        )
-        .bind(nowIso, nowIso, userRow.id),
-      db
-        .prepare(
-          'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
-        )
-        .bind(
-          userRow.id,
-          tokenHash,
-          expiresAtIso,
-          nowIso,
+      await db.batch([
+        db
+          .prepare(
+            'INSERT INTO login_attempts (email, ip, succeeded, created_at) VALUES (?, ?, 1, ?)'
+          )
+          .bind(email, ip, nowIso),
+        db
+          .prepare(
+            'UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ?'
+          )
+          .bind(nowIso, nowIso, userRow.id),
+        db
+          .prepare(
+            'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
+          )
+          .bind(
+            userRow.id,
+            tokenHash,
+            expiresAtIso,
+            nowIso,
+            ip,
+            userAgent,
+            nowIso
+          ),
+        buildAuditStatement(db, {
+          actorUserId: userRow.id,
+          actorEmail: userRow.email,
+          action: 'auth.login',
+          targetType: 'user',
+          targetId: String(userRow.id),
+          details: { role: userRow.role },
           ip,
           userAgent,
-          nowIso
-        ),
-      buildAuditStatement(db, {
-        actorUserId: userRow.id,
-        actorEmail: userRow.email,
-        action: 'auth.login',
-        targetType: 'user',
-        targetId: String(userRow.id),
-        details: { role: userRow.role },
-        ip,
-        userAgent,
-        createdAt: nowIso,
-      }),
-    ]);
+          createdAt: nowIso,
+        }),
+      ]);
 
-    const authUser: AuthUserRecord = {
-      id: userRow.id,
-      email: userRow.email,
-      name: userRow.name,
-      role: userRow.role,
-      status: userRow.status,
-      lastLoginAt: nowIso,
-    };
-    const perms = await permissionsFor(db, authUser);
+      const authUser: AuthUserRecord = {
+        id: userRow.id,
+        email: userRow.email,
+        name: userRow.name,
+        role: userRow.role,
+        status: userRow.status,
+        lastLoginAt: nowIso,
+      };
+      const perms = await permissionsFor(db, authUser);
 
-    return jsonResp(
-      {
-        user: authUser,
-        permissions: Array.from(perms),
-      },
-      200,
-      { 'Set-Cookie': buildSessionCookie(rawSessionToken) }
-    );
+      return jsonResp(
+        {
+          user: authUser,
+          permissions: Array.from(perms),
+        },
+        200,
+        { 'Set-Cookie': buildSessionCookie(rawSessionToken) }
+      );
+    } catch (e: unknown) {
+      const msg =
+        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
+          ? String((e as { message?: unknown }).message)
+          : String(e);
+      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
+    }
   }
 
   // POST /api/auth/logout
   if (path === '/api/auth/logout' && method === 'POST') {
-    const cookies = parseCookies(request.headers.get('cookie'));
-    const rawToken = cookies[SESSION_COOKIE_NAME];
-    const nowIso = new Date().toISOString();
-    const ip = getClientIp(request);
-    const userAgent = getUserAgent(request);
+    try {
+      const cookies = parseCookies(request.headers.get('cookie'));
+      const rawToken = cookies[SESSION_COOKIE_NAME];
+      const nowIso = new Date().toISOString();
+      const ip = getClientIp(request);
+      const userAgent = getUserAgent(request);
 
-    if (rawToken) {
-      const tokenHash = await sha256Hex(rawToken);
-      const sessionOwner = await db
-        .prepare(
-          'SELECT s.user_id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? LIMIT 1'
-        )
-        .bind(tokenHash)
-        .first<{ user_id: number; email: string }>();
+      if (rawToken) {
+        const tokenHash = await sha256Hex(rawToken);
+        const sessionOwner = await db
+          .prepare(
+            'SELECT s.user_id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? LIMIT 1'
+          )
+          .bind(tokenHash)
+          .first<{ user_id: number; email: string }>();
 
-      const stmts: D1PreparedStatement[] = [
-        db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash),
-      ];
-      if (sessionOwner) {
-        stmts.push(
-          buildAuditStatement(db, {
-            actorUserId: sessionOwner.user_id,
-            actorEmail: sessionOwner.email,
-            action: 'auth.logout',
-            targetType: 'user',
-            targetId: String(sessionOwner.user_id),
-            details: {},
-            ip,
-            userAgent,
-            createdAt: nowIso,
-          })
-        );
+        const stmts: D1PreparedStatement[] = [
+          db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash),
+        ];
+        if (sessionOwner) {
+          stmts.push(
+            buildAuditStatement(db, {
+              actorUserId: sessionOwner.user_id,
+              actorEmail: sessionOwner.email,
+              action: 'auth.logout',
+              targetType: 'user',
+              targetId: String(sessionOwner.user_id),
+              details: {},
+              ip,
+              userAgent,
+              createdAt: nowIso,
+            })
+          );
+        }
+        await db.batch(stmts);
       }
-      await db.batch(stmts);
-    }
 
-    return jsonResp(
-      { ok: true },
-      200,
-      { 'Set-Cookie': buildClearSessionCookie() }
-    );
+      return jsonResp(
+        { ok: true },
+        200,
+        { 'Set-Cookie': buildClearSessionCookie() }
+      );
+    } catch (e: unknown) {
+      const msg =
+        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
+          ? String((e as { message?: unknown }).message)
+          : String(e);
+      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
+    }
   }
 
   // GET /api/auth/invite-info?token=...
   if (path === '/api/auth/invite-info' && method === 'GET') {
-    const token = (url.searchParams.get('token') || '').trim();
-    if (!token || token.length < 16) {
-      return jsonResp({ valid: false, error: 'رابط الدعوة غير صالح.' }, 400);
+    try {
+      const token = (url.searchParams.get('token') || '').trim();
+      if (!token || token.length < 16) {
+        return jsonResp({ valid: false, error: 'رابط الدعوة غير صالح.' }, 400);
+      }
+      const tokenHash = await sha256Hex(token);
+      const nowIso = new Date().toISOString();
+
+      const row = await db
+        .prepare(
+          "SELECT id, email, name, role FROM users WHERE invite_token_hash = ? AND status = 'invited' AND invite_expires_at > ? LIMIT 1"
+        )
+        .bind(tokenHash, nowIso)
+        .first<{ id: number; email: string; name: string; role: UserRole }>();
+
+      if (!row) {
+        return jsonResp(
+          { valid: false, error: 'رابط الدعوة غير صالح أو منتهي الصلاحية.' },
+          404
+        );
+      }
+
+      return jsonResp({
+        valid: true,
+        email: row.email,
+        name: row.name,
+        role: row.role,
+      });
+    } catch (e: unknown) {
+      const msg =
+        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
+          ? String((e as { message?: unknown }).message)
+          : String(e);
+      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
     }
-    const tokenHash = await sha256Hex(token);
-    const nowIso = new Date().toISOString();
-
-    const row = await db
-      .prepare(
-        "SELECT id, email, name, role FROM users WHERE invite_token_hash = ? AND status = 'invited' AND invite_expires_at > ? LIMIT 1"
-      )
-      .bind(tokenHash, nowIso)
-      .first<{ id: number; email: string; name: string; role: UserRole }>();
-
-    if (!row) {
-      return jsonResp(
-        { valid: false, error: 'رابط الدعوة غير صالح أو منتهي الصلاحية.' },
-        404
-      );
-    }
-
-    return jsonResp({
-      valid: true,
-      email: row.email,
-      name: row.name,
-      role: row.role,
-    });
   }
 
   // POST /api/auth/accept-invite
   if (path === '/api/auth/accept-invite' && method === 'POST') {
-    const body = await readJsonBody(request);
-    const token = typeof body.token === 'string' ? body.token.trim() : '';
-    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
-    const password = typeof body.password === 'string' ? body.password : '';
-    const confirmPassword =
-      typeof body.confirmPassword === 'string' ? body.confirmPassword : '';
+    try {
+      const body = await readJsonBody(request);
+      const token = typeof body.token === 'string' ? body.token.trim() : '';
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+      const password = typeof body.password === 'string' ? body.password : '';
+      const confirmPassword =
+        typeof body.confirmPassword === 'string' ? body.confirmPassword : '';
 
-    if (!token || token.length < 16) {
-      return jsonResp({ error: 'رابط الدعوة غير صالح.' }, 400);
-    }
-    const pwErr = validatePasswordBounds(password);
-    if (pwErr) {
-      return jsonResp({ error: pwErr }, 400);
-    }
-    if (password !== confirmPassword) {
-      return jsonResp({ error: 'كلمتا المرور غير متطابقتين.' }, 400);
-    }
+      if (!token || token.length < 16) {
+        return jsonResp({ error: 'رابط الدعوة غير صالح.' }, 400);
+      }
+      const pwErr = validatePasswordBounds(password);
+      if (pwErr) {
+        return jsonResp({ error: pwErr }, 400);
+      }
+      if (password !== confirmPassword) {
+        return jsonResp({ error: 'كلمتا المرور غير متطابقتين.' }, 400);
+      }
 
-    const inviteHash = await sha256Hex(token);
-    const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
-    const ip = getClientIp(request);
-    const userAgent = getUserAgent(request);
+      const inviteHash = await sha256Hex(token);
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const ip = getClientIp(request);
+      const userAgent = getUserAgent(request);
 
-    const invitedUser = await db
-      .prepare(
-        "SELECT id, email, name, role FROM users WHERE invite_token_hash = ? AND status = 'invited' AND invite_expires_at > ? LIMIT 1"
-      )
-      .bind(inviteHash, nowIso)
-      .first<{ id: number; email: string; name: string; role: UserRole }>();
-
-    if (!invitedUser) {
-      return jsonResp(
-        { error: 'رابط الدعوة غير صالح أو انتهت صلاحيته.' },
-        400
-      );
-    }
-
-    const passwordHash = await hashPassword(password);
-    const finalName = name || invitedUser.name || invitedUser.email.split('@')[0];
-    const rawSessionToken = randomTokenBase64Url(32);
-    const sessionHash = await sha256Hex(rawSessionToken);
-    const expiresAtIso = new Date(
-      nowMs + SESSION_MAX_AGE_SECONDS * 1000
-    ).toISOString();
-
-    await db.batch([
-      db
+      const invitedUser = await db
         .prepare(
-          "UPDATE users SET password_hash = ?, name = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL, last_login_at = ?, updated_at = ? WHERE id = ? AND status = 'invited'"
+          "SELECT id, email, name, role FROM users WHERE invite_token_hash = ? AND status = 'invited' AND invite_expires_at > ? LIMIT 1"
         )
-        .bind(passwordHash, finalName, nowIso, nowIso, invitedUser.id),
-      db
-        .prepare(
-          'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
-        )
-        .bind(
-          invitedUser.id,
-          sessionHash,
-          expiresAtIso,
-          nowIso,
+        .bind(inviteHash, nowIso)
+        .first<{ id: number; email: string; name: string; role: UserRole }>();
+
+      if (!invitedUser) {
+        return jsonResp(
+          { error: 'رابط الدعوة غير صالح أو انتهت صلاحيته.' },
+          400
+        );
+      }
+
+      const passwordHash = await hashPassword(password);
+      const finalName = name || invitedUser.name || invitedUser.email.split('@')[0];
+      const rawSessionToken = randomTokenBase64Url(32);
+      const sessionHash = await sha256Hex(rawSessionToken);
+      const expiresAtIso = new Date(
+        nowMs + SESSION_MAX_AGE_SECONDS * 1000
+      ).toISOString();
+
+      await db.batch([
+        db
+          .prepare(
+            "UPDATE users SET password_hash = ?, name = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL, last_login_at = ?, updated_at = ? WHERE id = ? AND status = 'invited'"
+          )
+          .bind(passwordHash, finalName, nowIso, nowIso, invitedUser.id),
+        db
+          .prepare(
+            'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
+          )
+          .bind(
+            invitedUser.id,
+            sessionHash,
+            expiresAtIso,
+            nowIso,
+            ip,
+            userAgent,
+            nowIso
+          ),
+        buildAuditStatement(db, {
+          actorUserId: invitedUser.id,
+          actorEmail: invitedUser.email,
+          action: 'auth.login',
+          targetType: 'user',
+          targetId: String(invitedUser.id),
+          details: { via: 'invite_accept', role: invitedUser.role },
           ip,
           userAgent,
-          nowIso
-        ),
-      buildAuditStatement(db, {
-        actorUserId: invitedUser.id,
-        actorEmail: invitedUser.email,
-        action: 'auth.login',
-        targetType: 'user',
-        targetId: String(invitedUser.id),
-        details: { via: 'invite_accept', role: invitedUser.role },
-        ip,
-        userAgent,
-        createdAt: nowIso,
-      }),
-    ]);
+          createdAt: nowIso,
+        }),
+      ]);
 
-    const authUser: AuthUserRecord = {
-      id: invitedUser.id,
-      email: invitedUser.email,
-      name: finalName,
-      role: invitedUser.role,
-      status: 'active',
-      lastLoginAt: nowIso,
-    };
-    const perms = await permissionsFor(db, authUser);
+      const authUser: AuthUserRecord = {
+        id: invitedUser.id,
+        email: invitedUser.email,
+        name: finalName,
+        role: invitedUser.role,
+        status: 'active',
+        lastLoginAt: nowIso,
+      };
+      const perms = await permissionsFor(db, authUser);
 
-    return jsonResp(
-      {
-        user: authUser,
-        permissions: Array.from(perms),
-      },
-      200,
-      { 'Set-Cookie': buildSessionCookie(rawSessionToken) }
-    );
+      return jsonResp(
+        {
+          user: authUser,
+          permissions: Array.from(perms),
+        },
+        200,
+        { 'Set-Cookie': buildSessionCookie(rawSessionToken) }
+      );
+    } catch (e: unknown) {
+      const msg =
+        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
+          ? String((e as { message?: unknown }).message)
+          : String(e);
+      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
+    }
   }
 
   // Protected Admin/Staff Endpoints below
