@@ -409,7 +409,14 @@ async function startServer() {
   app.get(
     '/api/admin/overview',
     requireAuth,
-    requirePermissionAny('courses.manage', 'services.manage', 'messages.view'),
+    requirePermissionAny(
+      'courses.manage',
+      'services.manage',
+      'boardviews.manage',
+      'servers.manage',
+      'users.manage',
+      'messages.view'
+    ),
     async (_req, res) => {
       try {
         const [allCourses, allLessons, allBrands, allServices, messages] = await Promise.all([
@@ -589,7 +596,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/brands', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
+  app.post('/api/admin/brands', requireAuth, requirePermissionAny('boardviews.manage', 'services.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       if (!body.slug || !body.name || !body.nameAr) {
@@ -613,7 +620,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/admin/brands/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
+  app.put('/api/admin/brands/:id', requireAuth, requirePermissionAny('boardviews.manage', 'services.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       const body = req.body ?? {};
@@ -631,7 +638,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/brands/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
+  app.delete('/api/admin/brands/:id', requireAuth, requirePermissionAny('boardviews.manage', 'services.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       await adminDeleteBrand(id);
@@ -643,7 +650,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/admin/servers', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
+  app.post('/api/admin/servers', requireAuth, requirePermissionAny('servers.manage', 'services.manage'), async (req: AuthRequest, res) => {
     try {
       const body = req.body ?? {};
       if (!body.brandId || !body.name || !body.priceLabel) {
@@ -668,7 +675,7 @@ async function startServer() {
     }
   });
 
-  app.put('/api/admin/servers/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
+  app.put('/api/admin/servers/:id', requireAuth, requirePermissionAny('servers.manage', 'services.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       const body = req.body ?? {};
@@ -689,7 +696,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/servers/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
+  app.delete('/api/admin/servers/:id', requireAuth, requirePermissionAny('servers.manage', 'services.manage'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       await adminDeleteServerService(id);

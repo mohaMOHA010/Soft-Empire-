@@ -70,6 +70,20 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
         { label: 'لوحة المهام', path: '/dashboard' }
       );
     } else if (user.role === 'staff') {
+      if (
+        hasAnyPermission(
+          'orders.view',
+          'boardviews.manage',
+          'videos.manage',
+          'services.manage',
+          'courses.manage',
+          'servers.manage',
+          'users.manage',
+          'audit.view'
+        )
+      ) {
+        permittedLinks.push({ label: 'لوحة الإدارة', path: '/admin' });
+      }
       permittedLinks.push({ label: 'لوحة الموظف', path: '/dashboard' });
       if (hasAnyPermission('orders.view', 'orders.edit')) {
         permittedLinks.push({ label: 'طلبات الزوار', path: '/admin/orders' });

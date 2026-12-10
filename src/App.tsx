@@ -360,10 +360,21 @@ export default function App() {
         </Suspense>
       );
     }
-    if (pathname === '/admin') {
+    if (pathname === '/admin' || pathname === '/admin/') {
+      const tabParam = searchParams.get('tab') || undefined;
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
-          <AdminPage onNavigate={navigate} />
+          <AdminPage initialTab={tabParam} onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    const adminTabMatch = pathname.match(
+      /^\/admin\/(store_orders|boardviews|vulnerabilities|store_services|store_categories|courses|lessons|brands|servers|messages)\/?$/
+    );
+    if (adminTabMatch) {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AdminPage initialTab={adminTabMatch[1]} onNavigate={navigate} />
         </Suspense>
       );
     }

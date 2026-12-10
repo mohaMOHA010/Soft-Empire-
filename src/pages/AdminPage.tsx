@@ -1,16 +1,19 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Edit3,
   FileSpreadsheet,
   Percent,
   Plus,
+  RefreshCw,
+  ScrollText,
   Trash2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { apiRequest } from '../lib/api';
 import {
+  AuditLogItem,
   Brand,
   ContactMessageItem,
   Course,
@@ -35,14 +38,53 @@ type AdminTab =
   | 'store_categories'
   | 'store_services'
   | 'store_orders'
-  | 'messages';
+  | 'messages'
+  | 'audit';
+
+const ADMIN_TAB_PERMISSIONS: Record<AdminTab, string> = {
+  store_orders: 'orders.view',
+  boardviews: 'boardviews.manage',
+  vulnerabilities: 'videos.manage',
+  store_services: 'services.manage',
+  store_categories: 'services.manage',
+  courses: 'courses.manage',
+  lessons: 'courses.manage',
+  brands: 'boardviews.manage',
+  servers: 'servers.manage',
+  messages: 'users.manage',
+  audit: 'audit.view',
+};
+
+const ADMIN_TAB_ORDER: AdminTab[] = [
+  'store_orders',
+  'boardviews',
+  'vulnerabilities',
+  'store_services',
+  'store_categories',
+  'courses',
+  'lessons',
+  'brands',
+  'servers',
+  'messages',
+  'audit',
+];
 
 export function AdminPage({
+  initialTab,
   onNavigate,
 }: {
+  initialTab?: string;
   onNavigate: (path: string, options?: { replace?: boolean }) => void;
 }) {
-  const { user, firebaseUser, dbUser, loading: authLoading, getToken } = useAuth();
+  const {
+    user,
+    firebaseUser,
+    dbUser,
+    loading: authLoading,
+    getToken,
+    hasPermission,
+    hasAnyPermission,
+  } = useAuth();
   const { showToast } = useToast();
 
   const isSignedIn = Boolean(user || firebaseUser);
@@ -50,7 +92,31 @@ export function AdminPage({
     ? user.role === 'admin'
     : Boolean(firebaseUser && dbUser?.role === 'admin');
 
-  const [tab, setTab] = useState<AdminTab>('store_orders');
+  const canAccessTab = useCallback(
+    (tabId: AdminTab) => {
+      if (isAdmin) return true;
+      return hasPermission(ADMIN_TAB_PERMISSIONS[tabId]);
+    },
+    [hasPermission, isAdmin]
+  );
+
+  const visibleTabIds = useMemo(
+    () => ADMIN_TAB_ORDER.filter((id) => canAccessTab(id)),
+    [canAccessTab]
+  );
+  const hasAnyAdminTab = visibleTabIds.length > 0;
+  const requestedTab =
+    initialTab && initialTab in ADMIN_TAB_PERMISSIONS
+      ? (initialTab as AdminTab)
+      : undefined;
+  const isUnauthorizedRequestedTab = Boolean(
+    requestedTab && !canAccessTab(requestedTab)
+  );
+
+  const [tab, setTab] = useState<AdminTab>(() => {
+    if (requestedTab && canAccessTab(requestedTab)) return requestedTab;
+    return visibleTabIds[0] || 'store_orders';
+  });
   const [courses, setCourses] = useState<Course[]>([]);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [brands, setBrands] = useState<Brand[]>([]);
@@ -61,6 +127,13 @@ export function AdminPage({
   const [storeCategories, setStoreCategories] = useState<ServiceCategory[]>([]);
   const [storeServices, setStoreServices] = useState<StoreService[]>([]);
   const [storeOrders, setStoreOrders] = useState<StoreOrder[]>([]);
+
+  // Audit tab state
+  const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
+  const [auditActions, setAuditActions] = useState<string[]>([]);
+  const [auditActionFilter, setAuditActionFilter] = useState<string>('all');
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -162,59 +235,86 @@ export function AdminPage({
     >
   >({});
 
+  const needOverview =
+    isAdmin ||
+    hasAnyPermission(
+      'courses.manage',
+      'boardviews.manage',
+      'servers.manage',
+      'users.manage',
+      'services.manage'
+    );
+  const needStoreOverview =
+    isAdmin || hasAnyPermission('orders.view', 'services.manage');
+
   const loadAll = useCallback(async () => {
+    if (!needOverview && !needStoreOverview) {
+      setError(null);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     try {
       const token = await getToken();
       const [acadData, storeData] = await Promise.all([
-        apiRequest<{
-          courses: Course[];
-          lessons: Lesson[];
-          brands: Brand[];
-          servers: ServerService[];
-          messages: ContactMessageItem[];
-        }>('/api/admin/overview', { token }),
-        apiRequest<{
-          categories: ServiceCategory[];
-          services: StoreService[];
-          orders: StoreOrder[];
-        }>('/api/admin/store/overview', { token }),
+        needOverview
+          ? apiRequest<{
+              courses: Course[];
+              lessons: Lesson[];
+              brands: Brand[];
+              servers: ServerService[];
+              messages: ContactMessageItem[];
+            }>('/api/admin/overview', { token })
+          : Promise.resolve(null),
+        needStoreOverview
+          ? apiRequest<{
+              categories: ServiceCategory[];
+              services: StoreService[];
+              orders: StoreOrder[];
+            }>('/api/admin/store/overview', { token })
+          : Promise.resolve(null),
       ]);
-      setCourses(acadData.courses);
-      setLessons(acadData.lessons);
-      setBrands(acadData.brands);
-      setServers(acadData.servers);
-      setMessages(acadData.messages);
 
-      setStoreCategories(storeData.categories);
-      setStoreServices(storeData.services);
-      setStoreOrders(storeData.orders);
+      if (acadData) {
+        setCourses(acadData.courses);
+        setLessons(acadData.lessons);
+        setBrands(acadData.brands);
+        setServers(acadData.servers);
+        setMessages(acadData.messages);
 
-      const initialEdits: Record<
-        number,
-        { status: string; adminNotes: string; resultOutput: string; refundWallet: boolean }
-      > = {};
-      for (const ord of storeData.orders) {
-        initialEdits[ord.id] = {
-          status: ord.status,
-          adminNotes: ord.adminNotes || '',
-          resultOutput: ord.resultOutput || '',
-          refundWallet: false,
-        };
+        if (acadData.courses.length > 0 && !lessonForm.courseId) {
+          setLessonForm((prev) => ({ ...prev, courseId: acadData.courses[0].id }));
+        }
+        if (acadData.brands.length > 0 && !serverForm.brandId) {
+          setServerForm((prev) => ({ ...prev, brandId: acadData.brands[0].id }));
+        }
       }
-      setOrderEdits(initialEdits);
 
-      if (acadData.courses.length > 0 && !lessonForm.courseId) {
-        setLessonForm((prev) => ({ ...prev, courseId: acadData.courses[0].id }));
-      }
-      if (acadData.brands.length > 0 && !serverForm.brandId) {
-        setServerForm((prev) => ({ ...prev, brandId: acadData.brands[0].id }));
-      }
-      if (storeData.categories.length > 0 && !storeServiceForm.categoryId) {
-        setStoreServiceForm((prev) => ({
-          ...prev,
-          categoryId: storeData.categories[0].id,
-        }));
+      if (storeData) {
+        setStoreCategories(storeData.categories);
+        setStoreServices(storeData.services);
+        setStoreOrders(storeData.orders);
+
+        const initialEdits: Record<
+          number,
+          { status: string; adminNotes: string; resultOutput: string; refundWallet: boolean }
+        > = {};
+        for (const ord of storeData.orders) {
+          initialEdits[ord.id] = {
+            status: ord.status,
+            adminNotes: ord.adminNotes || '',
+            resultOutput: ord.resultOutput || '',
+            refundWallet: false,
+          };
+        }
+        setOrderEdits(initialEdits);
+
+        if (storeData.categories.length > 0 && !storeServiceForm.categoryId) {
+          setStoreServiceForm((prev) => ({
+            ...prev,
+            categoryId: storeData.categories[0].id,
+          }));
+        }
       }
       setError(null);
     } catch (err) {
@@ -222,26 +322,100 @@ export function AdminPage({
     } finally {
       setLoading(false);
     }
-  }, [getToken, lessonForm.courseId, serverForm.brandId, storeServiceForm.categoryId]);
+  }, [
+    getToken,
+    lessonForm.courseId,
+    needOverview,
+    needStoreOverview,
+    serverForm.brandId,
+    storeServiceForm.categoryId,
+  ]);
+
+  const loadAudit = useCallback(async () => {
+    if (!canAccessTab('audit')) return;
+    setAuditLoading(true);
+    setAuditError(null);
+    try {
+      const token = await getToken();
+      const qs =
+        auditActionFilter && auditActionFilter !== 'all'
+          ? `?action=${encodeURIComponent(auditActionFilter)}`
+          : '';
+      const res = await apiRequest<{ logs: AuditLogItem[]; actions: string[] }>(
+        `/api/admin/audit${qs}`,
+        { token }
+      );
+      setAuditLogs(res.logs || []);
+      setAuditActions(res.actions || []);
+    } catch (err) {
+      setAuditError(err instanceof Error ? err.message : 'تعذر تحميل سجل المراجعة');
+    } finally {
+      setAuditLoading(false);
+    }
+  }, [auditActionFilter, canAccessTab, getToken]);
 
   useEffect(() => {
     if (authLoading) return;
     if (!isSignedIn) {
-      onNavigate('/login?next=%2Fadmin', { replace: true });
+      const next = encodeURIComponent(
+        window.location.pathname + window.location.search
+      );
+      onNavigate(`/login?next=${next}`, { replace: true });
       return;
     }
-    if (!isAdmin) {
+    if (!hasAnyAdminTab || isUnauthorizedRequestedTab) {
       onNavigate('/no-access', { replace: true });
+      return;
     }
-  }, [authLoading, isSignedIn, isAdmin, onNavigate]);
+    if (requestedTab && canAccessTab(requestedTab)) {
+      setTab(requestedTab);
+    } else if (!canAccessTab(tab) && visibleTabIds.length > 0) {
+      setTab(visibleTabIds[0]);
+    }
+  }, [
+    authLoading,
+    canAccessTab,
+    hasAnyAdminTab,
+    isSignedIn,
+    isUnauthorizedRequestedTab,
+    onNavigate,
+    requestedTab,
+    tab,
+    visibleTabIds,
+  ]);
 
   useEffect(() => {
-    if (!authLoading && isAdmin) {
+    if (!authLoading && isSignedIn && hasAnyAdminTab && !isUnauthorizedRequestedTab) {
       loadAll();
     } else if (!authLoading) {
       setLoading(false);
     }
-  }, [authLoading, isAdmin, loadAll]);
+  }, [
+    authLoading,
+    hasAnyAdminTab,
+    isSignedIn,
+    isUnauthorizedRequestedTab,
+    loadAll,
+  ]);
+
+  useEffect(() => {
+    if (
+      !authLoading &&
+      isSignedIn &&
+      tab === 'audit' &&
+      canAccessTab('audit') &&
+      !isUnauthorizedRequestedTab
+    ) {
+      void loadAudit();
+    }
+  }, [
+    authLoading,
+    canAccessTab,
+    isSignedIn,
+    isUnauthorizedRequestedTab,
+    loadAudit,
+    tab,
+  ]);
 
   const notify = (msg: string) => {
     showToast(msg, 'success');
@@ -496,13 +670,46 @@ export function AdminPage({
     }
   };
 
-  if (authLoading || loading || !isSignedIn || !isAdmin) {
+  if (
+    authLoading ||
+    loading ||
+    !isSignedIn ||
+    !hasAnyAdminTab ||
+    isUnauthorizedRequestedTab
+  ) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="glass-card h-80 rounded-3xl animate-pulse" />
       </div>
     );
   }
+
+  const handleSelectTab = (tabId: AdminTab) => {
+    if (!canAccessTab(tabId)) return;
+    setTab(tabId);
+    if (window.location.pathname.startsWith('/admin/')) {
+      onNavigate(`/admin?tab=${encodeURIComponent(tabId)}`, { replace: true });
+    } else if (window.location.pathname === '/admin') {
+      const nextUrl = `/admin?tab=${encodeURIComponent(tabId)}`;
+      window.history.replaceState({}, '', nextUrl);
+    }
+  };
+
+  const tabItems: Array<{ id: AdminTab; label: string }> = [
+    { id: 'store_orders', label: `إدارة الطلبات (${storeOrders.length})` },
+    { id: 'boardviews', label: 'إدارة المخططات (Boardviews)' },
+    { id: 'vulnerabilities', label: 'فيديوهات الثغرات' },
+    { id: 'store_services', label: `خدمات المتجر (${storeServices.length})` },
+    { id: 'store_categories', label: `أقسام المتجر (${storeCategories.length})` },
+    { id: 'courses', label: `الكورسات (${courses.length})` },
+    { id: 'lessons', label: `الدروس (${lessons.length})` },
+    { id: 'brands', label: `الماركات (${brands.length})` },
+    { id: 'servers', label: `سيرفرات الكتالوج (${servers.length})` },
+    { id: 'messages', label: `الرسائل (${messages.length})` },
+    { id: 'audit', label: 'سجل المراجعة' },
+  ].filter((item): item is { id: AdminTab; label: string } =>
+    canAccessTab(item.id as AdminTab)
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
@@ -516,49 +723,48 @@ export function AdminPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onNavigate('/admin/orders')}
-              className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
-            >
-              طلبات الزوار
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/admin/users')}
-              className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
-            >
-              الموظفون والصلاحيات
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/admin/audit')}
-              className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
-            >
-              سجل المراجعة
-            </button>
+            {(isAdmin || hasAnyPermission('orders.view', 'orders.edit')) && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/admin/orders')}
+                className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+              >
+                طلبات الزوار
+              </button>
+            )}
+            {(isAdmin ||
+              hasAnyPermission(
+                'users.view',
+                'users.invite',
+                'users.manage',
+                'permissions.manage'
+              )) && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/admin/users')}
+                className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+              >
+                الموظفون والصلاحيات
+              </button>
+            )}
+            {(isAdmin || hasPermission('audit.view')) && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/admin/audit')}
+                className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+              >
+                سجل المراجعة
+              </button>
+            )}
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {(
-            [
-              { id: 'store_orders', label: `إدارة الطلبات (${storeOrders.length})` },
-              { id: 'boardviews', label: 'إدارة المخططات (Boardviews)' },
-              { id: 'vulnerabilities', label: 'فيديوهات الثغرات' },
-              { id: 'store_services', label: `خدمات المتجر (${storeServices.length})` },
-              { id: 'store_categories', label: `أقسام المتجر (${storeCategories.length})` },
-              { id: 'courses', label: `الكورسات (${courses.length})` },
-              { id: 'lessons', label: `الدروس (${lessons.length})` },
-              { id: 'brands', label: `الماركات (${brands.length})` },
-              { id: 'servers', label: `سيرفرات الكتالوج (${servers.length})` },
-              { id: 'messages', label: `الرسائل (${messages.length})` },
-            ] as const
-          ).map((item) => (
+          {tabItems.map((item) => (
             <button
               key={item.id}
               type="button"
-              onClick={() => setTab(item.id)}
+              onClick={() => handleSelectTab(item.id)}
               className={`cursor-pointer whitespace-nowrap rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${
                 tab === item.id
                   ? 'bg-[#2F6BFF] text-white'
@@ -578,13 +784,17 @@ export function AdminPage({
       )}
 
       {/* BOARDVIEWS ADMIN SECTION */}
-      {tab === 'boardviews' && <BoardviewsAdminSection onNavigate={onNavigate} />}
+      {tab === 'boardviews' && canAccessTab('boardviews') && (
+        <BoardviewsAdminSection onNavigate={onNavigate} />
+      )}
 
       {/* VULNERABILITIES ADMIN SECTION */}
-      {tab === 'vulnerabilities' && <VulnerabilitiesAdminSection />}
+      {tab === 'vulnerabilities' && canAccessTab('vulnerabilities') && (
+        <VulnerabilitiesAdminSection />
+      )}
 
       {/* STORE TAB A: ORDERS MANAGEMENT */}
-      {tab === 'store_orders' && (
+      {tab === 'store_orders' && canAccessTab('store_orders') && (
         <div className="space-y-4">
           {storeOrders.length === 0 ? (
             <div className="glass-card rounded-2xl p-10 text-center text-slate-400">
@@ -740,7 +950,7 @@ export function AdminPage({
       )}
 
       {/* STORE TAB B: SERVICES CRUD + BULK PRICE + CSV IMPORT */}
-      {tab === 'store_services' && (
+      {tab === 'store_services' && canAccessTab('store_services') && (
         <div className="space-y-8">
           {/* Bulk Price + CSV Import Row */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -1006,7 +1216,7 @@ export function AdminPage({
       )}
 
       {/* STORE TAB C: CATEGORIES CRUD */}
-      {tab === 'store_categories' && (
+      {tab === 'store_categories' && canAccessTab('store_categories') && (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <form
             onSubmit={handleCategorySubmit}
@@ -1138,7 +1348,7 @@ export function AdminPage({
       )}
 
       {/* EXISTING TAB 1: COURSES */}
-      {tab === 'courses' && (
+      {tab === 'courses' && canAccessTab('courses') && (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <form
             onSubmit={handleCourseSubmit}
@@ -1299,7 +1509,7 @@ export function AdminPage({
       )}
 
       {/* EXISTING TAB 2: LESSONS */}
-      {tab === 'lessons' && (
+      {tab === 'lessons' && canAccessTab('lessons') && (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <form
             onSubmit={handleLessonSubmit}
@@ -1448,7 +1658,7 @@ export function AdminPage({
       )}
 
       {/* EXISTING TAB 3: BRANDS */}
-      {tab === 'brands' && (
+      {tab === 'brands' && canAccessTab('brands') && (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <form
             onSubmit={handleBrandSubmit}
@@ -1573,7 +1783,7 @@ export function AdminPage({
       )}
 
       {/* EXISTING TAB 4: CATALOG SERVERS */}
-      {tab === 'servers' && (
+      {tab === 'servers' && canAccessTab('servers') && (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <form
             onSubmit={handleServerSubmit}
@@ -1725,7 +1935,7 @@ export function AdminPage({
       )}
 
       {/* EXISTING TAB 5: MESSAGES */}
-      {tab === 'messages' && (
+      {tab === 'messages' && canAccessTab('messages') && (
         <div className="space-y-3">
           {messages.length === 0 ? (
             <div className="glass-card rounded-2xl p-8 text-center text-slate-400">
@@ -1745,6 +1955,112 @@ export function AdminPage({
                 <p className="text-sm text-slate-300">{m.message}</p>
               </div>
             ))
+          )}
+        </div>
+      )}
+
+      {/* AUDIT LOG TAB */}
+      {tab === 'audit' && canAccessTab('audit') && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-cyan-300">
+              <ScrollText className="h-4 w-4" />
+              <span>سجل المراجعة (آخر 200 إجراء)</span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={auditActionFilter}
+                onChange={(e) => setAuditActionFilter(e.target.value)}
+                className="min-h-[40px] rounded-xl border border-sky-400/20 bg-[#0D1324] px-3 py-2 text-xs font-semibold text-white focus:border-[#2F6BFF] focus:outline-none"
+              >
+                <option value="all">كل الإجراءات</option>
+                {auditActions.map((act) => (
+                  <option key={act} value={act}>
+                    {act}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => void loadAudit()}
+                className="cursor-pointer inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-700 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400/50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${auditLoading ? 'animate-spin' : ''}`}
+                />
+                <span>تحديث</span>
+              </button>
+            </div>
+          </div>
+
+          {auditError && (
+            <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+              {auditError}
+            </div>
+          )}
+
+          {auditLoading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-16 rounded-2xl border border-[#1e293b] bg-slate-900/40 animate-pulse"
+                />
+              ))}
+            </div>
+          ) : auditLogs.length === 0 ? (
+            <div className="glass-card rounded-2xl p-10 text-center text-sm text-slate-400">
+              لا توجد سجلات مطابقة في هذا التصنيف.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {auditLogs.map((row) => (
+                <div
+                  key={row.id}
+                  className="glass-card rounded-2xl p-4 border border-sky-400/15 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        dir="ltr"
+                        className="rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-xs font-bold text-cyan-200"
+                      >
+                        {row.action}
+                      </span>
+                      <span dir="ltr" className="font-mono text-xs font-bold text-white">
+                        {row.actor_email}
+                      </span>
+                      <span className="text-xs text-slate-400">
+                        ← {row.target_type} ({row.target_id})
+                      </span>
+                    </div>
+                    {row.details && row.details !== '{}' && (
+                      <p
+                        dir="ltr"
+                        className="font-mono text-[11px] text-slate-400 break-all"
+                      >
+                        {row.details}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 shrink-0">
+                    <span dir="ltr" className="font-mono">
+                      {row.ip}
+                    </span>
+                    <span>·</span>
+                    <span>
+                      {new Date(row.created_at).toLocaleString('ar-EG', {
+                        dateStyle: 'short',
+                        timeStyle: 'medium',
+                      })}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}

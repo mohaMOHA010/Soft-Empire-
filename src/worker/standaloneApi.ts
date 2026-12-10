@@ -2589,6 +2589,9 @@ export async function handleStandaloneApi(
       const check = await requireEdgePermission(env, d1User, [
         'courses.manage',
         'services.manage',
+        'boardviews.manage',
+        'servers.manage',
+        'users.manage',
         'messages.view',
       ]);
       if (check.ok === false) return check.response;

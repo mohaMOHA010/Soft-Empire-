@@ -14,7 +14,20 @@ export function AccountPage({
 }: {
   onNavigate: (path: string, options?: { replace?: boolean }) => void;
 }) {
-  const { user, firebaseUser, loading, logout } = useAuth();
+  const { user, firebaseUser, loading, logout, hasAnyPermission } = useAuth();
+  const canAccessAdminPanel =
+    user?.role === 'admin' ||
+    (user?.role === 'staff' &&
+      hasAnyPermission(
+        'orders.view',
+        'boardviews.manage',
+        'videos.manage',
+        'services.manage',
+        'courses.manage',
+        'servers.manage',
+        'users.manage',
+        'audit.view'
+      ));
 
   useEffect(() => {
     applySeoMetadata({
@@ -90,7 +103,7 @@ export function AccountPage({
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
           <div className="flex flex-wrap items-center gap-2">
-            {user?.role === 'admin' && (
+            {canAccessAdminPanel && (
               <button
                 type="button"
                 onClick={() => onNavigate('/admin')}
