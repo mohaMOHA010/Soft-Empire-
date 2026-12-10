@@ -23,9 +23,11 @@ import {
 } from '../types';
 
 import { BoardviewsAdminSection } from '../components/admin/boardviews/BoardviewsAdminSection';
+import { VulnerabilitiesAdminSection } from '../components/admin/vulnerabilities/VulnerabilitiesAdminSection';
 
 type AdminTab =
   | 'boardviews'
+  | 'vulnerabilities'
   | 'courses'
   | 'lessons'
   | 'brands'
@@ -543,6 +545,7 @@ export function AdminPage({
             [
               { id: 'store_orders', label: `إدارة الطلبات (${storeOrders.length})` },
               { id: 'boardviews', label: 'إدارة المخططات (Boardviews)' },
+              { id: 'vulnerabilities', label: 'فيديوهات الثغرات' },
               { id: 'store_services', label: `خدمات المتجر (${storeServices.length})` },
               { id: 'store_categories', label: `أقسام المتجر (${storeCategories.length})` },
               { id: 'courses', label: `الكورسات (${courses.length})` },
@@ -576,6 +579,9 @@ export function AdminPage({
 
       {/* BOARDVIEWS ADMIN SECTION */}
       {tab === 'boardviews' && <BoardviewsAdminSection onNavigate={onNavigate} />}
+
+      {/* VULNERABILITIES ADMIN SECTION */}
+      {tab === 'vulnerabilities' && <VulnerabilitiesAdminSection />}
 
       {/* STORE TAB A: ORDERS MANAGEMENT */}
       {tab === 'store_orders' && (

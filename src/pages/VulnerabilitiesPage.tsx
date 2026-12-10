@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { applySeoMetadata } from '../lib/seo';
+import { resolveApiUrl } from '../lib/api';
 
 export interface VulnerabilityVideo {
   id: string;
@@ -33,61 +34,61 @@ export interface VulnerabilityVideo {
   p: boolean;
 }
 
-export const VIDEOS: VulnerabilityVideo[] = [
-{"id":"J7qECNhPqBY","t":"Samsung All MTK FRP Unlock Tool | 1 Click FRP Bypass | Samsung MTK FRP Remove 2026 🔥 #cracked","s":59,"d":"2026-12-04","th":"https://i.ytimg.com/vi/J7qECNhPqBY/maxresdefault.jpg","sh":true,"c":"android","b":"samsung","k":"unlock_tool","l":"en","g":["samsung","android","unlock_tool","shorts"],"p":true},
-{"id":"tcCkZ-EghKA","t":"🚀 All OPPO FRP Unlock 2026 🔥 | Latest Security Patch | All Models Supported AMT Tool","s":346,"d":"2026-11-27","th":"https://i.ytimg.com/vi/tcCkZ-EghKA/maxresdefault.jpg","sh":false,"c":"android","b":"oppo","k":"frp_bypass","l":"en","g":["oppo","android","frp_bypass"],"p":true},
-{"id":"8sIY2B6DX6Y","t":"iOS 26.6 New iCloud Bypass Method | Activation Lock Update & Free Guide","s":590,"d":"2026-08-05","th":"https://i.ytimg.com/vi/8sIY2B6DX6Y/maxresdefault.jpg","sh":false,"c":"ios","b":"apple","k":"activation_lock","l":"en","g":["apple","ios","activation_lock"],"p":true},
-{"id":"H44lFJ-MO0E","t":"a14 a145f u14 frp bypass unlock tools 😲","s":14,"d":"2026-07-13","th":"https://i.ytimg.com/vi/H44lFJ-MO0E/maxresdefault.jpg","sh":true,"c":"android","b":"samsung","k":"unlock_tool","l":"en","g":["samsung","android","unlock_tool","shorts"],"p":true},
-{"id":"ATYLblWADyI","t":"🔥 OPPO Reno 15 5G FRP Bypass Android 15/16 Without PC | New Method 2026 ✅FINALLY! OPPO FRP Unlock","s":233,"d":"2026-07-13","th":"https://i.ytimg.com/vi/ATYLblWADyI/maxresdefault.jpg","sh":false,"c":"android","b":"oppo","k":"frp_bypass","l":"en","g":["oppo","android","frp_bypass","android 15","no pc"],"p":true},
-{"id":"1DNjqVvwGYY","t":"All Samsung A07 FRP Unlocktool / Android 16 Bypass 2026","s":346,"d":"2026-06-22","th":"https://i.ytimg.com/vi/1DNjqVvwGYY/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"unlock_tool","l":"en","g":["samsung","android","unlock_tool","android 16"],"p":true},
-{"id":"Dx5PTyiz2rI","t":"Oppo A57 CPH 2387 Frp with unlock tool 🔥 2026","s":15,"d":"2026-06-05","th":"https://i.ytimg.com/vi/Dx5PTyiz2rI/maxresdefault.jpg","sh":true,"c":"android","b":"oppo","k":"unlock_tool","l":"en","g":["oppo","android","unlock_tool","shorts"],"p":true},
-{"id":"VoYGJ8eVzPA","t":"Oppo A6x FRP unlock tool CPH2819 FRP UNLOCK TOOL frp oppo a6x via unlocktool #frp #fyp #unlocktool","s":11,"d":"2026-06-03","th":"https://i.ytimg.com/vi/VoYGJ8eVzPA/maxresdefault.jpg","sh":true,"c":"android","b":"oppo","k":"unlock_tool","l":"en","g":["oppo","android","unlock_tool","shorts"],"p":true},
-{"id":"PDKuYRvX2Hc","t":"OPPO A5 / A5i / A5 Pro FRP Bypass 2026 | Android 14/15 | Google Account Remove | Without PC","s":631,"d":"2026-03-25","th":"https://i.ytimg.com/vi/PDKuYRvX2Hc/maxresdefault.jpg","sh":false,"c":"android","b":"oppo","k":"frp_bypass","l":"en","g":["oppo","android","frp_bypass","android 14","no pc"],"p":true},
-{"id":"LprZK4J5dE8","t":"All Oppo Android 15 Frp Remove 2026 || Oppo Game Over FRP Android 15✅ New Method 2026 ( Without PC )","s":401,"d":"2026-01-15","th":"https://i.ytimg.com/vi/LprZK4J5dE8/maxresdefault.jpg","sh":false,"c":"android","b":"oppo","k":"frp_bypass","l":"en","g":["oppo","android","frp_bypass","android 15","no pc"],"p":true},
-{"id":"yqdH9S1dYX8","t":"Redmi 13C 5G Android 14/15 Frp Bypass | Redmi 13C Google Account Remove Easy Method 2026 Working","s":206,"d":"2026-01-11","th":"https://i.ytimg.com/vi/yqdH9S1dYX8/hqdefault.jpg","sh":false,"c":"android","b":"xiaomi","k":"frp_bypass","l":"en","g":["xiaomi","android","frp_bypass","android 14"],"p":true},
-{"id":"wJxOv6Bo7oM","t":"Vivo V30 Frp Bypass Android 15 || Vivo V30 Frp Unlock Without PC || Vivo Easy share Not working","s":592,"d":"2025-11-27","th":"https://i.ytimg.com/vi/wJxOv6Bo7oM/maxresdefault.jpg","sh":false,"c":"android","b":"vivo","k":"frp_bypass","l":"en","g":["vivo","android","frp_bypass","android 15","no pc"],"p":true},
-{"id":"n7PLD4qRUVo","t":"All Realme Android 15 Frp Unlock/Bypass Without PC - Fix Relock FRP After Reset/Google Ac Not Login","s":879,"d":"2025-10-27","th":"https://i.ytimg.com/vi/n7PLD4qRUVo/maxresdefault.jpg","sh":false,"c":"android","b":"realme","k":"frp_bypass","l":"en","g":["realme","android","frp_bypass","android 15","no pc"],"p":true},
-{"id":"tgqUpJiJzxk","t":"Samsung Galaxy A07 Google Account Remove 🆕 Method 💯 Done 👍✅ Samsung A07 Frp Unlock Android 15","s":491,"d":"2025-10-19","th":"https://i.ytimg.com/vi/tgqUpJiJzxk/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass","android 15"],"p":true},
-{"id":"TlHbrwPUYyc","t":"OPPO A16 ( CPH 2269 ) Frp Bypass Unlock Tool 100% Done #foryou #shorts #frp #unlocktool #userlock","s":28,"d":"2025-09-06","th":"https://i.ytimg.com/vi/TlHbrwPUYyc/maxresdefault.jpg","sh":true,"c":"android","b":"oppo","k":"unlock_tool","l":"en","g":["oppo","android","unlock_tool","shorts"],"p":true},
-{"id":"_CMy1X7f9nU","t":"oppo A54 pin pattern frp unlock by unlock tool 100 % done","s":11,"d":"2025-08-31","th":"https://i.ytimg.com/vi/_CMy1X7f9nU/maxresdefault.jpg","sh":true,"c":"android","b":"oppo","k":"unlock_tool","l":"en","g":["oppo","android","unlock_tool","shorts"],"p":true},
-{"id":"H03bKHAr614","t":"Oppo A16 Google bypass by unlocktool through Test point.#cytmentor #tech #icloudbypasstool","s":15,"d":"2025-08-25","th":"https://i.ytimg.com/vi/H03bKHAr614/maxresdefault.jpg","sh":true,"c":"android","b":"oppo","k":"unlock_tool","l":"en","g":["oppo","android","unlock_tool","shorts"],"p":true},
-{"id":"qH9tMMWl1A0","t":"Oppo A5 2020 ( CPH1933 ) Frp Bypass Unlock Tool 100%Done #shorts #foryou #frp #userlock #unlocktool","s":38,"d":"2025-08-15","th":"https://i.ytimg.com/vi/qH9tMMWl1A0/maxresdefault.jpg","sh":true,"c":"android","b":"oppo","k":"unlock_tool","l":"en","g":["oppo","android","unlock_tool","shorts"],"p":true},
-{"id":"hw0qdC4RxGk","t":"Oppo A15 ( CPH2185 )Userlock And Frp Bypass Unlock Tool 100% Done #shorts #unlocktool #userlock #frp","s":18,"d":"2025-06-25","th":"https://i.ytimg.com/vi/hw0qdC4RxGk/maxresdefault.jpg","sh":true,"c":"android","b":"oppo","k":"unlock_tool","l":"en","g":["oppo","android","unlock_tool","shorts"],"p":true},
-{"id":"BgI_vP3RSzA","t":"Samsung A02 FRP Bypass Without PC | Android 11/12 Google Account Unlock | TalkBack Not Working","s":298,"d":"2024-11-23","th":"https://i.ytimg.com/vi/BgI_vP3RSzA/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass","android 11","no pc"],"p":true},
-{"id":"327p93NYNuA","t":"oppo a18 frp remove unlocktool 💯 #smartphone #tech #shorts","s":12,"d":"2024-09-10","th":"https://i.ytimg.com/vi/327p93NYNuA/maxresdefault.jpg","sh":true,"c":"android","b":"oppo","k":"unlock_tool","l":"en","g":["oppo","android","unlock_tool","shorts"],"p":true},
-{"id":"9bqP88B_nlU","t":"Vivo Y20 FRP Bypass Android 12 without PC, Vivo V2027 FRP Bypass, Vivo Y20 Google Account Remove","s":432,"d":"2024-05-07","th":"https://i.ytimg.com/vi/9bqP88B_nlU/maxresdefault.jpg","sh":false,"c":"android","b":"vivo","k":"frp_bypass","l":"en","g":["vivo","android","frp_bypass","android 12","no pc"],"p":true},
-{"id":"wQm4mnHkdrc","t":"Vivo V20 SE FRP Google Account Lock Remove Android 12 Without Pc 2023 FRP Unlock","s":664,"d":"2023-06-21","th":"https://i.ytimg.com/vi/wQm4mnHkdrc/maxresdefault.jpg","sh":false,"c":"android","b":"vivo","k":"frp_bypass","l":"en","g":["vivo","android","frp_bypass","android 12","no pc"],"p":true},
-{"id":"oARhsaUZUy0","t":"oppo all model Google account remove/frp bypass 100%","s":34,"d":"2023-06-07","th":"https://i.ytimg.com/vi/oARhsaUZUy0/maxresdefault.jpg","sh":true,"c":"android","b":"oppo","k":"frp_bypass","l":"en","g":["oppo","android","frp_bypass","shorts"],"p":true},
-{"id":"JwGou2GyOsY","t":"Without Pc - Samsung A20s Frp Bypass | SM-A207F U4 Frp Unlock (Clear Data Not Supported) Android 11","s":972,"d":"2023-04-12","th":"https://i.ytimg.com/vi/JwGou2GyOsY/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass","android 11","no pc"],"p":true},
-{"id":"RYy0cjt78oU","t":"الخروج الآمن مؤقت من المنظومة ويمكن العودة مرة اخري دون عناء .A7 T505n  تابلت الثانوية العامة الجديد","s":888,"d":"2023-03-26","th":"https://i.ytimg.com/vi/RYy0cjt78oU/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"account_lock","l":"ar","g":["samsung","android","account_lock"],"p":true},
-{"id":"ElbHc5Azwhw","t":"بدون سيرفر او فك الجهازGalaxy A20s A207F U3 FRP Bypass No PC Notification Bar- Package Disable Pro","s":3027,"d":"2023-01-24","th":"https://i.ytimg.com/vi/ElbHc5Azwhw/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"ar","g":["samsung","android","frp_bypass","android 11","no pc"],"p":true},
-{"id":"7jCEreOrBkw","t":"Infinix Hot 11/11 Play FRP Bypass Android 11 2022 Without Computer | Infinix X662B Google Account","s":707,"d":"2022-06-02","th":"https://i.ytimg.com/vi/7jCEreOrBkw/maxresdefault.jpg","sh":false,"c":"android","b":"infinix","k":"unlock_tool","l":"en","g":["infinix","android","unlock_tool","android 11"],"p":true},
-{"id":"3Yz43fksbh4","t":"All Xiaomi MIUI 13 Android12 Frp Bypass | تخطي حساب جوجل بعد فورمات لجميع اجهزة شاومي","s":686,"d":"2022-05-09","th":"https://i.ytimg.com/vi/3Yz43fksbh4/maxresdefault.jpg","sh":false,"c":"android","b":"xiaomi","k":"frp_bypass","l":"ar","g":["xiaomi","android","frp_bypass","android 12"],"p":true},
-{"id":"dGHKHIcNkRg","t":"FRP Unlock 2022 - All SAMSUNG Devices [Android 11/12] Without Knox, No Alliance Shield-No Test Point","s":1312,"d":"2022-04-23","th":"https://i.ytimg.com/vi/dGHKHIcNkRg/hqdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass","android 10","android 11"],"p":true},
-{"id":"ubHhq-6zb4o","t":"Samsung A12 FRP Bypass Android 11/12  Without PC | New Method 2024","s":556,"d":"2022-03-10","th":"https://i.ytimg.com/vi/ubHhq-6zb4o/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass","android 11","android 13","no pc"],"p":true},
-{"id":"wsgWI4zB4Qg","t":"Samsung A71 (A715f) Frp bypass done 100% android 11 U6 binary | 2022 | TECH City","s":647,"d":"2022-02-26","th":"https://i.ytimg.com/vi/wsgWI4zB4Qg/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass","android 11"],"p":true},
-{"id":"BocNQSOL9yw","t":"تخطي حساب جوجل هواوي Y 9 prime 2019 بدون كمبيوتر ثغرة شغالة 100%  Frp Huawei y 9 prime 2019 2021","s":664,"d":"2021-11-26","th":"https://i.ytimg.com/vi/BocNQSOL9yw/hqdefault.jpg","sh":false,"c":"android","b":"huawei","k":"frp_bypass","l":"ar","g":["huawei","android","frp_bypass","no pc"],"p":true},
-{"id":"AzP1aWfz6mQ","t":"ثغرة جديدة لحذف حساب جوجل اخر حماية samsung frp bypass android 11 - 2021","s":782,"d":"2021-09-14","th":"https://i.ytimg.com/vi/AzP1aWfz6mQ/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"ar","g":["samsung","android","frp_bypass","android 11"],"p":true},
-{"id":"ExIp7SKSbB0","t":"تخطى حساب جوجل هواوى واى 9 اس اندرويد 10 | FRP Huawei Y9S STK-L21 Android 10 C185 Downgrade","s":1450,"d":"2021-04-03","th":"https://i.ytimg.com/vi/ExIp7SKSbB0/hqdefault.jpg","sh":false,"c":"android","b":"huawei","k":"frp_bypass","l":"ar","g":["huawei","android","frp_bypass","android 10"],"p":true},
-{"id":"oG880e8iQV4","t":"REMOVE ALL HUAWEI ID ANDROID 10 EMUI 10 MATE 30 PRO P30 MATE 30 DONE HOW  FIX LAST SECURITY BYPASS","s":972,"d":"2020-03-14","th":"https://i.ytimg.com/vi/oG880e8iQV4/hqdefault.jpg","sh":false,"c":"android","b":"huawei","k":"account_lock","l":"en","g":["huawei","android","account_lock","android 10"],"p":true},
-{"id":"OP_tOCkpBZg","t":"a10 a10s a20 a20s a30 a30s a50 a50s a70 a70s frp","s":686,"d":"2020-03-02","th":"https://i.ytimg.com/vi/OP_tOCkpBZg/hqdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass"],"p":true},
-{"id":"4R-PQpjmZOQ","t":"Bypass FRP Samsung S10e & S10 & S10 Plus | U4 Android 10","s":365,"d":"2020-02-23","th":"https://i.ytimg.com/vi/4R-PQpjmZOQ/hqdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass","android 10"],"p":true},
-{"id":"e5tigwDkzGY","t":"Huawei Y5 2019 ( AMN-LX9, L29, LX2, LX3 ) حذف جوجل اكونت FRP Bypass EMUI 9.1.0 _Done _100%","s":457,"d":"2020-01-11","th":"https://i.ytimg.com/vi/e5tigwDkzGY/maxresdefault.jpg","sh":false,"c":"android","b":"huawei","k":"frp_bypass","l":"ar","g":["huawei","android","frp_bypass","android 9.0"],"p":true},
-{"id":"VL4FdfEtDnA","t":"Bypass FRP Google Account Huawei Emui 9.1 without PC method Safe Mode","s":304,"d":"2019-08-21","th":"https://i.ytimg.com/vi/VL4FdfEtDnA/hqdefault.jpg","sh":false,"c":"android","b":"huawei","k":"frp_bypass","l":"en","g":["huawei","android","frp_bypass","no pc"],"p":true},
-{"id":"3qMaOF-GqdU","t":"REMOVE HUAWEI ID MATE 20X EVR-AL00 NEW METODE 2019","s":248,"d":"2019-06-19","th":"https://i.ytimg.com/vi/3qMaOF-GqdU/hqdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass"],"p":true},
-{"id":"iaD1XOiIkvw","t":"Google FRP bypass on | HUAWEI Y9 2019-Security Patch: Feb2019| تخطي حساب جوجل بعد الفورمات على جهاز","s":615,"d":"2019-04-14","th":"https://i.ytimg.com/vi/iaD1XOiIkvw/maxresdefault.jpg","sh":false,"c":"android","b":"huawei","k":"frp_bypass","l":"ar","g":["huawei","android","frp_bypass","android 8.1"],"p":true},
-{"id":"Zv7Ztgu_Ess","t":"Bypass Huawei Y5 prime o Y5 2018 o como quitar cuenta google Y5 2018","s":911,"d":"2018-11-06","th":"https://i.ytimg.com/vi/Zv7Ztgu_Ess/hqdefault.jpg","sh":false,"c":"android","b":"huawei","k":"account_lock","l":"es","g":["huawei","android","account_lock"],"p":true},
-{"id":"cMzE4ZWEGdY","t":"Huawei Mate 10 Lite (RNE-L21) Android 8.0.0 FRP/Google Bypass | RNE-L21 8.0.0.332 (C185) Method 2","s":645,"d":"2018-11-05","th":"https://i.ytimg.com/vi/cMzE4ZWEGdY/maxresdefault.jpg","sh":false,"c":"android","b":"huawei","k":"frp_bypass","l":"en","g":["huawei","android","frp_bypass","android 8.0"],"p":true},
-{"id":"d3fYXiMRYC8","t":"SAMSUNG S8 Plus SM-G955F 8.0 FRP Unlock GOOGLE ACCOUNT REMOVE","s":417,"d":"2018-06-07","th":"https://i.ytimg.com/vi/d3fYXiMRYC8/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass"],"p":true},
-{"id":"Q5kuNmiEDM0","t":"Bypass Google Account Samsung Android  7.x.x All Samsunsg phones Update  2017","s":973,"d":"2017-08-03","th":"https://i.ytimg.com/vi/Q5kuNmiEDM0/hqdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass","android 7"],"p":true},
-{"id":"UhKxZWz27qg","t":"Bypass Google Account Sony Xperia Android 7.0 Nougat Remove FRP","s":721,"d":"2017-06-24","th":"https://i.ytimg.com/vi/UhKxZWz27qg/maxresdefault.jpg","sh":false,"c":"android","b":"sony","k":"frp_bypass","l":"en","g":["sony","android","frp_bypass","android 7.0"],"p":true},
-{"id":"eQ1fmM32fy8","t":"تخطي كوكل اكونت اصدار 6 ومافوق","s":199,"d":"2017-03-18","th":"https://i.ytimg.com/vi/eQ1fmM32fy8/hqdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"ar","g":["samsung","android","frp_bypass"],"p":true},
-{"id":"p_X2Y23lVFY","t":"[EASY STEPS] Remove / Bypass Google Account (FRP) For Samsung Galaxy Device","s":529,"d":"2016-09-23","th":"https://i.ytimg.com/vi/p_X2Y23lVFY/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass"],"p":true},
-{"id":"aslfDwd0YwE","t":"ByPass Google Account For J7 / J5 6.0.1 and Rest FRP Marshmallow","s":566,"d":"2016-08-26","th":"https://i.ytimg.com/vi/aslfDwd0YwE/maxresdefault.jpg","sh":false,"c":"multi","b":"generic","k":"frp_bypass","l":"en","g":["generic","multi","frp_bypass"],"p":true},
-{"id":"McQbcCHN3b0","t":"July 2016 - Samsung Galaxy / S7 Edge FRP Bypass Google Lock Bypass (Clear Data Method)","s":801,"d":"2016-07-09","th":"https://i.ytimg.com/vi/McQbcCHN3b0/maxresdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass"],"p":true},
-{"id":"DvJFZOPFK2w","t":"SAMSUNG J320H AND J320F BYPASS GOOGLE ACOUNT 2016 REMOVE FRP","s":616,"d":"2016-06-25","th":"https://i.ytimg.com/vi/DvJFZOPFK2w/hqdefault.jpg","sh":false,"c":"android","b":"samsung","k":"frp_bypass","l":"en","g":["samsung","android","frp_bypass"],"p":true},
-{"id":"23fXAcnPUfE","t":"google verification lock remove(frp lock remove )","s":180,"d":"2016-01-30","th":"https://i.ytimg.com/vi/23fXAcnPUfE/maxresdefault.jpg","sh":false,"c":"multi","b":"generic","k":"frp_bypass","l":"en","g":["generic","multi","frp_bypass"],"p":true}
-];
+interface VulnerabilityApiItem {
+  id: string;
+  title: string;
+  durationSeconds?: number;
+  publishedOn?: string;
+  thumbnailUrl?: string;
+  isShort?: boolean;
+  category?: string;
+  brand?: string;
+  kind?: string;
+  lang?: string;
+  tags?: string[];
+  isPublished?: boolean;
+}
+
+function mapApiVideo(item: VulnerabilityApiItem): VulnerabilityVideo {
+  const id = String(item.id || '').trim();
+  const thumb = String(item.thumbnailUrl || '').trim();
+  return {
+    id,
+    t: String(item.title || ''),
+    s: Math.max(0, Math.floor(Number(item.durationSeconds || 0) || 0)),
+    d: String(item.publishedOn || ''),
+    th: thumb || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/maxresdefault.jpg`,
+    sh: Boolean(item.isShort),
+    c: String(item.category || 'multi'),
+    b: String(item.brand || 'generic'),
+    k: String(item.kind || 'frp_bypass'),
+    l: String(item.lang || 'ar'),
+    g: Array.isArray(item.tags) ? item.tags.map((tag) => String(tag || '')) : [],
+    p: item.isPublished !== false,
+  };
+}
+
+async function fetchPublishedVulnerabilities(
+  signal?: AbortSignal
+): Promise<VulnerabilityVideo[]> {
+  const res = await fetch(resolveApiUrl('/api/vulnerabilities'), {
+    method: 'GET',
+    credentials: 'include',
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error('تعذر تحميل مكتبة الثغرات');
+  }
+  const data = (await res.json()) as
+    | VulnerabilityApiItem[]
+    | { videos?: VulnerabilityApiItem[] };
+  const list = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.videos)
+      ? data.videos
+      : [];
+  return list.map(mapApiVideo).filter((v) => v.id && v.p === true);
+}
 
 type SortOption = 'newest' | 'oldest' | 'longest' | 'shortest' | 'alpha';
 
@@ -410,7 +411,7 @@ function getSafeThumbnailUrl(video: VulnerabilityVideo): string {
     return video.th;
   }
   const safeId = encodeURIComponent(video.id);
-  return `https://i.ytimg.com/vi/${safeId}/hqdefault.jpg`;
+  return `https://i.ytimg.com/vi/${safeId}/maxresdefault.jpg`;
 }
 
 function formatIsoDuration(seconds: number): string {
@@ -599,9 +600,31 @@ export function VulnerabilitiesHomeBlock({
 }: {
   onNavigate: (path: string) => void;
 }) {
+  const [videos, setVideos] = useState<VulnerabilityVideo[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPublishedVulnerabilities(controller.signal)
+      .then((list) => {
+        setVideos(list);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setVideos([]);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, []);
+
   const latestSix = useMemo(
-    () => VIDEOS.filter((v) => v.p === true && !v.sh).slice(0, 6),
-    []
+    () => videos.filter((v) => v.p === true && !v.sh).slice(0, 6),
+    [videos]
   );
 
   const handleOpenVideo = useCallback(
@@ -639,7 +662,16 @@ export function VulnerabilitiesHomeBlock({
         </button>
       </div>
 
-      {latestSix.length === 0 ? (
+      {loading ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-56 animate-pulse rounded-2xl border border-[#1e293b] bg-[#0D1324]/85"
+            />
+          ))}
+        </div>
+      ) : latestSix.length === 0 ? (
         <div className="rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-8 text-center">
           <p className="text-base font-bold text-white">
             مفيش فيديوهات منشورة حالياً
@@ -674,10 +706,30 @@ export function VulnerabilitiesPage({
 }) {
   const prefersReducedMotion = usePrefersReducedMotion();
 
-  const publishedVideos = useMemo(
-    () => VIDEOS.filter((v) => v.p === true),
-    []
-  );
+  const [publishedVideos, setPublishedVideos] = useState<VulnerabilityVideo[]>([]);
+  const [videosLoading, setVideosLoading] = useState<boolean>(true);
+  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setVideosLoading(true);
+    fetchPublishedVulnerabilities(controller.signal)
+      .then((list) => {
+        setPublishedVideos(list);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setPublishedVideos([]);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setVideosLoading(false);
+          setHasLoaded(true);
+        }
+      });
+    return () => controller.abort();
+  }, []);
 
   // Build filter options dynamically from the published data
   const dynamicFilterGroups = useMemo(() => {
@@ -758,22 +810,30 @@ export function VulnerabilitiesPage({
     return record;
   }, [dynamicFilterGroups]);
 
-  const initialUrlState = useMemo(
-    () =>
-      typeof window !== 'undefined'
-        ? parseStateFromSearch(window.location.search, allowedByGroup)
-        : { q: '', filters: EMPTY_FILTERS, sort: 'newest' as SortOption, videoId: null },
-    [allowedByGroup]
+  const rawInitialSearchRef = useRef<string>(
+    typeof window !== 'undefined' ? window.location.search : ''
   );
 
-  const [searchInput, setSearchInput] = useState<string>(initialUrlState.q);
-  const [debouncedSearch, setDebouncedSearch] = useState<string>(initialUrlState.q);
-  const [filters, setFilters] = useState<FilterState>(initialUrlState.filters);
-  const [sortBy, setSortBy] = useState<SortOption>(initialUrlState.sort);
+  const initialPrimitiveState = useMemo(() => {
+    const emptyAllowed: Record<FilterGroupKey, Set<string>> = {
+      c: new Set(),
+      b: new Set(),
+      k: new Set(),
+      t: new Set(),
+      l: new Set(),
+    };
+    return parseStateFromSearch(rawInitialSearchRef.current, emptyAllowed);
+  }, []);
+
+  const [searchInput, setSearchInput] = useState<string>(initialPrimitiveState.q);
+  const [debouncedSearch, setDebouncedSearch] = useState<string>(initialPrimitiveState.q);
+  const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
+  const [sortBy, setSortBy] = useState<SortOption>(initialPrimitiveState.sort);
   const [activeVideoId, setActiveVideoId] = useState<string | null>(
-    initialUrlState.videoId
+    initialPrimitiveState.videoId
   );
   const [noticeOpen, setNoticeOpen] = useState<boolean>(false);
+  const hydratedFiltersRef = useRef<boolean>(false);
 
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -787,6 +847,14 @@ export function VulnerabilitiesPage({
   const [gridVisible, setGridVisible] = useState<boolean>(prefersReducedMotion);
   const [statsCounted, setStatsCounted] = useState<boolean>(prefersReducedMotion);
   const [animatedTotal, setAnimatedTotal] = useState<number>(0);
+
+  // Hydrate filters from initial URL search once video options are loaded
+  useEffect(() => {
+    if (!hasLoaded || hydratedFiltersRef.current) return;
+    hydratedFiltersRef.current = true;
+    const parsed = parseStateFromSearch(rawInitialSearchRef.current, allowedByGroup);
+    setFilters(parsed.filters);
+  }, [hasLoaded, allowedByGroup]);
 
   // 120ms search debounce
   useEffect(() => {
@@ -813,9 +881,13 @@ export function VulnerabilitiesPage({
     return () => window.removeEventListener('popstate', onPopState);
   }, [allowedByGroup]);
 
-  // Sync non-modal state (search, filters, sort) into query string cleanly
+  // Sync non-modal state (search, filters, sort) into query string cleanly once loaded
   useEffect(() => {
-    if (typeof window === 'undefined' || window.location.pathname !== '/vulnerabilities') {
+    if (
+      !hasLoaded ||
+      typeof window === 'undefined' ||
+      window.location.pathname !== '/vulnerabilities'
+    ) {
       return;
     }
     const nextSearch = buildSearchString({
@@ -831,7 +903,7 @@ export function VulnerabilitiesPage({
         `/vulnerabilities${nextSearch}`
       );
     }
-  }, [debouncedSearch, filters, sortBy, activeVideoId]);
+  }, [hasLoaded, debouncedSearch, filters, sortBy, activeVideoId]);
 
   const queryTerms = useMemo(
     () => buildQueryTerms(debouncedSearch),
@@ -997,21 +1069,26 @@ export function VulnerabilitiesPage({
       name: 'الثغرات – مكتبة فيديوهات الثغرات وحماية الأجهزة',
       url: pageUrl,
       numberOfItems: publishedVideos.length,
-      itemListElement: publishedVideos.map((v, idx) => ({
-        '@type': 'ListItem',
-        position: idx + 1,
-        item: {
+      itemListElement: publishedVideos.map((v, idx) => {
+        const videoObj: Record<string, unknown> = {
           '@type': 'VideoObject',
           name: v.t,
           description: v.t,
           thumbnailUrl: getSafeThumbnailUrl(v),
           uploadDate: v.d,
-          duration: formatIsoDuration(v.s),
           embedUrl: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(
             v.id
           )}`,
-        },
-      })),
+        };
+        if (v.s > 0) {
+          videoObj.duration = formatIsoDuration(v.s);
+        }
+        return {
+          '@type': 'ListItem',
+          position: idx + 1,
+          item: videoObj,
+        };
+      }),
     };
 
     const breadcrumbList = {
@@ -1089,22 +1166,6 @@ export function VulnerabilitiesPage({
           if (entries.some((e) => e.isIntersecting)) {
             setStatsCounted(true);
             obs.disconnect();
-            const target = publishedVideos.length;
-            if (target === 0) {
-              setAnimatedTotal(0);
-              return;
-            }
-            const duration = 600;
-            const start = performance.now();
-            const tick = (now: number) => {
-              const progress = Math.min(1, (now - start) / duration);
-              const eased = 1 - Math.pow(1 - progress, 3);
-              setAnimatedTotal(Math.round(target * eased));
-              if (progress < 1) {
-                window.requestAnimationFrame(tick);
-              }
-            };
-            window.requestAnimationFrame(tick);
           }
         },
         { threshold: 0.1 }
@@ -1116,7 +1177,31 @@ export function VulnerabilitiesPage({
     return () => {
       for (const obs of observers) obs.disconnect();
     };
-  }, [prefersReducedMotion, publishedVideos.length, statsCounted]);
+  }, [prefersReducedMotion, statsCounted]);
+
+  useEffect(() => {
+    if (!statsCounted) return;
+    const target = publishedVideos.length;
+    if (prefersReducedMotion || target === 0) {
+      setAnimatedTotal(target);
+      return;
+    }
+    const duration = 600;
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setAnimatedTotal(Math.round(target * eased));
+      if (progress < 1) {
+        raf = window.requestAnimationFrame(tick);
+      }
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [statsCounted, publishedVideos.length, prefersReducedMotion]);
 
   // Slow parallax drift on hero CSS gradient backdrop (transforms only, IntersectionObserver-gated)
   useEffect(() => {
@@ -1465,7 +1550,16 @@ export function VulnerabilitiesPage({
 
       {/* Main Content: Grids or Empty State */}
       <div ref={gridContainerRef} className="pb-16 sm:pb-10">
-        {filteredAndSortedVideos.length === 0 ? (
+        {videosLoading ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-56 animate-pulse rounded-2xl border border-[#1e293b] bg-[#0D1324]/85"
+              />
+            ))}
+          </div>
+        ) : filteredAndSortedVideos.length === 0 ? (
           <div className="rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-8 text-center space-y-5 sm:p-12">
             <div className="space-y-2">
               <p className="text-lg font-extrabold text-white sm:text-xl">

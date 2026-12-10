@@ -1,3 +1,5 @@
+import { handleVulnerabilitiesApi } from './vulnerabilitiesD1';
+
 export interface D1Result<T = Record<string, unknown>> {
   results: T[];
   success: boolean;
@@ -365,6 +367,9 @@ export async function requirePermission(
       response: jsonResp({ error: 'يجب تسجيل الدخول أولاً' }, 401),
     };
   }
+  if (user.role === 'admin') {
+    return { ok: true };
+  }
   const perms = await permissionsFor(env.DB, user);
   if (!perms.has(permissionKey)) {
     return {
@@ -505,6 +510,11 @@ export async function handleAuthApi(
   request: Request,
   env?: AuthD1Env
 ): Promise<Response | null> {
+  const vulnResponse = await handleVulnerabilitiesApi(request, env);
+  if (vulnResponse) {
+    return vulnResponse;
+  }
+
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
