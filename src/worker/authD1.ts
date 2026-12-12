@@ -358,8 +358,8 @@ export async function permissionsFor(
   }
   if (user.role === 'staff') {
     const res = await db
-      .prepare('SELECT permission_key FROM user_permissions WHERE user_id = ?')
-      .bind(user.id)
+      .prepare('SELECT permission_key FROM user_permissions WHERE user_id = ? OR CAST(user_id AS TEXT) = ?')
+      .bind(user.id, String(user.id))
       .all<{ permission_key: string }>();
     return new Set((res.results || []).map((r) => r.permission_key));
   }
@@ -705,9 +705,9 @@ export async function handleAuthApi(
         adminRow.id !== null &&
         adminRow.id !== undefined &&
         String(adminRow.id).trim() !== ''
-          ? adminRow.id
+          ? String(adminRow.id).trim()
           : crypto.randomUUID();
-      const adminUserId = existingAdminId as unknown as number;
+      const adminUserId: string | number = existingAdminId;
 
       const adminEmail = normalizeEmail(adminRow.email);
       const passwordHash = await hashPassword(password);
@@ -853,7 +853,10 @@ export async function handleAuthApi(
       }
 
       const rawSessionUserId = userRow.id;
-      const sessionUserId = rawSessionUserId as unknown as number;
+      const sessionUserId: string | number =
+        typeof rawSessionUserId === 'number'
+          ? rawSessionUserId
+          : String(rawSessionUserId).trim();
       const userEmail = normalizeEmail(userRow.email) || email;
       const rawSessionToken = randomTokenBase64Url(32);
       const tokenHash = await sha256Hex(rawSessionToken);
@@ -877,7 +880,7 @@ export async function handleAuthApi(
             'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
           )
           .bind(
-            rawSessionUserId,
+            sessionUserId,
             tokenHash,
             expiresAtIso,
             nowIso,
@@ -890,7 +893,7 @@ export async function handleAuthApi(
           actorEmail: userEmail,
           action: 'auth.login',
           targetType: 'user',
-          targetId: String(rawSessionUserId),
+          targetId: String(sessionUserId),
           details: { role: userRow.role },
           ip,
           userAgent,
@@ -937,7 +940,7 @@ export async function handleAuthApi(
             'SELECT s.user_id, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? LIMIT 1'
           )
           .bind(tokenHash)
-          .first<{ user_id: number; email: string }>();
+          .first<{ user_id: string | number; email: string }>();
 
         const stmts: D1PreparedStatement[] = [
           db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(tokenHash),
@@ -985,7 +988,7 @@ export async function handleAuthApi(
           "SELECT id, email, name, role FROM users WHERE invite_token_hash = ? AND status = 'invited' AND invite_expires_at > ? LIMIT 1"
         )
         .bind(tokenHash, nowIso)
-        .first<{ id: number; email: string; name: string; role: UserRole }>();
+        .first<{ id: string | number | null; email: string; name: string; role: UserRole }>();
 
       if (!row) {
         return jsonResp(
@@ -1052,8 +1055,10 @@ export async function handleAuthApi(
       }
 
       const newUserId =
-        typeof invitedUser.id === 'string' && invitedUser.id.trim() !== ''
-          ? invitedUser.id.trim()
+        invitedUser.id !== null &&
+        invitedUser.id !== undefined &&
+        String(invitedUser.id).trim() !== ''
+          ? String(invitedUser.id).trim()
           : crypto.randomUUID();
       const sessionUserId: string | number = newUserId;
 
@@ -1129,426 +1134,467 @@ export async function handleAuthApi(
   }
 
   // Protected Admin/Staff Endpoints below
-  const authSession = await authenticateD1Session(request, env);
-  if (!authSession) {
-    return jsonResp({ error: 'يجب تسجيل الدخول للمتابعة' }, 401);
-  }
-  const actor = authSession.user;
-
-  // GET /api/admin/users
-  if (path === '/api/admin/users' && method === 'GET') {
-    const check = await requirePermission(env, actor, 'users.view');
-    if (check.ok === false) return check.response;
-
-    const totalPermsRow = await db
-      .prepare('SELECT COUNT(*) AS cnt FROM permissions')
-      .first<{ cnt: number }>();
-    const totalPermsCount = Number(totalPermsRow?.cnt || 0);
-
-    const rows = await db
-      .prepare(
-        `SELECT
-           u.id,
-           u.email,
-           u.name,
-           u.role,
-           u.status,
-           u.last_login_at,
-           u.created_at,
-           (SELECT COUNT(*) FROM user_permissions up WHERE up.user_id = u.id) AS granted_count
-         FROM users u
-         ORDER BY
-           CASE u.role WHEN 'admin' THEN 0 WHEN 'staff' THEN 1 ELSE 2 END,
-           u.id ASC`
-      )
-      .all<{
-        id: string | number;
-        email: string;
-        name: string;
-        role: UserRole;
-        status: UserStatus;
-        last_login_at: string | null;
-        created_at: string;
-        granted_count: number;
-      }>();
-
-    const usersList = (rows.results || []).map((u) => ({
-      id: u.id,
-      email: u.email,
-      name: u.name,
-      role: u.role,
-      status: u.status,
-      lastLoginAt: u.last_login_at,
-      createdAt: u.created_at,
-      permissionsCount:
-        u.role === 'admin'
-          ? totalPermsCount
-          : u.role === 'staff'
-            ? Number(u.granted_count || 0)
-            : 0,
-      totalPermissionsAvailable: totalPermsCount,
-    }));
-
-    return jsonResp({ users: usersList });
-  }
-
-  // POST /api/admin/users/invite
-  if (path === '/api/admin/users/invite' && method === 'POST') {
-    const check = await requirePermission(env, actor, 'users.invite');
-    if (check.ok === false) return check.response;
-
-    const body = await readJsonBody(request);
-    const email = normalizeEmail(body.email);
-    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
-
-    if (!isValidEmail(email)) {
-      return jsonResp({ error: 'يرجى إدخال بريد إلكتروني صحيح للموظف.' }, 400);
+  try {
+    const authSession = await authenticateD1Session(request, env);
+    if (!authSession) {
+      return jsonResp({ error: 'يجب تسجيل الدخول للمتابعة' }, 401);
     }
+    const actor = authSession.user;
 
-    const existing = await db
-      .prepare('SELECT id, status FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1')
-      .bind(email)
-      .first<{ id: string | number; status: UserStatus }>();
+    // GET /api/admin/users
+    if (path === '/api/admin/users' && method === 'GET') {
+      const check = await requirePermission(env, actor, 'users.view');
+      if (check.ok === false) return check.response;
 
-    if (existing) {
-      return jsonResp(
-        { error: 'هذا البريد الإلكتروني مسجل بالفعل في النظام.' },
-        409
-      );
-    }
+      const totalPermsRow = await db
+        .prepare('SELECT COUNT(*) AS cnt FROM permissions')
+        .first<{ cnt: number }>();
+      const totalPermsCount = Number(totalPermsRow?.cnt || 0);
 
-    const newUserId = crypto.randomUUID();
-    const inviteToken = randomTokenBase64Url(32);
-    const inviteTokenHash = await sha256Hex(inviteToken);
-    const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
-    const expiresAtIso = new Date(nowMs + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const displayName = name || email.split('@')[0];
-
-    await db.batch([
-      db
+      const rows = await db
         .prepare(
-          "INSERT INTO users (id, email, name, password_hash, role, status, invite_token_hash, invite_expires_at, created_at, updated_at) VALUES (?, ?, ?, '', 'staff', 'invited', ?, ?, ?, ?)"
+          `SELECT
+             u.id,
+             u.email,
+             u.name,
+             u.role,
+             u.status,
+             u.last_login_at,
+             u.created_at,
+             (SELECT COUNT(*) FROM user_permissions up WHERE up.user_id = u.id OR CAST(up.user_id AS TEXT) = CAST(u.id AS TEXT)) AS granted_count
+           FROM users u
+           ORDER BY
+             CASE u.role WHEN 'admin' THEN 0 WHEN 'staff' THEN 1 ELSE 2 END,
+             u.created_at DESC`
         )
-        .bind(newUserId, email, displayName, inviteTokenHash, expiresAtIso, nowIso, nowIso),
-      buildAuditStatement(db, {
-        actorUserId: actor.id,
-        actorEmail: actor.email,
-        action: 'user.invite',
-        targetType: 'user',
-        targetId: newUserId,
-        details: { email, role: 'staff', expiresAt: expiresAtIso },
-        ip: getClientIp(request),
-        userAgent: getUserAgent(request),
-        createdAt: nowIso,
-      }),
-    ]);
+        .all<{
+          id: string | number | null;
+          email: string;
+          name: string;
+          role: UserRole;
+          status: UserStatus;
+          last_login_at: string | null;
+          created_at: string;
+          granted_count: number;
+        }>();
 
-    return jsonResp(
-      {
-        ok: true,
-        user: {
-          id: newUserId,
-          email,
-          name: displayName,
-          role: 'staff',
-          status: 'invited',
+      const usersList = (rows.results || []).map((u) => ({
+        id: u.id ?? '',
+        email: u.email,
+        name: u.name,
+        role: u.role,
+        status: u.status,
+        lastLoginAt: u.last_login_at,
+        createdAt: u.created_at,
+        permissionsCount:
+          u.role === 'admin'
+            ? totalPermsCount
+            : u.role === 'staff'
+              ? Number(u.granted_count || 0)
+              : 0,
+        totalPermissionsAvailable: totalPermsCount,
+      }));
+
+      return jsonResp({ users: usersList });
+    }
+
+    // POST /api/admin/users/invite
+    if (path === '/api/admin/users/invite' && method === 'POST') {
+      const check = await requirePermission(env, actor, 'users.invite');
+      if (check.ok === false) return check.response;
+
+      const body = await readJsonBody(request);
+      const email = normalizeEmail(body.email);
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+
+      if (!isValidEmail(email)) {
+        return jsonResp({ error: 'يرجى إدخال بريد إلكتروني صحيح للموظف.' }, 400);
+      }
+
+      const existing = await db
+        .prepare('SELECT id, status FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1')
+        .bind(email)
+        .first<{ id: string | number | null; status: UserStatus }>();
+
+      if (existing) {
+        return jsonResp(
+          { error: 'هذا البريد الإلكتروني مسجل بالفعل في النظام.' },
+          409
+        );
+      }
+
+      const newUserId = crypto.randomUUID();
+      const inviteToken = randomTokenBase64Url(32);
+      const inviteTokenHash = await sha256Hex(inviteToken);
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const expiresAtIso = new Date(nowMs + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const displayName = name || email.split('@')[0];
+
+      await db.batch([
+        db
+          .prepare(
+            "INSERT INTO users (id, email, name, password_hash, role, status, invite_token_hash, invite_expires_at, created_at, updated_at) VALUES (?, ?, ?, '', 'staff', 'invited', ?, ?, ?, ?)"
+          )
+          .bind(newUserId, email, displayName, inviteTokenHash, expiresAtIso, nowIso, nowIso),
+        buildAuditStatement(db, {
+          actorUserId: actor.id,
+          actorEmail: actor.email,
+          action: 'user.invite',
+          targetType: 'user',
+          targetId: newUserId,
+          details: { email, role: 'staff', expiresAt: expiresAtIso },
+          ip: getClientIp(request),
+          userAgent: getUserAgent(request),
+          createdAt: nowIso,
+        }),
+      ]);
+
+      return jsonResp(
+        {
+          ok: true,
+          user: {
+            id: newUserId,
+            email,
+            name: displayName,
+            role: 'staff',
+            status: 'invited',
+          },
+          invitePath: `/login?invite=${inviteToken}`,
+          expiresAt: expiresAtIso,
         },
-        invitePath: `/login?invite=${inviteToken}`,
-        expiresAt: expiresAtIso,
-      },
-      201
-    );
-  }
-
-  // POST /api/admin/users/:id/disable
-  const disableMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/disable$/);
-  if (disableMatch && method === 'POST') {
-    const check = await requirePermission(env, actor, 'users.manage');
-    if (check.ok === false) return check.response;
-
-    const rawTargetId = decodeURIComponent(disableMatch[1]).trim();
-    if (!rawTargetId) {
-      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
-    }
-
-    const target = await db
-      .prepare(
-        'SELECT id, email, role, status FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
-      )
-      .bind(rawTargetId, rawTargetId)
-      .first<{ id: string | number; email: string; role: UserRole; status: UserStatus }>();
-
-    if (!target) {
-      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
-    }
-    if (String(target.id) === String(actor.id)) {
-      return jsonResp({ error: 'لا يمكنك تعطيل حسابك الحالي.' }, 400);
-    }
-
-    const nowIso = new Date().toISOString();
-    const ip = getClientIp(request);
-    const userAgent = getUserAgent(request);
-
-    await db.batch([
-      db
-        .prepare("UPDATE users SET status = 'disabled', updated_at = ? WHERE id = ?")
-        .bind(nowIso, target.id),
-      db
-        .prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
-        .bind(nowIso, target.id),
-      buildAuditStatement(db, {
-        actorUserId: actor.id,
-        actorEmail: actor.email,
-        action: 'user.disable',
-        targetType: 'user',
-        targetId: String(target.id),
-        details: { targetEmail: target.email, previousStatus: target.status },
-        ip,
-        userAgent,
-        createdAt: nowIso,
-      }),
-    ]);
-
-    return jsonResp({ ok: true, status: 'disabled' });
-  }
-
-  // POST /api/admin/users/:id/enable
-  const enableMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/enable$/);
-  if (enableMatch && method === 'POST') {
-    const check = await requirePermission(env, actor, 'users.manage');
-    if (check.ok === false) return check.response;
-
-    const rawTargetId = decodeURIComponent(enableMatch[1]).trim();
-    if (!rawTargetId) {
-      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
-    }
-
-    const target = await db
-      .prepare(
-        'SELECT id, email, role, status, password_hash FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
-      )
-      .bind(rawTargetId, rawTargetId)
-      .first<{
-        id: string | number;
-        email: string;
-        role: UserRole;
-        status: UserStatus;
-        password_hash: string;
-      }>();
-
-    if (!target) {
-      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
-    }
-    if (!target.password_hash) {
-      return jsonResp(
-        { error: 'هذا الحساب لم يقبل الدعوة أو يضبط كلمة المرور بعد.' },
-        400
+        201
       );
     }
 
-    const nowIso = new Date().toISOString();
-    const ip = getClientIp(request);
-    const userAgent = getUserAgent(request);
+    // POST /api/admin/users/:id/disable
+    const disableMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/disable$/);
+    if (disableMatch && method === 'POST') {
+      const check = await requirePermission(env, actor, 'users.manage');
+      if (check.ok === false) return check.response;
 
-    await db.batch([
-      db
-        .prepare("UPDATE users SET status = 'active', updated_at = ? WHERE id = ?")
-        .bind(nowIso, target.id),
-      buildAuditStatement(db, {
-        actorUserId: actor.id,
-        actorEmail: actor.email,
-        action: 'user.enable',
-        targetType: 'user',
-        targetId: String(target.id),
-        details: { targetEmail: target.email, previousStatus: target.status },
-        ip,
-        userAgent,
-        createdAt: nowIso,
-      }),
-    ]);
+      const rawTargetId = decodeURIComponent(disableMatch[1]).trim();
+      if (!rawTargetId) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
 
-    return jsonResp({ ok: true, status: 'active' });
-  }
-
-  // GET /api/admin/users/:id/permissions
-  const getPermsMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/permissions$/);
-  if (getPermsMatch && method === 'GET') {
-    const checkManage = await requirePermission(env, actor, 'permissions.manage');
-    if (checkManage.ok === false) {
-      const checkView = await requirePermission(env, actor, 'users.view');
-      if (checkView.ok === false) return checkManage.response;
-    }
-
-    const rawTargetId = decodeURIComponent(getPermsMatch[1]).trim();
-    if (!rawTargetId) {
-      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
-    }
-
-    const target = await db
-      .prepare(
-        'SELECT id, email, name, role, status FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
-      )
-      .bind(rawTargetId, rawTargetId)
-      .first<{
-        id: string | number;
-        email: string;
-        name: string;
-        role: UserRole;
-        status: UserStatus;
-      }>();
-
-    if (!target) {
-      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
-    }
-
-    const [allPermsRes, grantedRes] = await Promise.all([
-      db
+      const target = await db
         .prepare(
-          'SELECT key, group_ar, label_ar, description_ar, sort_order FROM permissions ORDER BY sort_order ASC, key ASC'
-        )
-        .all<PermissionMeta>(),
-      db
-        .prepare('SELECT permission_key FROM user_permissions WHERE user_id = ?')
-        .bind(target.id)
-        .all<{ permission_key: string }>(),
-    ]);
-
-    const grantedKeys =
-      target.role === 'admin'
-        ? (allPermsRes.results || []).map((p) => p.key)
-        : (grantedRes.results || []).map((r) => r.permission_key);
-
-    return jsonResp({
-      user: target,
-      permissions: allPermsRes.results || [],
-      grantedKeys,
-    });
-  }
-
-  // POST /api/admin/users/:id/permissions/toggle
-  const togglePermMatch = path.match(
-    /^\/api\/admin\/users\/([^/]+)\/permissions\/toggle$/
-  );
-  if (togglePermMatch && method === 'POST') {
-    const check = await requirePermission(env, actor, 'permissions.manage');
-    if (check.ok === false) return check.response;
-
-    const rawTargetId = decodeURIComponent(togglePermMatch[1]).trim();
-    if (!rawTargetId) {
-      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
-    }
-
-    const body = await readJsonBody(request);
-    const permissionKey = typeof body.key === 'string' ? body.key.trim() : '';
-    const grant = Boolean(body.grant);
-
-    if (!permissionKey) {
-      return jsonResp({ error: 'مفتاح الصلاحية مطلوب.' }, 400);
-    }
-
-    const [target, permExists] = await Promise.all([
-      db
-        .prepare(
-          'SELECT id, email, role FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
+          'SELECT id, email, role, status FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
         )
         .bind(rawTargetId, rawTargetId)
-        .first<{ id: string | number; email: string; role: UserRole }>(),
-      db
-        .prepare('SELECT key FROM permissions WHERE key = ? LIMIT 1')
-        .bind(permissionKey)
-        .first<{ key: string }>(),
-    ]);
+        .first<{ id: string | number | null; email: string; role: UserRole; status: UserStatus }>();
 
-    if (!target) {
-      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
-    }
-    if (!permExists) {
-      return jsonResp({ error: 'الصلاحية المطلوبة غير موجودة.' }, 404);
-    }
-    if (target.role !== 'staff') {
-      return jsonResp(
-        { error: 'تعديل الصلاحيات الفردية متاح لحسابات الموظفين (staff) فقط.' },
-        400
-      );
-    }
+      if (!target) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
+      if (target.id === null || target.id === undefined || String(target.id).trim() === '') {
+        return jsonResp(
+          { error: 'حساب المستخدم لا يملك معرّف UUID صالح في قاعدة البيانات.' },
+          409
+        );
+      }
+      if (String(target.id) === String(actor.id)) {
+        return jsonResp({ error: 'لا يمكنك تعطيل حسابك الحالي.' }, 400);
+      }
 
-    const nowIso = new Date().toISOString();
-    const ip = getClientIp(request);
-    const userAgent = getUserAgent(request);
+      const targetId = String(target.id).trim();
+      const nowIso = new Date().toISOString();
+      const ip = getClientIp(request);
+      const userAgent = getUserAgent(request);
 
-    if (grant) {
       await db.batch([
         db
-          .prepare(
-            'INSERT OR IGNORE INTO user_permissions (user_id, permission_key, granted_by, created_at) VALUES (?, ?, ?, ?)'
-          )
-          .bind(target.id, permissionKey, actor.id, nowIso),
+          .prepare("UPDATE users SET status = 'disabled', updated_at = ? WHERE id = ? OR CAST(id AS TEXT) = ?")
+          .bind(nowIso, target.id, targetId),
+        db
+          .prepare('UPDATE sessions SET revoked_at = ? WHERE (user_id = ? OR CAST(user_id AS TEXT) = ?) AND revoked_at IS NULL')
+          .bind(nowIso, target.id, targetId),
         buildAuditStatement(db, {
           actorUserId: actor.id,
           actorEmail: actor.email,
-          action: 'permission.grant',
+          action: 'user.disable',
           targetType: 'user',
-          targetId: String(target.id),
-          details: { targetEmail: target.email, permissionKey },
+          targetId,
+          details: { targetEmail: target.email, previousStatus: target.status },
           ip,
           userAgent,
           createdAt: nowIso,
         }),
       ]);
-    } else {
+
+      return jsonResp({ ok: true, status: 'disabled' });
+    }
+
+    // POST /api/admin/users/:id/enable
+    const enableMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/enable$/);
+    if (enableMatch && method === 'POST') {
+      const check = await requirePermission(env, actor, 'users.manage');
+      if (check.ok === false) return check.response;
+
+      const rawTargetId = decodeURIComponent(enableMatch[1]).trim();
+      if (!rawTargetId) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
+
+      const target = await db
+        .prepare(
+          'SELECT id, email, role, status, password_hash FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
+        )
+        .bind(rawTargetId, rawTargetId)
+        .first<{
+          id: string | number | null;
+          email: string;
+          role: UserRole;
+          status: UserStatus;
+          password_hash: string;
+        }>();
+
+      if (!target) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
+      if (target.id === null || target.id === undefined || String(target.id).trim() === '') {
+        return jsonResp(
+          { error: 'حساب المستخدم لا يملك معرّف UUID صالح في قاعدة البيانات.' },
+          409
+        );
+      }
+      if (!target.password_hash) {
+        return jsonResp(
+          { error: 'هذا الحساب لم يقبل الدعوة أو يضبط كلمة المرور بعد.' },
+          400
+        );
+      }
+
+      const targetId = String(target.id).trim();
+      const nowIso = new Date().toISOString();
+      const ip = getClientIp(request);
+      const userAgent = getUserAgent(request);
+
       await db.batch([
         db
-          .prepare(
-            'DELETE FROM user_permissions WHERE user_id = ? AND permission_key = ?'
-          )
-          .bind(target.id, permissionKey),
+          .prepare("UPDATE users SET status = 'active', updated_at = ? WHERE id = ? OR CAST(id AS TEXT) = ?")
+          .bind(nowIso, target.id, targetId),
         buildAuditStatement(db, {
           actorUserId: actor.id,
           actorEmail: actor.email,
-          action: 'permission.revoke',
+          action: 'user.enable',
           targetType: 'user',
-          targetId: String(target.id),
-          details: { targetEmail: target.email, permissionKey },
+          targetId,
+          details: { targetEmail: target.email, previousStatus: target.status },
           ip,
           userAgent,
           createdAt: nowIso,
         }),
       ]);
+
+      return jsonResp({ ok: true, status: 'active' });
     }
 
-    return jsonResp({ ok: true, key: permissionKey, granted: grant });
-  }
+    // GET /api/admin/users/:id/permissions
+    const getPermsMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/permissions$/);
+    if (getPermsMatch && method === 'GET') {
+      const checkManage = await requirePermission(env, actor, 'permissions.manage');
+      if (checkManage.ok === false) {
+        const checkView = await requirePermission(env, actor, 'users.view');
+        if (checkView.ok === false) return checkManage.response;
+      }
 
-  // GET /api/admin/audit
-  if (path === '/api/admin/audit' && method === 'GET') {
-    const check = await requirePermission(env, actor, 'audit.view');
-    if (check.ok === false) return check.response;
+      const rawTargetId = decodeURIComponent(getPermsMatch[1]).trim();
+      if (!rawTargetId) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
 
-    const actionFilter = (url.searchParams.get('action') || '').trim();
+      const target = await db
+        .prepare(
+          'SELECT id, email, name, role, status FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
+        )
+        .bind(rawTargetId, rawTargetId)
+        .first<{
+          id: string | number | null;
+          email: string;
+          name: string;
+          role: UserRole;
+          status: UserStatus;
+        }>();
 
-    const [logsRes, actionsRes] = await Promise.all([
-      actionFilter && actionFilter !== 'all'
-        ? db
+      if (!target) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
+
+      const targetIdStr = target.id !== null && target.id !== undefined ? String(target.id) : '';
+      const [allPermsRes, grantedRes] = await Promise.all([
+        db
+          .prepare(
+            'SELECT key, group_ar, label_ar, description_ar, sort_order FROM permissions ORDER BY sort_order ASC, key ASC'
+          )
+          .all<PermissionMeta>(),
+        targetIdStr
+          ? db
+              .prepare(
+                'SELECT permission_key FROM user_permissions WHERE user_id = ? OR CAST(user_id AS TEXT) = ?'
+              )
+              .bind(target.id, targetIdStr)
+              .all<{ permission_key: string }>()
+          : Promise.resolve({ results: [] as Array<{ permission_key: string }>, success: true }),
+      ]);
+
+      const grantedKeys =
+        target.role === 'admin'
+          ? (allPermsRes.results || []).map((p) => p.key)
+          : (grantedRes.results || []).map((r) => r.permission_key);
+
+      return jsonResp({
+        user: target,
+        permissions: allPermsRes.results || [],
+        grantedKeys,
+      });
+    }
+
+    // POST /api/admin/users/:id/permissions/toggle
+    const togglePermMatch = path.match(
+      /^\/api\/admin\/users\/([^/]+)\/permissions\/toggle$/
+    );
+    if (togglePermMatch && method === 'POST') {
+      const check = await requirePermission(env, actor, 'permissions.manage');
+      if (check.ok === false) return check.response;
+
+      const rawTargetId = decodeURIComponent(togglePermMatch[1]).trim();
+      if (!rawTargetId) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
+
+      const body = await readJsonBody(request);
+      const permissionKey = typeof body.key === 'string' ? body.key.trim() : '';
+      const grant =
+        typeof body.grant === 'boolean'
+          ? body.grant
+          : body.grant === 'true' || body.grant === 1
+            ? true
+            : body.grant === 'false' || body.grant === 0
+              ? false
+              : null;
+
+      if (!permissionKey) {
+        return jsonResp({ error: 'مفتاح الصلاحية مطلوب.' }, 400);
+      }
+      if (grant === null) {
+        return jsonResp({ error: 'قيمة grant مطلوبة (true أو false).' }, 400);
+      }
+
+      const [target, permExists] = await Promise.all([
+        db
+          .prepare(
+            'SELECT id, email, role FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
+          )
+          .bind(rawTargetId, rawTargetId)
+          .first<{ id: string | number | null; email: string; role: UserRole }>(),
+        db
+          .prepare('SELECT key FROM permissions WHERE key = ? LIMIT 1')
+          .bind(permissionKey)
+          .first<{ key: string }>(),
+      ]);
+
+      if (!target) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
+      if (target.id === null || target.id === undefined || String(target.id).trim() === '') {
+        return jsonResp(
+          { error: 'حساب المستخدم لا يملك معرّف UUID صالح في قاعدة البيانات.' },
+          409
+        );
+      }
+      if (!permExists) {
+        return jsonResp({ error: 'الصلاحية المطلوبة غير موجودة.' }, 404);
+      }
+      if (target.role !== 'staff') {
+        return jsonResp(
+          { error: 'تعديل الصلاحيات الفردية متاح لحسابات الموظفين (staff) فقط.' },
+          400
+        );
+      }
+
+      const targetUserId = String(target.id).trim();
+      const actorUserId = String(actor.id).trim();
+      const nowIso = new Date().toISOString();
+      const ip = getClientIp(request);
+      const userAgent = getUserAgent(request);
+
+      if (grant) {
+        await db.batch([
+          db
             .prepare(
-              'SELECT id, actor_user_id, actor_email, action, target_type, target_id, details, ip, user_agent, created_at FROM audit_log WHERE action = ? ORDER BY id DESC LIMIT 200'
+              'INSERT OR IGNORE INTO user_permissions (user_id, permission_key, granted_by, created_at) VALUES (?, ?, ?, ?)'
             )
-            .bind(actionFilter)
-            .all()
-        : db
+            .bind(targetUserId, permissionKey, actorUserId || null, nowIso),
+          buildAuditStatement(db, {
+            actorUserId: actorUserId || actor.id,
+            actorEmail: actor.email,
+            action: 'permission.grant',
+            targetType: 'user',
+            targetId: targetUserId,
+            details: { targetEmail: target.email, permissionKey },
+            ip,
+            userAgent,
+            createdAt: nowIso,
+          }),
+        ]);
+      } else {
+        await db.batch([
+          db
             .prepare(
-              'SELECT id, actor_user_id, actor_email, action, target_type, target_id, details, ip, user_agent, created_at FROM audit_log ORDER BY id DESC LIMIT 200'
+              'DELETE FROM user_permissions WHERE (user_id = ? OR CAST(user_id AS TEXT) = ?) AND permission_key = ?'
             )
-            .all(),
-      db
-        .prepare('SELECT DISTINCT action FROM audit_log ORDER BY action ASC')
-        .all<{ action: string }>(),
-    ]);
+            .bind(target.id, targetUserId, permissionKey),
+          buildAuditStatement(db, {
+            actorUserId: actorUserId || actor.id,
+            actorEmail: actor.email,
+            action: 'permission.revoke',
+            targetType: 'user',
+            targetId: targetUserId,
+            details: { targetEmail: target.email, permissionKey },
+            ip,
+            userAgent,
+            createdAt: nowIso,
+          }),
+        ]);
+      }
 
-    return jsonResp({
-      logs: logsRes.results || [],
-      actions: (actionsRes.results || []).map((a) => a.action),
-    });
+      return jsonResp({ ok: true, key: permissionKey, granted: grant });
+    }
+
+    // GET /api/admin/audit
+    if (path === '/api/admin/audit' && method === 'GET') {
+      const check = await requirePermission(env, actor, 'audit.view');
+      if (check.ok === false) return check.response;
+
+      const actionFilter = (url.searchParams.get('action') || '').trim();
+
+      const [logsRes, actionsRes] = await Promise.all([
+        actionFilter && actionFilter !== 'all'
+          ? db
+              .prepare(
+                'SELECT id, actor_user_id, actor_email, action, target_type, target_id, details, ip, user_agent, created_at FROM audit_log WHERE action = ? ORDER BY id DESC LIMIT 200'
+              )
+              .bind(actionFilter)
+              .all()
+          : db
+              .prepare(
+                'SELECT id, actor_user_id, actor_email, action, target_type, target_id, details, ip, user_agent, created_at FROM audit_log ORDER BY id DESC LIMIT 200'
+              )
+              .all(),
+        db
+          .prepare('SELECT DISTINCT action FROM audit_log ORDER BY action ASC')
+          .all<{ action: string }>(),
+      ]);
+
+      return jsonResp({
+        logs: logsRes.results || [],
+        actions: (actionsRes.results || []).map((a) => a.action),
+      });
+    }
+  } catch (e: unknown) {
+    return internalAuthErrorResponse(path, e);
   }
 
   return null;

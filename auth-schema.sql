@@ -1,7 +1,7 @@
 -- Soft Empire Cloudflare D1 Auth, RBAC, Sessions, Rate Limiting & Audit Schema
 
 CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT PRIMARY KEY NOT NULL,
   email TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL DEFAULT '',
@@ -27,9 +27,9 @@ CREATE TABLE IF NOT EXISTS permissions (
 );
 
 CREATE TABLE IF NOT EXISTS user_permissions (
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   permission_key TEXT NOT NULL REFERENCES permissions(key) ON DELETE CASCADE,
-  granted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  granted_by TEXT REFERENCES users(id) ON DELETE SET NULL,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   PRIMARY KEY (user_id, permission_key)
 );
@@ -38,7 +38,7 @@ CREATE INDEX IF NOT EXISTS idx_user_permissions_user ON user_permissions(user_id
 
 CREATE TABLE IF NOT EXISTS sessions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   token_hash TEXT NOT NULL UNIQUE,
   expires_at TEXT NOT NULL,
   revoked_at TEXT,
@@ -64,7 +64,7 @@ CREATE INDEX IF NOT EXISTS idx_login_attempts_ip_created ON login_attempts(ip, c
 
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  actor_user_id INTEGER,
+  actor_user_id TEXT,
   actor_email TEXT NOT NULL,
   action TEXT NOT NULL,
   target_type TEXT NOT NULL DEFAULT '',
@@ -136,5 +136,5 @@ INSERT OR IGNORE INTO permissions (key, group_ar, label_ar, description_ar, sort
   ('audit.view', 'الأمان والمراقبة', 'عرض سجل التدقيق', 'الاطلاع على آخر 200 حدث في سجل التدقيق الأمني', 110);
 
 -- Seed First Admin (must be activated via ADMIN_SETUP_TOKEN on /login)
-INSERT OR IGNORE INTO users (email, name, password_hash, role, status)
-VALUES ('admin@soft-empire.com', 'المدير العام', '', 'admin', 'invited');
+INSERT OR IGNORE INTO users (id, email, name, password_hash, role, status)
+VALUES ('00000000-0000-4000-8000-000000000001', 'admin@soft-empire.com', 'المدير العام', '', 'admin', 'invited');
