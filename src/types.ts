@@ -71,7 +71,7 @@ export interface ServerService {
 }
 
 export interface DbUser {
-  id: number;
+  id: string | number;
   uid: string;
   email: string;
   displayName: string;
@@ -497,7 +497,7 @@ export type AuthUserRole = 'admin' | 'staff' | 'user';
 export type AuthUserStatus = 'invited' | 'active' | 'disabled';
 
 export interface AuthSessionUser {
-  id: number;
+  id: string | number;
   email: string;
   name: string;
   role: AuthUserRole;
@@ -527,7 +527,7 @@ export interface PermissionMeta {
 }
 
 export interface AdminUserListItem {
-  id: number;
+  id: string | number;
   email: string;
   name: string;
   role: AuthUserRole;
@@ -540,7 +540,7 @@ export interface AdminUserListItem {
 
 export interface AuditLogItem {
   id: number;
-  actor_user_id: number | null;
+  actor_user_id: string | number | null;
   actor_email: string;
   action: string;
   target_type: string;
@@ -550,5 +550,28 @@ export interface AuditLogItem {
   user_agent: string;
   created_at: string;
 }
+
+export type MaintenanceSeverity = 'low' | 'medium' | 'high' | 'critical';
+export type MaintenanceStatus = 'draft' | 'published';
+
+export interface MaintenanceFaultItem {
+  id: string;
+  title: string;
+  slug: string;
+  summary: string;
+  description: string;
+  deviceType: string;
+  brand: string;
+  severity: MaintenanceSeverity;
+  videoUrl: string;
+  thumbnailUrl: string;
+  youtubeId: string | null;
+  isShort: boolean;
+  status: MaintenanceStatus;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 
 

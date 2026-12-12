@@ -1,4 +1,5 @@
 import { handleVulnerabilitiesApi } from './vulnerabilitiesD1';
+import { handleMaintenanceApi } from './maintenanceD1';
 
 export interface D1Result<T = Record<string, unknown>> {
   results: T[];
@@ -29,7 +30,7 @@ export type UserRole = 'admin' | 'staff' | 'user';
 export type UserStatus = 'invited' | 'active' | 'disabled';
 
 export interface AuthUserRecord {
-  id: number;
+  id: string | number;
   email: string;
   name: string;
   role: UserRole;
@@ -38,8 +39,23 @@ export interface AuthUserRecord {
 }
 
 export interface AuthenticatedSession {
-  sessionId: number;
+  sessionId: string | number;
   user: AuthUserRecord;
+}
+
+export function toNumericBridgeId(id: string | number): number {
+  if (typeof id === 'number' && Number.isFinite(id)) return id;
+  const str = String(id ?? '').trim();
+  if (/^\d+$/.test(str)) {
+    const n = Number(str);
+    if (Number.isSafeInteger(n)) return n;
+  }
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) % 2000000000 + 1000;
 }
 
 export interface PermissionMeta {
@@ -386,7 +402,7 @@ export async function requirePermission(
 export function buildAuditStatement(
   db: D1Database,
   params: {
-    actorUserId: number | null;
+    actorUserId: string | number | null;
     actorEmail: string;
     action: string;
     targetType: string;
@@ -420,7 +436,7 @@ export async function recordAuditLog(
   env: AuthD1Env | undefined,
   request: Request,
   params: {
-    actorUserId: number | null;
+    actorUserId: string | number | null;
     actorEmail: string;
     action: string;
     targetType: string;
@@ -470,11 +486,11 @@ export async function authenticateD1Session(
   )
     .bind(tokenHash, nowIso)
     .first<{
-      session_id: number;
+      session_id: string | number;
       expires_at: string;
       revoked_at: string | null;
       last_seen_at: string;
-      user_id: number;
+      user_id: string | number;
       email: string;
       name: string;
       role: UserRole;
@@ -524,6 +540,11 @@ export async function handleAuthApi(
     return vulnResponse;
   }
 
+  const maintenanceResponse = await handleMaintenanceApi(request, env);
+  if (maintenanceResponse) {
+    return maintenanceResponse;
+  }
+
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
@@ -532,7 +553,7 @@ export async function handleAuthApi(
   const isAdminUsersPath =
     path === '/api/admin/users' ||
     path === '/api/admin/users/invite' ||
-    /^\/api\/admin\/users\/\d+(\/(disable|enable|permissions|permissions\/toggle))?$/.test(path);
+    /^\/api\/admin\/users\/[^/]+(\/(disable|enable|permissions|permissions\/toggle))?$/.test(path);
   const isAdminAuditPath = path === '/api/admin/audit';
 
   if (!isAuthPath && !isAdminUsersPath && !isAdminAuditPath) {
@@ -1034,7 +1055,7 @@ export async function handleAuthApi(
         typeof invitedUser.id === 'string' && invitedUser.id.trim() !== ''
           ? invitedUser.id.trim()
           : crypto.randomUUID();
-      const sessionUserId = newUserId as unknown as number;
+      const sessionUserId: string | number = newUserId;
 
       const invitedEmail = normalizeEmail(invitedUser.email);
       const passwordHash = await hashPassword(password);
@@ -1141,7 +1162,7 @@ export async function handleAuthApi(
            u.id ASC`
       )
       .all<{
-        id: number;
+        id: string | number;
         email: string;
         name: string;
         role: UserRole;
@@ -1187,7 +1208,7 @@ export async function handleAuthApi(
     const existing = await db
       .prepare('SELECT id, status FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1')
       .bind(email)
-      .first<{ id: number; status: UserStatus }>();
+      .first<{ id: string | number; status: UserStatus }>();
 
     if (existing) {
       return jsonResp(
@@ -1196,6 +1217,7 @@ export async function handleAuthApi(
       );
     }
 
+    const newUserId = crypto.randomUUID();
     const inviteToken = randomTokenBase64Url(32);
     const inviteTokenHash = await sha256Hex(inviteToken);
     const nowMs = Date.now();
@@ -1203,36 +1225,30 @@ export async function handleAuthApi(
     const expiresAtIso = new Date(nowMs + 7 * 24 * 60 * 60 * 1000).toISOString();
     const displayName = name || email.split('@')[0];
 
-    const insertRes = await db
-      .prepare(
-        "INSERT INTO users (email, name, password_hash, role, status, invite_token_hash, invite_expires_at, created_at, updated_at) VALUES (?, ?, '', 'staff', 'invited', ?, ?, ?, ?)"
-      )
-      .bind(email, displayName, inviteTokenHash, expiresAtIso, nowIso, nowIso)
-      .run();
-
-    const newUserId = Number(insertRes.meta?.last_row_id || 0);
-    const inserted = newUserId
-      ? { id: newUserId }
-      : await db
-          .prepare('SELECT id FROM users WHERE email = ? LIMIT 1')
-          .bind(email)
-          .first<{ id: number }>();
-
-    const targetId = String(inserted?.id || '');
-    await recordAuditLog(env, request, {
-      actorUserId: actor.id,
-      actorEmail: actor.email,
-      action: 'user.invite',
-      targetType: 'user',
-      targetId,
-      details: { email, role: 'staff', expiresAt: expiresAtIso },
-    });
+    await db.batch([
+      db
+        .prepare(
+          "INSERT INTO users (id, email, name, password_hash, role, status, invite_token_hash, invite_expires_at, created_at, updated_at) VALUES (?, ?, ?, '', 'staff', 'invited', ?, ?, ?, ?)"
+        )
+        .bind(newUserId, email, displayName, inviteTokenHash, expiresAtIso, nowIso, nowIso),
+      buildAuditStatement(db, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        action: 'user.invite',
+        targetType: 'user',
+        targetId: newUserId,
+        details: { email, role: 'staff', expiresAt: expiresAtIso },
+        ip: getClientIp(request),
+        userAgent: getUserAgent(request),
+        createdAt: nowIso,
+      }),
+    ]);
 
     return jsonResp(
       {
         ok: true,
         user: {
-          id: inserted?.id || 0,
+          id: newUserId,
           email,
           name: displayName,
           role: 'staff',
@@ -1246,23 +1262,28 @@ export async function handleAuthApi(
   }
 
   // POST /api/admin/users/:id/disable
-  const disableMatch = path.match(/^\/api\/admin\/users\/(\d+)\/disable$/);
+  const disableMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/disable$/);
   if (disableMatch && method === 'POST') {
     const check = await requirePermission(env, actor, 'users.manage');
     if (check.ok === false) return check.response;
 
-    const targetId = Number(disableMatch[1]);
-    if (targetId === actor.id) {
-      return jsonResp({ error: 'لا يمكنك تعطيل حسابك الحالي.' }, 400);
+    const rawTargetId = decodeURIComponent(disableMatch[1]).trim();
+    if (!rawTargetId) {
+      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
     }
 
     const target = await db
-      .prepare('SELECT id, email, role, status FROM users WHERE id = ? LIMIT 1')
-      .bind(targetId)
-      .first<{ id: number; email: string; role: UserRole; status: UserStatus }>();
+      .prepare(
+        'SELECT id, email, role, status FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
+      )
+      .bind(rawTargetId, rawTargetId)
+      .first<{ id: string | number; email: string; role: UserRole; status: UserStatus }>();
 
     if (!target) {
       return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+    }
+    if (String(target.id) === String(actor.id)) {
+      return jsonResp({ error: 'لا يمكنك تعطيل حسابك الحالي.' }, 400);
     }
 
     const nowIso = new Date().toISOString();
@@ -1272,16 +1293,16 @@ export async function handleAuthApi(
     await db.batch([
       db
         .prepare("UPDATE users SET status = 'disabled', updated_at = ? WHERE id = ?")
-        .bind(nowIso, targetId),
+        .bind(nowIso, target.id),
       db
         .prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL')
-        .bind(nowIso, targetId),
+        .bind(nowIso, target.id),
       buildAuditStatement(db, {
         actorUserId: actor.id,
         actorEmail: actor.email,
         action: 'user.disable',
         targetType: 'user',
-        targetId: String(targetId),
+        targetId: String(target.id),
         details: { targetEmail: target.email, previousStatus: target.status },
         ip,
         userAgent,
@@ -1293,17 +1314,23 @@ export async function handleAuthApi(
   }
 
   // POST /api/admin/users/:id/enable
-  const enableMatch = path.match(/^\/api\/admin\/users\/(\d+)\/enable$/);
+  const enableMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/enable$/);
   if (enableMatch && method === 'POST') {
     const check = await requirePermission(env, actor, 'users.manage');
     if (check.ok === false) return check.response;
 
-    const targetId = Number(enableMatch[1]);
+    const rawTargetId = decodeURIComponent(enableMatch[1]).trim();
+    if (!rawTargetId) {
+      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+    }
+
     const target = await db
-      .prepare('SELECT id, email, role, status, password_hash FROM users WHERE id = ? LIMIT 1')
-      .bind(targetId)
+      .prepare(
+        'SELECT id, email, role, status, password_hash FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
+      )
+      .bind(rawTargetId, rawTargetId)
       .first<{
-        id: number;
+        id: string | number;
         email: string;
         role: UserRole;
         status: UserStatus;
@@ -1327,13 +1354,13 @@ export async function handleAuthApi(
     await db.batch([
       db
         .prepare("UPDATE users SET status = 'active', updated_at = ? WHERE id = ?")
-        .bind(nowIso, targetId),
+        .bind(nowIso, target.id),
       buildAuditStatement(db, {
         actorUserId: actor.id,
         actorEmail: actor.email,
         action: 'user.enable',
         targetType: 'user',
-        targetId: String(targetId),
+        targetId: String(target.id),
         details: { targetEmail: target.email, previousStatus: target.status },
         ip,
         userAgent,
@@ -1345,7 +1372,7 @@ export async function handleAuthApi(
   }
 
   // GET /api/admin/users/:id/permissions
-  const getPermsMatch = path.match(/^\/api\/admin\/users\/(\d+)\/permissions$/);
+  const getPermsMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/permissions$/);
   if (getPermsMatch && method === 'GET') {
     const checkManage = await requirePermission(env, actor, 'permissions.manage');
     if (checkManage.ok === false) {
@@ -1353,12 +1380,18 @@ export async function handleAuthApi(
       if (checkView.ok === false) return checkManage.response;
     }
 
-    const targetId = Number(getPermsMatch[1]);
+    const rawTargetId = decodeURIComponent(getPermsMatch[1]).trim();
+    if (!rawTargetId) {
+      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+    }
+
     const target = await db
-      .prepare('SELECT id, email, name, role, status FROM users WHERE id = ? LIMIT 1')
-      .bind(targetId)
+      .prepare(
+        'SELECT id, email, name, role, status FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
+      )
+      .bind(rawTargetId, rawTargetId)
       .first<{
-        id: number;
+        id: string | number;
         email: string;
         name: string;
         role: UserRole;
@@ -1377,7 +1410,7 @@ export async function handleAuthApi(
         .all<PermissionMeta>(),
       db
         .prepare('SELECT permission_key FROM user_permissions WHERE user_id = ?')
-        .bind(targetId)
+        .bind(target.id)
         .all<{ permission_key: string }>(),
     ]);
 
@@ -1395,13 +1428,17 @@ export async function handleAuthApi(
 
   // POST /api/admin/users/:id/permissions/toggle
   const togglePermMatch = path.match(
-    /^\/api\/admin\/users\/(\d+)\/permissions\/toggle$/
+    /^\/api\/admin\/users\/([^/]+)\/permissions\/toggle$/
   );
   if (togglePermMatch && method === 'POST') {
     const check = await requirePermission(env, actor, 'permissions.manage');
     if (check.ok === false) return check.response;
 
-    const targetId = Number(togglePermMatch[1]);
+    const rawTargetId = decodeURIComponent(togglePermMatch[1]).trim();
+    if (!rawTargetId) {
+      return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+    }
+
     const body = await readJsonBody(request);
     const permissionKey = typeof body.key === 'string' ? body.key.trim() : '';
     const grant = Boolean(body.grant);
@@ -1412,9 +1449,11 @@ export async function handleAuthApi(
 
     const [target, permExists] = await Promise.all([
       db
-        .prepare('SELECT id, email, role FROM users WHERE id = ? LIMIT 1')
-        .bind(targetId)
-        .first<{ id: number; email: string; role: UserRole }>(),
+        .prepare(
+          'SELECT id, email, role FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
+        )
+        .bind(rawTargetId, rawTargetId)
+        .first<{ id: string | number; email: string; role: UserRole }>(),
       db
         .prepare('SELECT key FROM permissions WHERE key = ? LIMIT 1')
         .bind(permissionKey)
@@ -1444,13 +1483,13 @@ export async function handleAuthApi(
           .prepare(
             'INSERT OR IGNORE INTO user_permissions (user_id, permission_key, granted_by, created_at) VALUES (?, ?, ?, ?)'
           )
-          .bind(targetId, permissionKey, actor.id, nowIso),
+          .bind(target.id, permissionKey, actor.id, nowIso),
         buildAuditStatement(db, {
           actorUserId: actor.id,
           actorEmail: actor.email,
           action: 'permission.grant',
           targetType: 'user',
-          targetId: String(targetId),
+          targetId: String(target.id),
           details: { targetEmail: target.email, permissionKey },
           ip,
           userAgent,
@@ -1463,13 +1502,13 @@ export async function handleAuthApi(
           .prepare(
             'DELETE FROM user_permissions WHERE user_id = ? AND permission_key = ?'
           )
-          .bind(targetId, permissionKey),
+          .bind(target.id, permissionKey),
         buildAuditStatement(db, {
           actorUserId: actor.id,
           actorEmail: actor.email,
           action: 'permission.revoke',
           targetType: 'user',
-          targetId: String(targetId),
+          targetId: String(target.id),
           details: { targetEmail: target.email, permissionKey },
           ip,
           userAgent,

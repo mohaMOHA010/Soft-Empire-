@@ -95,13 +95,39 @@ JOIN users u ON u.id = up.user_id
 JOIN permissions p ON p.key = up.permission_key
 WHERE u.role = 'staff' AND u.status = 'active';
 
+CREATE TABLE IF NOT EXISTS maintenance_faults (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  summary TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  device_type TEXT NOT NULL DEFAULT 'mobile',
+  brand TEXT NOT NULL DEFAULT 'generic',
+  severity TEXT NOT NULL DEFAULT 'medium' CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+  video_url TEXT NOT NULL DEFAULT '',
+  thumbnail_url TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_maintenance_faults_slug ON maintenance_faults(slug);
+CREATE INDEX IF NOT EXISTS idx_maintenance_faults_status_updated ON maintenance_faults(status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_maintenance_faults_brand ON maintenance_faults(brand);
+CREATE INDEX IF NOT EXISTS idx_maintenance_faults_device_type ON maintenance_faults(device_type);
+CREATE INDEX IF NOT EXISTS idx_maintenance_faults_severity ON maintenance_faults(severity);
+
 -- Seed Permissions
 INSERT OR IGNORE INTO permissions (key, group_ar, label_ar, description_ar, sort_order) VALUES
   ('orders.view', 'الطلبات', 'عرض الطلبات', 'الاطلاع على طلبات الخدمات والزوار وتفاصيلها', 10),
   ('orders.edit', 'الطلبات', 'تعديل حالة الطلبات', 'تأكيد الدفع، تغيير حالة الطلب، أو رفضه مع السبب', 20),
   ('services.manage', 'المتجر والسيرفرات', 'إدارة الخدمات والأسعار', 'إضافة وتعديل وحذف أقسام وخدمات المتجر والسيرفرات', 30),
+  ('servers.manage', 'المتجر والسيرفرات', 'إدارة سيرفرات الكتالوج', 'إضافة وتعديل وحذف خدمات سيرفرات الماركات في الكتالوج', 35),
   ('courses.manage', 'المحتوى والأكاديمية', 'إدارة الكورسات والدروس', 'إضافة وتعديل وحذف الكورسات والدروس التعليمية', 40),
+  ('videos.manage', 'المحتوى والأكاديمية', 'إدارة فيديوهات الثغرات', 'إضافة وتعديل وحذف فيديوهات مكتبة الثغرات وحالة نشرها', 45),
   ('boardviews.manage', 'المخططات', 'إدارة المخططات (Boardviews)', 'إدارة الماركات والموديلات ولوحات البورد فيو', 50),
+  ('maintenance.manage', 'المحتوى والأكاديمية', 'إدارة أعطال الصيانة', 'إضافة وتعديل وحذف شروحات وفيديوهات أعطال الصيانة ونشرها', 55),
   ('messages.view', 'التواصل', 'عرض رسائل التواصل', 'الاطلاع على رسائل العملاء المرسلة من صفحة تواصل معنا', 60),
   ('users.view', 'المستخدمون والصلاحيات', 'عرض المستخدمين', 'الاطلاع على قائمة الحسابات وأدوارهم وآخر دخول', 70),
   ('users.invite', 'المستخدمون والصلاحيات', 'دعوة موظفين', 'إنشاء روابط دعوة لموظفين جدد', 80),

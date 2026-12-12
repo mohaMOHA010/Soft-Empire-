@@ -21,8 +21,10 @@ import {
   Sparkles,
   Unlock,
   Users,
+  Video,
   Wallet as WalletIcon,
   WifiOff,
+  Wrench,
   XCircle,
   ScrollText,
 } from 'lucide-react';
@@ -335,13 +337,35 @@ export function DashboardPage({
       });
     }
 
+    if (hasPermission('maintenance.manage')) {
+      staffCards.push({
+        id: 'maintenance',
+        title: 'إدارة الصيانة',
+        description: 'إضافة وتعديل ونشر شروحات وفيديوهات أعطال الصيانة.',
+        actionLabel: 'إدارة الصيانة',
+        path: '/admin/maintenance',
+        icon: Wrench,
+      });
+    }
+
+    if (hasPermission('videos.manage')) {
+      staffCards.push({
+        id: 'vulnerabilities',
+        title: 'فيديوهات الثغرات',
+        description: 'إدارة ونشر فيديوهات الثغرات وحماية الأجهزة.',
+        actionLabel: 'فتح فيديوهات الثغرات',
+        path: '/admin/vulnerabilities',
+        icon: Video,
+      });
+    }
+
     if (hasPermission('services.manage')) {
       staffCards.push({
         id: 'services',
-        title: 'إدارة خدمات المتجر والسيرفرات',
+        title: 'إدارة خدمات المتجر والأقسام',
         description: 'إدارة الخدمات والأسعار والأقسام في المتجر.',
-        actionLabel: user.role === 'admin' ? 'فتح لوحة الإدارة' : 'صلاحية مفعلة',
-        path: user.role === 'admin' ? '/admin' : null,
+        actionLabel: 'فتح خدمات المتجر',
+        path: '/admin/store_services',
         icon: Settings,
       });
     }
@@ -351,8 +375,8 @@ export function DashboardPage({
         id: 'courses',
         title: 'إدارة الكورسات والدروس',
         description: 'إضافة وتعديل الكورسات والدروس التعليمية.',
-        actionLabel: user.role === 'admin' ? 'فتح لوحة الإدارة' : 'صلاحية مفعلة',
-        path: user.role === 'admin' ? '/admin' : null,
+        actionLabel: 'فتح إدارة الكورسات',
+        path: '/admin/courses',
         icon: BookOpen,
       });
     }
@@ -361,23 +385,48 @@ export function DashboardPage({
       staffCards.push({
         id: 'boardviews',
         title: 'إدارة المخططات (Boardviews)',
-        description: 'رفع وتحديث ملفات المخططات والأقسام.',
-        actionLabel: user.role === 'admin' ? 'فتح لوحة الإدارة' : 'صلاحية مفعلة',
-        path: user.role === 'admin' ? '/admin' : null,
+        description: 'رفع وتحديث ملفات المخططات والأقسام والماركات.',
+        actionLabel: 'فتح إدارة المخططات',
+        path: '/admin/boardviews',
         icon: Cpu,
       });
     }
 
-    if (hasPermission('messages.view')) {
+    if (hasPermission('servers.manage')) {
+      staffCards.push({
+        id: 'servers',
+        title: 'سيرفرات الكتالوج',
+        description: 'إدارة خدمات السيرفرات حسب الماركة.',
+        actionLabel: 'فتح سيرفرات الكتالوج',
+        path: '/admin/servers',
+        icon: Sparkles,
+      });
+    }
+
+    if (hasPermission('users.manage') || hasPermission('messages.view')) {
       staffCards.push({
         id: 'messages',
         title: 'رسائل التواصل',
         description: 'استعراض رسائل العملاء الواردة من صفحة التواصل.',
-        actionLabel: user.role === 'admin' ? 'فتح لوحة الإدارة' : 'صلاحية مفعلة',
-        path: user.role === 'admin' ? '/admin' : null,
+        actionLabel: 'فتح الرسائل',
+        path: '/admin/messages',
         icon: MessageSquare,
       });
     }
+
+    const canAccessAdminPanel =
+      user.role === 'admin' ||
+      hasAnyPermission(
+        'orders.view',
+        'boardviews.manage',
+        'videos.manage',
+        'maintenance.manage',
+        'services.manage',
+        'courses.manage',
+        'servers.manage',
+        'users.manage',
+        'audit.view'
+      );
 
     return (
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 space-y-8">
@@ -400,14 +449,14 @@ export function DashboardPage({
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {user.role === 'admin' && (
+              {canAccessAdminPanel && (
                 <button
                   type="button"
                   onClick={() => onNavigate('/admin')}
                   className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2.5 text-sm font-bold text-cyan-200 hover:bg-cyan-500/25 transition-colors"
                 >
                   <Settings className="h-4 w-4" />
-                  <span>لوحة الإدارة الكاملة</span>
+                  <span>{user.role === 'admin' ? 'لوحة الإدارة الكاملة' : 'لوحة الإدارة'}</span>
                 </button>
               )}
               <button

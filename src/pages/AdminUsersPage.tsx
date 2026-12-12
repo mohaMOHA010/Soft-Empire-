@@ -46,7 +46,7 @@ export function AdminUsersPage({
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [createdInviteUrl, setCreatedInviteUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [togglingUserId, setTogglingUserId] = useState<number | null>(null);
+  const [togglingUserId, setTogglingUserId] = useState<string | number | null>(null);
 
   const canAccessPage = hasAnyPermission(
     'users.view',
@@ -54,6 +54,19 @@ export function AdminUsersPage({
     'users.manage',
     'permissions.manage'
   );
+  const canAccessAdminPanel =
+    user?.role === 'admin' ||
+    hasAnyPermission(
+      'orders.view',
+      'boardviews.manage',
+      'videos.manage',
+      'maintenance.manage',
+      'services.manage',
+      'courses.manage',
+      'servers.manage',
+      'users.manage',
+      'audit.view'
+    );
 
   useEffect(() => {
     applySeoMetadata({
@@ -127,10 +140,11 @@ export function AdminUsersPage({
   const handleToggleStatus = async (target: AdminUserListItem) => {
     if (togglingUserId !== null) return;
     setTogglingUserId(target.id);
+    const encodedId = encodeURIComponent(String(target.id));
     const endpoint =
       target.status === 'disabled'
-        ? `/api/admin/users/${target.id}/enable`
-        : `/api/admin/users/${target.id}/disable`;
+        ? `/api/admin/users/${encodedId}/enable`
+        : `/api/admin/users/${encodedId}/disable`;
     try {
       await apiRequest(endpoint, { method: 'POST', body: {} });
       showToast(
@@ -180,7 +194,7 @@ export function AdminUsersPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {user.role === 'admin' && (
+          {canAccessAdminPanel && (
             <button
               type="button"
               onClick={() => onNavigate('/admin')}
@@ -388,7 +402,11 @@ export function AdminUsersPage({
                 {item.role === 'staff' && hasPermission('permissions.manage') && (
                   <button
                     type="button"
-                    onClick={() => onNavigate(`/admin/users/${item.id}`)}
+                    onClick={() =>
+                      onNavigate(
+                        `/admin/users/${encodeURIComponent(String(item.id))}/permissions`
+                      )
+                    }
                     className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-1.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25"
                   >
                     <KeyRound className="h-3.5 w-3.5" />
@@ -397,11 +415,11 @@ export function AdminUsersPage({
                 )}
 
                 {hasPermission('users.manage') &&
-                  item.id !== user.id &&
+                  String(item.id) !== String(user.id) &&
                   item.status !== 'invited' && (
                     <button
                       type="button"
-                      disabled={togglingUserId === item.id}
+                      disabled={String(togglingUserId ?? '') === String(item.id)}
                       onClick={() => void handleToggleStatus(item)}
                       className={`cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3.5 py-1.5 text-xs font-bold disabled:opacity-50 ${
                         item.status === 'disabled'

@@ -414,6 +414,8 @@ async function startServer() {
       'services.manage',
       'boardviews.manage',
       'servers.manage',
+      'videos.manage',
+      'maintenance.manage',
       'users.manage',
       'messages.view'
     ),

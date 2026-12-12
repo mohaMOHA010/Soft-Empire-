@@ -3,7 +3,22 @@ import { useAuth } from '../context/AuthContext';
 import { BrandLogo } from './BrandLogo';
 
 export function Footer({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const { dbUser } = useAuth();
+  const { user, dbUser, hasAnyPermission } = useAuth();
+  const canAccessAdminPanel =
+    user?.role === 'admin' ||
+    dbUser?.role === 'admin' ||
+    (user?.role === 'staff' &&
+      hasAnyPermission(
+        'orders.view',
+        'boardviews.manage',
+        'videos.manage',
+        'maintenance.manage',
+        'services.manage',
+        'courses.manage',
+        'servers.manage',
+        'users.manage',
+        'audit.view'
+      ));
 
   return (
     <footer className="mt-24 border-t border-sky-400/15 bg-[#070A14]">
@@ -82,6 +97,15 @@ export function Footer({ onNavigate }: { onNavigate: (path: string) => void }) {
               <li>
                 <button
                   type="button"
+                  onClick={() => onNavigate('/maintenance')}
+                  className="cursor-pointer hover:text-amber-300 transition-colors"
+                >
+                  أعطال الصيانة والشروحات العملية
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
                   onClick={() => onNavigate('/servers')}
                   className="cursor-pointer hover:text-cyan-300 transition-colors"
                 >
@@ -124,7 +148,7 @@ export function Footer({ onNavigate }: { onNavigate: (path: string) => void }) {
                   تواصل معنا
                 </button>
               </li>
-              {dbUser?.role === 'admin' && (
+              {canAccessAdminPanel && (
                 <li>
                   <button
                     type="button"

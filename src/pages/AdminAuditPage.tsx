@@ -10,7 +10,7 @@ export function AdminAuditPage({
 }: {
   onNavigate: (path: string, options?: { replace?: boolean }) => void;
 }) {
-  const { user, loading: authLoading, hasPermission } = useAuth();
+  const { user, loading: authLoading, hasPermission, hasAnyPermission } = useAuth();
 
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
   const [actions, setActions] = useState<string[]>([]);
@@ -19,6 +19,19 @@ export function AdminAuditPage({
   const [error, setError] = useState<string | null>(null);
 
   const canViewAudit = hasPermission('audit.view');
+  const canAccessAdminPanel =
+    user?.role === 'admin' ||
+    hasAnyPermission(
+      'orders.view',
+      'boardviews.manage',
+      'videos.manage',
+      'maintenance.manage',
+      'services.manage',
+      'courses.manage',
+      'servers.manage',
+      'users.manage',
+      'audit.view'
+    );
 
   useEffect(() => {
     applySeoMetadata({
@@ -114,7 +127,7 @@ export function AdminAuditPage({
             <span>تحديث</span>
           </button>
 
-          {user.role === 'admin' && (
+          {canAccessAdminPanel && (
             <button
               type="button"
               onClick={() => onNavigate('/admin')}

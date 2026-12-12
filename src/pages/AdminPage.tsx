@@ -27,10 +27,12 @@ import {
 
 import { BoardviewsAdminSection } from '../components/admin/boardviews/BoardviewsAdminSection';
 import { VulnerabilitiesAdminSection } from '../components/admin/vulnerabilities/VulnerabilitiesAdminSection';
+import { MaintenanceAdminSection } from '../components/admin/maintenance/MaintenanceAdminSection';
 
 type AdminTab =
   | 'boardviews'
   | 'vulnerabilities'
+  | 'maintenance'
   | 'courses'
   | 'lessons'
   | 'brands'
@@ -45,6 +47,7 @@ const ADMIN_TAB_PERMISSIONS: Record<AdminTab, string> = {
   store_orders: 'orders.view',
   boardviews: 'boardviews.manage',
   vulnerabilities: 'videos.manage',
+  maintenance: 'maintenance.manage',
   store_services: 'services.manage',
   store_categories: 'services.manage',
   courses: 'courses.manage',
@@ -59,6 +62,7 @@ const ADMIN_TAB_ORDER: AdminTab[] = [
   'store_orders',
   'boardviews',
   'vulnerabilities',
+  'maintenance',
   'store_services',
   'store_categories',
   'courses',
@@ -699,6 +703,7 @@ export function AdminPage({
     { id: 'store_orders', label: `إدارة الطلبات (${storeOrders.length})` },
     { id: 'boardviews', label: 'إدارة المخططات (Boardviews)' },
     { id: 'vulnerabilities', label: 'فيديوهات الثغرات' },
+    { id: 'maintenance', label: 'إدارة الصيانة' },
     { id: 'store_services', label: `خدمات المتجر (${storeServices.length})` },
     { id: 'store_categories', label: `أقسام المتجر (${storeCategories.length})` },
     { id: 'courses', label: `الكورسات (${courses.length})` },
@@ -791,6 +796,11 @@ export function AdminPage({
       {/* VULNERABILITIES ADMIN SECTION */}
       {tab === 'vulnerabilities' && canAccessTab('vulnerabilities') && (
         <VulnerabilitiesAdminSection />
+      )}
+
+      {/* MAINTENANCE ADMIN SECTION */}
+      {tab === 'maintenance' && canAccessTab('maintenance') && (
+        <MaintenanceAdminSection onNavigate={onNavigate} />
       )}
 
       {/* STORE TAB A: ORDERS MANAGEMENT */}

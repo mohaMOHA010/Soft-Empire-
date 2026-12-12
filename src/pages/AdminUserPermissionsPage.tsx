@@ -29,16 +29,21 @@ export function AdminUserPermissionsPage({
     applySeoMetadata({
       title: 'صلاحيات الموظف – Soft Empire',
       description: 'تحديد ومنح وسحب صلاحيات الموظف بدقة.',
-      path: `/admin/users/${userId}`,
+      path: `/admin/users/${encodeURIComponent(userId)}/permissions`,
     });
   }, [userId]);
 
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      onNavigate(`/login?next=${encodeURIComponent(`/admin/users/${userId}`)}`, {
-        replace: true,
-      });
+      onNavigate(
+        `/login?next=${encodeURIComponent(
+          `/admin/users/${encodeURIComponent(userId)}/permissions`
+        )}`,
+        {
+          replace: true,
+        }
+      );
       return;
     }
     if (!canManage) {

@@ -22,6 +22,7 @@ export function AccountPage({
         'orders.view',
         'boardviews.manage',
         'videos.manage',
+        'maintenance.manage',
         'services.manage',
         'courses.manage',
         'servers.manage',

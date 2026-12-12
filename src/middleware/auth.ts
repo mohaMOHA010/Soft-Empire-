@@ -9,6 +9,7 @@ import {
   authenticateD1Session,
   recordAuditLog,
   requirePermission,
+  toNumericBridgeId,
   verifySameOrigin,
 } from '../worker/authD1.ts';
 
@@ -126,7 +127,7 @@ export const requireAuth = async (
       }
       req.d1User = d1Session.user;
       req.dbUser = {
-        id: d1Session.user.id,
+        id: toNumericBridgeId(d1Session.user.id),
         uid: `d1:${d1Session.user.id}`,
         email: d1Session.user.email,
         displayName: d1Session.user.name,
@@ -170,7 +171,7 @@ export const optionalAuth = async (
     if (d1Session) {
       req.d1User = d1Session.user;
       req.dbUser = {
-        id: d1Session.user.id,
+        id: toNumericBridgeId(d1Session.user.id),
         uid: `d1:${d1Session.user.id}`,
         email: d1Session.user.email,
         displayName: d1Session.user.name,

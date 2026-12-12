@@ -44,6 +44,7 @@ import {
   handleAuthApi,
   recordAuditLog,
   requirePermission,
+  toNumericBridgeId,
   verifySameOrigin,
 } from './authD1.ts';
 import {
@@ -558,6 +559,7 @@ function buildDynamicSitemapXml(origin: string): string {
     { loc: `${origin}/courses`, priority: '0.9', changefreq: 'weekly', lastmod: today },
     { loc: `${origin}/services`, priority: '0.9', changefreq: 'weekly', lastmod: today },
     { loc: `${origin}/vulnerabilities`, priority: '0.85', changefreq: 'weekly', lastmod: today },
+    { loc: `${origin}/maintenance`, priority: '0.85', changefreq: 'weekly', lastmod: today },
     { loc: `${origin}/servers`, priority: '0.8', changefreq: 'weekly', lastmod: today },
     { loc: `${origin}/boardviews`, priority: '0.95', changefreq: 'daily', lastmod: today },
     { loc: `${origin}/about`, priority: '0.6', changefreq: 'monthly' },
@@ -1565,7 +1567,7 @@ export async function handleStandaloneApi(
   let currentUser: VerifiedEdgeUser | null = null;
   if (d1User) {
     currentUser = getOrSyncEdgeUser({
-      id: d1User.id,
+      id: toNumericBridgeId(d1User.id),
       uid: `d1:${d1User.id}`,
       email: d1User.email,
       displayName: d1User.name,
@@ -2591,6 +2593,8 @@ export async function handleStandaloneApi(
         'services.manage',
         'boardviews.manage',
         'servers.manage',
+        'videos.manage',
+        'maintenance.manage',
         'users.manage',
         'messages.view',
       ]);

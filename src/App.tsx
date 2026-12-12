@@ -125,6 +125,16 @@ const VulnerabilitiesPage = lazy(() =>
     default: m.VulnerabilitiesPage,
   }))
 );
+const MaintenancePage = lazy(() =>
+  import('./pages/MaintenancePage').then((m) => ({
+    default: m.MaintenancePage,
+  }))
+);
+const MaintenanceDetailPage = lazy(() =>
+  import('./pages/MaintenanceDetailPage').then((m) => ({
+    default: m.MaintenanceDetailPage,
+  }))
+);
 
 function RouteLoadingFallback({ viewer = false }: { viewer?: boolean }) {
   return (
@@ -211,6 +221,30 @@ export default function App() {
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
           <VulnerabilitiesPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname === '/maintenance' || pathname === '/maintenance/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <MaintenancePage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname.startsWith('/maintenance/')) {
+      const slug = decodeURIComponent(
+        pathname.replace('/maintenance/', '').split('/')[0] || ''
+      );
+      if (slug) {
+        return (
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <MaintenanceDetailPage slug={slug} onNavigate={navigate} />
+          </Suspense>
+        );
+      }
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <MaintenancePage onNavigate={navigate} />
         </Suspense>
       );
     }
@@ -335,12 +369,14 @@ export default function App() {
         </Suspense>
       );
     }
-    const adminUserPermMatch = pathname.match(/^\/admin\/users\/(\d+)\/?$/);
+    const adminUserPermMatch = pathname.match(
+      /^\/admin\/users\/([^/]+?)(?:\/permissions)?\/?$/
+    );
     if (adminUserPermMatch) {
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
           <AdminUserPermissionsPage
-            userId={adminUserPermMatch[1]}
+            userId={decodeURIComponent(adminUserPermMatch[1])}
             onNavigate={navigate}
           />
         </Suspense>
@@ -369,7 +405,7 @@ export default function App() {
       );
     }
     const adminTabMatch = pathname.match(
-      /^\/admin\/(store_orders|boardviews|vulnerabilities|store_services|store_categories|courses|lessons|brands|servers|messages)\/?$/
+      /^\/admin\/(store_orders|boardviews|vulnerabilities|maintenance|store_services|store_categories|courses|lessons|brands|servers|messages)\/?$/
     );
     if (adminTabMatch) {
       return (
