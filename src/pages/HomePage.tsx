@@ -217,8 +217,6 @@ export function HomePage({ onNavigate }: HomePageProps) {
               <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-medium text-cyan-300">
                 <span>تدريب عملي وأونلاين</span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
-                <span>مصر (كفر الشيخ - دسوق) والشرق الأوسط</span>
-                <span aria-hidden="true" className="text-slate-600">·</span>
                 <span>شهادات ومناهج 2026</span>
               </div>
 
@@ -356,14 +354,6 @@ export function HomePage({ onNavigate }: HomePageProps) {
 
       {/* Our Services (خدماتنا) Section */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 border-b border-sky-400/10">
-        <div className="mb-8 overflow-hidden rounded-2xl border border-sky-400/15">
-          <ResponsiveBanner
-            desktopSrc="https://files.catbox.moe/prkrre.png"
-            mobileSrc="https://files.catbox.moe/verlsy.png"
-            alt="بنر قسم خدماتنا – خدمات السوفت وير وتفعيل الأدوات في Soft Empire"
-          />
-        </div>
-
         <div className="space-y-6 mb-8">
           <div className="space-y-2">
             <h2 className="text-2xl sm:text-4xl font-extrabold text-white">

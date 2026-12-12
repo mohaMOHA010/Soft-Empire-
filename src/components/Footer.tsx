@@ -175,16 +175,15 @@ export function Footer({ onNavigate }: { onNavigate: (path: string) => void }) {
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="h-4 w-4 text-cyan-400 shrink-0" />
-                <span dir="ltr">info@soft-empire.com</span>
+                <span dir="ltr">softe487@gmail.com</span>
               </li>
             </ul>
           </div>
         </div>
 
         <div className="mt-12 flex flex-col gap-3 border-t border-slate-800/80 pt-6 text-xs text-slate-500">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center justify-center text-center">
             <p>© {new Date().getFullYear()} Soft Empire - إمبراطورية السوفت. جميع الحقوق محفوظة.</p>
-            <p>مصر · السعودية · الإمارات · الأردن · الكويت</p>
           </div>
           <p className="text-center text-slate-400">
             المحتوى تعليمي لحماية جهازك، والملكية لأصحاب الفيديوهات على يوتيوب.
