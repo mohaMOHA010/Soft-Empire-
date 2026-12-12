@@ -506,6 +506,15 @@ export async function authenticateD1Session(
   };
 }
 
+function internalAuthErrorResponse(path: string, err: unknown): Response {
+  const requestId = crypto.randomUUID();
+  console.error(`[auth] ${path} failed (requestId=${requestId}):`, err);
+  return jsonResp(
+    { error: 'حصل خطأ غير متوقع، جرب تاني', requestId },
+    500
+  );
+}
+
 export async function handleAuthApi(
   request: Request,
   env?: AuthD1Env
@@ -607,11 +616,7 @@ export async function handleAuthApi(
         permissions: Array.from(perms),
       });
     } catch (e: unknown) {
-      const msg =
-        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
-          ? String((e as { message?: unknown }).message)
-          : String(e);
-      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
+      return internalAuthErrorResponse(path, e);
     }
   }
 
@@ -657,12 +662,11 @@ export async function handleAuthApi(
 
       const adminRow = await db
         .prepare(
-          "SELECT id, rowid AS row_id, email, role, status, password_hash FROM users WHERE LOWER(TRIM(email)) = ? AND role = 'admin' AND status = 'invited' LIMIT 1"
+          "SELECT id, email, role, status, password_hash FROM users WHERE LOWER(TRIM(email)) = ? AND role = 'admin' AND status = 'invited' LIMIT 1"
         )
         .bind(email)
         .first<{
-          id: number | null;
-          row_id: number;
+          id: string | number | null;
           email: string;
           role: string;
           status: string;
@@ -676,10 +680,13 @@ export async function handleAuthApi(
         );
       }
 
-      const adminUserId = adminRow.id ?? adminRow.row_id;
-      if (adminUserId === null || adminUserId === undefined) {
-        return jsonResp({ error: 'تعذر تحديد معرف حساب المدير.' }, 500);
-      }
+      const existingAdminId =
+        adminRow.id !== null &&
+        adminRow.id !== undefined &&
+        String(adminRow.id).trim() !== ''
+          ? adminRow.id
+          : crypto.randomUUID();
+      const adminUserId = existingAdminId as unknown as number;
 
       const adminEmail = normalizeEmail(adminRow.email);
       const passwordHash = await hashPassword(password);
@@ -690,15 +697,15 @@ export async function handleAuthApi(
       await db.batch([
         db
           .prepare(
-            "UPDATE users SET id = COALESCE(id, ?), password_hash = ?, status = 'active', updated_at = ? WHERE LOWER(TRIM(email)) = ? AND role = 'admin' AND status = 'invited'"
+            "UPDATE users SET id = ?, password_hash = ?, status = 'active', updated_at = ? WHERE LOWER(TRIM(email)) = ? AND role = 'admin' AND status = 'invited'"
           )
-          .bind(adminUserId, passwordHash, nowIso, adminEmail),
+          .bind(existingAdminId, passwordHash, nowIso, adminEmail),
         buildAuditStatement(db, {
           actorUserId: adminUserId,
           actorEmail: adminEmail,
           action: 'admin.activate',
           targetType: 'user',
-          targetId: String(adminUserId),
+          targetId: String(existingAdminId),
           details: { role: 'admin' },
           ip,
           userAgent,
@@ -711,11 +718,7 @@ export async function handleAuthApi(
         message: 'تم تفعيل حساب المدير الأول بنجاح. يمكنك تسجيل الدخول الآن.',
       });
     } catch (e: unknown) {
-      const msg =
-        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
-          ? String((e as { message?: unknown }).message)
-          : String(e);
-      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
+      return internalAuthErrorResponse(path, e);
     }
   }
 
@@ -790,12 +793,11 @@ export async function handleAuthApi(
 
       const userRow = await db
         .prepare(
-          'SELECT id, rowid AS row_id, email, name, password_hash, role, status FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1'
+          'SELECT id, email, name, password_hash, role, status FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1'
         )
         .bind(email)
         .first<{
-          id: number | null;
-          row_id: number;
+          id: string | number | null;
           email: string;
           name: string;
           password_hash: string;
@@ -818,14 +820,19 @@ export async function handleAuthApi(
         return jsonResp({ error: 'الإيميل أو الباسورد غير صح' }, 401);
       }
 
-      const sessionUserId = userRow.id ?? userRow.row_id;
-      if (sessionUserId === null || sessionUserId === undefined) {
+      if (
+        userRow.id === null ||
+        userRow.id === undefined ||
+        String(userRow.id).trim() === ''
+      ) {
         return jsonResp(
           { error: 'تعذر تحديد معرف المستخدم لإنشاء الجلسة.' },
           500
         );
       }
 
+      const rawSessionUserId = userRow.id;
+      const sessionUserId = rawSessionUserId as unknown as number;
       const userEmail = normalizeEmail(userRow.email) || email;
       const rawSessionToken = randomTokenBase64Url(32);
       const tokenHash = await sha256Hex(rawSessionToken);
@@ -841,15 +848,15 @@ export async function handleAuthApi(
           .bind(email, ip, nowIso),
         db
           .prepare(
-            'UPDATE users SET id = COALESCE(id, ?), last_login_at = ?, updated_at = ? WHERE LOWER(TRIM(email)) = ?'
+            'UPDATE users SET last_login_at = ?, updated_at = ? WHERE LOWER(TRIM(email)) = ?'
           )
-          .bind(sessionUserId, nowIso, nowIso, userEmail),
+          .bind(nowIso, nowIso, userEmail),
         db
           .prepare(
             'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
           )
           .bind(
-            sessionUserId,
+            rawSessionUserId,
             tokenHash,
             expiresAtIso,
             nowIso,
@@ -862,7 +869,7 @@ export async function handleAuthApi(
           actorEmail: userEmail,
           action: 'auth.login',
           targetType: 'user',
-          targetId: String(sessionUserId),
+          targetId: String(rawSessionUserId),
           details: { role: userRow.role },
           ip,
           userAgent,
@@ -889,11 +896,7 @@ export async function handleAuthApi(
         { 'Set-Cookie': buildSessionCookie(rawSessionToken) }
       );
     } catch (e: unknown) {
-      const msg =
-        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
-          ? String((e as { message?: unknown }).message)
-          : String(e);
-      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
+      return internalAuthErrorResponse(path, e);
     }
   }
 
@@ -942,11 +945,7 @@ export async function handleAuthApi(
         { 'Set-Cookie': buildClearSessionCookie() }
       );
     } catch (e: unknown) {
-      const msg =
-        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
-          ? String((e as { message?: unknown }).message)
-          : String(e);
-      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
+      return internalAuthErrorResponse(path, e);
     }
   }
 
@@ -981,11 +980,7 @@ export async function handleAuthApi(
         role: row.role,
       });
     } catch (e: unknown) {
-      const msg =
-        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
-          ? String((e as { message?: unknown }).message)
-          : String(e);
-      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
+      return internalAuthErrorResponse(path, e);
     }
   }
 
@@ -1018,12 +1013,11 @@ export async function handleAuthApi(
 
       const invitedUser = await db
         .prepare(
-          "SELECT id, rowid AS row_id, email, name, role FROM users WHERE invite_token_hash = ? AND status = 'invited' AND invite_expires_at > ? LIMIT 1"
+          "SELECT id, email, name, role FROM users WHERE invite_token_hash = ? AND status = 'invited' AND invite_expires_at > ? LIMIT 1"
         )
         .bind(inviteHash, nowIso)
         .first<{
-          id: number | null;
-          row_id: number;
+          id: string | null;
           email: string;
           name: string;
           role: UserRole;
@@ -1036,13 +1030,11 @@ export async function handleAuthApi(
         );
       }
 
-      const sessionUserId = invitedUser.id ?? invitedUser.row_id;
-      if (sessionUserId === null || sessionUserId === undefined) {
-        return jsonResp(
-          { error: 'تعذر تحديد معرف المستخدم لإنشاء الجلسة.' },
-          500
-        );
-      }
+      const newUserId =
+        typeof invitedUser.id === 'string' && invitedUser.id.trim() !== ''
+          ? invitedUser.id.trim()
+          : crypto.randomUUID();
+      const sessionUserId = newUserId as unknown as number;
 
       const invitedEmail = normalizeEmail(invitedUser.email);
       const passwordHash = await hashPassword(password);
@@ -1056,10 +1048,10 @@ export async function handleAuthApi(
       await db.batch([
         db
           .prepare(
-            "UPDATE users SET id = COALESCE(id, ?), password_hash = ?, name = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL, last_login_at = ?, updated_at = ? WHERE LOWER(TRIM(email)) = ? AND status = 'invited'"
+            "UPDATE users SET id = ?, password_hash = ?, name = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL, last_login_at = ?, updated_at = ? WHERE LOWER(TRIM(email)) = ? AND status = 'invited'"
           )
           .bind(
-            sessionUserId,
+            newUserId,
             passwordHash,
             finalName,
             nowIso,
@@ -1071,7 +1063,7 @@ export async function handleAuthApi(
             'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
           )
           .bind(
-            sessionUserId,
+            newUserId,
             sessionHash,
             expiresAtIso,
             nowIso,
@@ -1084,7 +1076,7 @@ export async function handleAuthApi(
           actorEmail: invitedEmail,
           action: 'auth.login',
           targetType: 'user',
-          targetId: String(sessionUserId),
+          targetId: newUserId,
           details: { via: 'invite_accept', role: invitedUser.role },
           ip,
           userAgent,
@@ -1111,11 +1103,7 @@ export async function handleAuthApi(
         { 'Set-Cookie': buildSessionCookie(rawSessionToken) }
       );
     } catch (e: unknown) {
-      const msg =
-        e && typeof e === 'object' && 'message' in e && (e as { message?: unknown }).message
-          ? String((e as { message?: unknown }).message)
-          : String(e);
-      return jsonResp({ error: 'DEBUG: ' + msg }, 500);
+      return internalAuthErrorResponse(path, e);
     }
   }
 
