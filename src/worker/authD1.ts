@@ -858,6 +858,7 @@ export async function handleAuthApi(
           ? rawSessionUserId
           : String(rawSessionUserId).trim();
       const userEmail = normalizeEmail(userRow.email) || email;
+      const sessionId = crypto.randomUUID();
       const rawSessionToken = randomTokenBase64Url(32);
       const tokenHash = await sha256Hex(rawSessionToken);
       const expiresAtIso = new Date(
@@ -877,9 +878,10 @@ export async function handleAuthApi(
           .bind(nowIso, nowIso, userEmail),
         db
           .prepare(
-            'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
+            'INSERT INTO sessions (id, user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)'
           )
           .bind(
+            sessionId,
             sessionUserId,
             tokenHash,
             expiresAtIso,
@@ -1065,6 +1067,7 @@ export async function handleAuthApi(
       const invitedEmail = normalizeEmail(invitedUser.email);
       const passwordHash = await hashPassword(password);
       const finalName = name || invitedUser.name || invitedEmail.split('@')[0];
+      const sessionId = crypto.randomUUID();
       const rawSessionToken = randomTokenBase64Url(32);
       const sessionHash = await sha256Hex(rawSessionToken);
       const expiresAtIso = new Date(
@@ -1086,9 +1089,10 @@ export async function handleAuthApi(
           ),
         db
           .prepare(
-            'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
+            'INSERT INTO sessions (id, user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)'
           )
           .bind(
+            sessionId,
             newUserId,
             sessionHash,
             expiresAtIso,
@@ -1432,11 +1436,14 @@ export async function handleAuthApi(
         targetIdStr
           ? db
               .prepare(
-                'SELECT permission_key FROM user_permissions WHERE user_id = ? OR CAST(user_id AS TEXT) = ?'
+                'SELECT permission_key, granted_at FROM user_permissions WHERE user_id = ? OR CAST(user_id AS TEXT) = ?'
               )
               .bind(target.id, targetIdStr)
-              .all<{ permission_key: string }>()
-          : Promise.resolve({ results: [] as Array<{ permission_key: string }>, success: true }),
+              .all<{ permission_key: string; granted_at: string | null }>()
+          : Promise.resolve({
+              results: [] as Array<{ permission_key: string; granted_at: string | null }>,
+              success: true,
+            }),
       ]);
 
       const grantedKeys =
@@ -1524,7 +1531,7 @@ export async function handleAuthApi(
         await db.batch([
           db
             .prepare(
-              'INSERT OR IGNORE INTO user_permissions (user_id, permission_key, granted_by, created_at) VALUES (?, ?, ?, ?)'
+              'INSERT OR IGNORE INTO user_permissions (user_id, permission_key, granted_by, granted_at) VALUES (?, ?, ?, ?)'
             )
             .bind(targetUserId, permissionKey, actorUserId || null, nowIso),
           buildAuditStatement(db, {
