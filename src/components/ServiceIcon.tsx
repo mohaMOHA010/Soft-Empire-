@@ -93,7 +93,7 @@ export const STORE_SECTION_CARDS = [
   },
   {
     slug: 'software-tools',
-    name: 'تفعيلات أدوات السوفت وير',
+    name: 'أدوات السوفت وير',
     description:
       'تفعيل اشتراكات UnlockTool و Chimera و Pandora وغيرها يومي وشهري وسنوي.',
     iconName: 'Terminal',
@@ -101,7 +101,7 @@ export const STORE_SECTION_CARDS = [
   },
   {
     slug: 'hardware-tools',
-    name: 'تفعيلات أدوات الهارد وير',
+    name: 'أدوات الهارد وير',
     description:
       'تفعيل مخططات Borneo و ZXW وبوكسات الذواكر ومبرمجات الشاشات.',
     iconName: 'Cpu',

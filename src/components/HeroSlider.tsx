@@ -12,14 +12,14 @@ interface HeroSlide {
 const HERO_SLIDES: HeroSlide[] = [
   {
     id: 1,
-    desktop: 'https://files.catbox.moe/jbyvb3.png',
-    mobile: 'https://files.catbox.moe/dgdj1r.png',
+    desktop: 'https://i.img402.dev/8qcdpvr3an.png',
+    mobile: 'https://i.img402.dev/sl129grf5r.png',
     alt: 'Soft Empire إمبراطورية السوفت – تدريب صيانة الموبايل والسوفت وير والسيرفرات',
   },
   {
     id: 2,
-    desktop: 'https://files.catbox.moe/v9ifqs.png',
-    mobile: 'https://files.catbox.moe/i6jrli.png',
+    desktop: 'https://i.img402.dev/h5sbhpbir9.png',
+    mobile: 'https://i.img402.dev/q0jmf3g3od.png',
     alt: 'خدمات السوفت وير وفك الشفرات وتفعيل الأدوات في Soft Empire',
   },
   {
@@ -30,8 +30,8 @@ const HERO_SLIDES: HeroSlide[] = [
   },
   {
     id: 4,
-    desktop: 'https://files.catbox.moe/10u986.png',
-    mobile: 'https://files.catbox.moe/aaque0.png',
+    desktop: 'https://i.img402.dev/mtp1y5a4ga.png',
+    mobile: 'https://i.img402.dev/u51bt4yh75.png',
     alt: 'مكتبة مخططات البورد فيو وتشخيص أعطال الهارد وير في Soft Empire',
   },
   {

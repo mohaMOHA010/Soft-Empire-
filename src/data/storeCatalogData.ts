@@ -61,7 +61,7 @@ export const STORE_CATEGORY_SEEDS: StoreCategorySeedItem[] = [
   },
   {
     slug: 'software-tools',
-    name: 'تفعيلات أدوات السوفت وير',
+    name: 'أدوات السوفت وير',
     description:
       'تفعيل اشتراكات وكريدت أقوى أدوات وبوكسات السوفت وير العالمية بشكل فوري (يومي / شهري / سنوي).',
     iconName: 'Terminal',
@@ -71,7 +71,7 @@ export const STORE_CATEGORY_SEEDS: StoreCategorySeedItem[] = [
   },
   {
     slug: 'hardware-tools',
-    name: 'تفعيلات أدوات الهارد وير',
+    name: 'أدوات الهارد وير',
     description:
       'تفعيل برامج المخططات الهندسية ومبرمجات الذواكر والشاشات والبطاريات لمراكز الصيانة الاحترافية.',
     iconName: 'Cpu',
