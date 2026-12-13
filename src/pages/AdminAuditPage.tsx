@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RefreshCw, ScrollText } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RefreshCw, ScrollText } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiRequest } from '../lib/api';
 import { applySeoMetadata } from '../lib/seo';
 import type { AuditLogItem } from '../types';
+
+const AUDIT_PAGE_LIMIT = 12;
 
 export function AdminAuditPage({
   onNavigate,
@@ -15,6 +17,9 @@ export function AdminAuditPage({
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
   const [actions, setActions] = useState<string[]>([]);
   const [actionFilter, setActionFilter] = useState<string>('all');
+  const [page, setPage] = useState<number>(1);
+  const [total, setTotal] = useState<number>(0);
+  const [totalPages, setTotalPages] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,21 +62,29 @@ export function AdminAuditPage({
     setLoading(true);
     setError(null);
     try {
-      const qs =
-        actionFilter && actionFilter !== 'all'
-          ? `?action=${encodeURIComponent(actionFilter)}`
-          : '';
-      const res = await apiRequest<{ logs: AuditLogItem[]; actions: string[] }>(
-        `/api/admin/audit${qs}`
-      );
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(AUDIT_PAGE_LIMIT),
+      });
+      if (actionFilter && actionFilter !== 'all') {
+        params.set('action', actionFilter);
+      }
+      const res = await apiRequest<{
+        logs: AuditLogItem[];
+        actions: string[];
+        total?: number;
+        totalPages?: number;
+      }>(`/api/admin/audit?${params.toString()}`);
       setLogs(res.logs || []);
       setActions(res.actions || []);
+      setTotal(Number(res.total ?? res.logs?.length ?? 0));
+      setTotalPages(Number(res.totalPages ?? 0));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تحميل سجل المراجعة');
     } finally {
       setLoading(false);
     }
-  }, [actionFilter, canViewAudit, user]);
+  }, [actionFilter, canViewAudit, page, user]);
 
   useEffect(() => {
     if (!authLoading && user && canViewAudit) {
@@ -96,7 +109,7 @@ export function AdminAuditPage({
             <span>الأمان والمراقبة</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
-            سجل المراجعة (آخر 200 إجراء)
+            سجل المراجعة ({total.toLocaleString('en-US')})
           </h1>
         </div>
 
@@ -107,7 +120,10 @@ export function AdminAuditPage({
           <select
             id="audit-action-filter"
             value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
+            onChange={(e) => {
+              setActionFilter(e.target.value);
+              setPage(1);
+            }}
             className="min-h-[40px] rounded-xl border border-sky-400/20 bg-[#0D1324] px-3 py-2 text-xs font-semibold text-white focus:border-[#2F6BFF] focus:outline-none"
           >
             <option value="all">كل الإجراءات</option>
@@ -204,6 +220,34 @@ export function AdminAuditPage({
               </div>
             </div>
           ))}
+
+          {totalPages > 1 && (
+            <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+                <span>السابق</span>
+              </button>
+
+              <span className="px-3 font-mono text-xs font-bold tabular-nums text-cyan-300">
+                {page} / {totalPages}
+              </span>
+
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <span>التالي</span>
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

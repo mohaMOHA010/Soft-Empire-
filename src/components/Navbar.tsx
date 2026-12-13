@@ -104,12 +104,15 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
           )
             .then((r) => (r.ok ? r.json() : { items: [] }))
             .catch(() => ({ items: [] })),
-          fetch(resolveApiUrl('/api/vulnerabilities'), {
-            credentials: 'include',
-            signal: controller.signal,
-          })
-            .then((r) => (r.ok ? r.json() : []))
-            .catch(() => []),
+          fetch(
+            resolveApiUrl(`/api/vulnerabilities?q=${encodeURIComponent(q)}&limit=4`),
+            {
+              credentials: 'include',
+              signal: controller.signal,
+            }
+          )
+            .then((r) => (r.ok ? r.json() : { videos: [] }))
+            .catch(() => ({ videos: [] })),
           fetch(resolveApiUrl('/api/courses'), {
             credentials: 'include',
             signal: controller.signal,
@@ -140,14 +143,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
           : Array.isArray(vulnRes?.videos)
             ? vulnRes.videos
             : [];
-        for (const v of vulnList
-          .filter(
-            (item: { title?: string; brand?: string; category?: string }) =>
-              String(item.title || '').toLowerCase().includes(normQ) ||
-              String(item.brand || '').toLowerCase().includes(normQ) ||
-              String(item.category || '').toLowerCase().includes(normQ)
-          )
-          .slice(0, 4)) {
+        for (const v of vulnList.slice(0, 4)) {
           results.push({
             id: `v-${v.id}`,
             section: 'الثغرات',

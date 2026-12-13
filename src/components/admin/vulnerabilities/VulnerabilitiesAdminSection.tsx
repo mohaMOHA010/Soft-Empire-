@@ -1,8 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, Edit3, Plus, Trash2, Video, X } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Edit3,
+  Plus,
+  Search,
+  Trash2,
+  Video,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { apiRequest } from '../../../lib/api';
+
+const ADMIN_PAGE_LIMIT = 12;
 
 interface AdminVulnerabilityVideo {
   id: string;
@@ -95,8 +107,15 @@ export function VulnerabilitiesAdminSection() {
   const { showToast } = useToast();
 
   const [videos, setVideos] = useState<AdminVulnerabilityVideo[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -109,15 +128,34 @@ export function VulnerabilitiesAdminSection() {
     useState<AdminVulnerabilityVideo | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setPage(1);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
   const loadVideos = useCallback(async () => {
     setLoading(true);
     try {
       const token = await getToken();
-      const res = await apiRequest<{ videos: AdminVulnerabilityVideo[] }>(
-        '/api/admin/vulnerabilities',
-        { token }
-      );
-      setVideos(Array.isArray(res?.videos) ? res.videos : []);
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(ADMIN_PAGE_LIMIT),
+      });
+      if (debouncedSearch.trim()) {
+        params.set('q', debouncedSearch.trim());
+      }
+      const res = await apiRequest<{
+        videos: AdminVulnerabilityVideo[];
+        total?: number;
+        totalPages?: number;
+      }>(`/api/admin/vulnerabilities?${params.toString()}`, { token });
+      const list = Array.isArray(res?.videos) ? res.videos : [];
+      setVideos(list);
+      setTotal(Number(res?.total ?? list.length));
+      setTotalPages(Number(res?.totalPages ?? 0));
       setError(null);
     } catch (err) {
       setError(
@@ -126,7 +164,7 @@ export function VulnerabilitiesAdminSection() {
     } finally {
       setLoading(false);
     }
-  }, [getToken]);
+  }, [debouncedSearch, getToken, page]);
 
   useEffect(() => {
     void loadVideos();
@@ -138,6 +176,7 @@ export function VulnerabilitiesAdminSection() {
     setExtraOptionsOpen(false);
     setIsShortTouched(false);
     setFormOpen(true);
+    setFormError(null);
     setError(null);
   };
 
@@ -160,6 +199,7 @@ export function VulnerabilitiesAdminSection() {
     setExtraOptionsOpen(false);
     setIsShortTouched(false);
     setFormOpen(true);
+    setFormError(null);
     setError(null);
   };
 
@@ -168,11 +208,13 @@ export function VulnerabilitiesAdminSection() {
     setExtraOptionsOpen(false);
     setIsShortTouched(false);
     setEditingId(null);
+    setFormError(null);
     setForm(createInitialFormState());
   };
 
   const handleYoutubeUrlChange = (value: string) => {
     const looksLikeShort = /\/shorts\//i.test(value);
+    setFormError(null);
     setForm((prev) => ({
       ...prev,
       youtubeUrl: value,
@@ -183,6 +225,7 @@ export function VulnerabilitiesAdminSection() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setFormError(null);
     setError(null);
     try {
       const token = await getToken();
@@ -192,7 +235,11 @@ export function VulnerabilitiesAdminSection() {
         .filter(Boolean);
 
       if (editingId) {
-        await apiRequest(`/api/admin/vulnerabilities/${encodeURIComponent(editingId)}`, {
+        const res = await apiRequest<{
+          ok: boolean;
+          previousId?: string;
+          video?: AdminVulnerabilityVideo | null;
+        }>(`/api/admin/vulnerabilities/${encodeURIComponent(editingId)}`, {
           method: 'PATCH',
           token,
           body: {
@@ -208,9 +255,21 @@ export function VulnerabilitiesAdminSection() {
             isPublished: form.isPublished,
           },
         });
+        if (res?.video) {
+          const updated = res.video;
+          const matchPrevId = res.previousId || editingId;
+          setVideos((prev) =>
+            prev.map((v) =>
+              v.id === matchPrevId || v.id === updated.id ? updated : v
+            )
+          );
+        }
         showToast('تم تحديث الفيديو بنجاح.', 'success');
       } else {
-        await apiRequest('/api/admin/vulnerabilities', {
+        const res = await apiRequest<{
+          ok: boolean;
+          video?: AdminVulnerabilityVideo | null;
+        }>('/api/admin/vulnerabilities', {
           method: 'POST',
           token,
           body: {
@@ -226,14 +285,27 @@ export function VulnerabilitiesAdminSection() {
             isPublished: form.isPublished,
           },
         });
+        if (res?.video) {
+          const created = res.video;
+          setVideos((prev) =>
+            [created, ...prev.filter((v) => v.id !== created.id)].slice(
+              0,
+              ADMIN_PAGE_LIMIT
+            )
+          );
+          setTotal((prevTotal) => {
+            const nextTotal = prevTotal + 1;
+            setTotalPages(Math.ceil(nextTotal / ADMIN_PAGE_LIMIT));
+            return nextTotal;
+          });
+        }
         showToast('تم إضافة الفيديو بنجاح.', 'success');
       }
 
       closeForm();
-      await loadVideos();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'تعذر حفظ الفيديو';
-      setError(msg);
+      setFormError(msg);
       showToast(msg, 'error');
     } finally {
       setSaving(false);
@@ -252,12 +324,23 @@ export function VulnerabilitiesAdminSection() {
           token,
         }
       );
+      const deletedId = confirmDeleteVideo.id;
       showToast('تم حذف الفيديو بنجاح.', 'success');
-      if (editingId === confirmDeleteVideo.id) {
+      if (editingId === deletedId) {
         closeForm();
       }
       setConfirmDeleteVideo(null);
-      await loadVideos();
+      const remainingOnPage = videos.filter((v) => v.id !== deletedId);
+      setVideos(remainingOnPage);
+      setTotal((prevTotal) => {
+        const nextTotal = Math.max(0, prevTotal - 1);
+        const nextPages = nextTotal === 0 ? 0 : Math.ceil(nextTotal / ADMIN_PAGE_LIMIT);
+        setTotalPages(nextPages);
+        if (remainingOnPage.length === 0 && page > 1) {
+          setPage((p) => Math.max(1, p - 1));
+        }
+        return nextTotal;
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'تعذر حذف الفيديو';
       setError(msg);
@@ -277,7 +360,7 @@ export function VulnerabilitiesAdminSection() {
           </div>
           <div>
             <h2 className="text-lg font-extrabold text-white">
-              إدارة فيديوهات الثغرات ({videos.length})
+              إدارة فيديوهات الثغرات ({total.toLocaleString('en-US')})
             </h2>
             <p className="text-xs text-slate-400">
               إضافة وتعديل وحذف فيديوهات مكتبة الثغرات وحالة نشرها
@@ -329,6 +412,15 @@ export function VulnerabilitiesAdminSection() {
               <X className="h-4 w-4" />
             </button>
           </div>
+
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm font-semibold text-rose-200"
+            >
+              {formError}
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-slate-300">
@@ -537,6 +629,19 @@ export function VulnerabilitiesAdminSection() {
         </form>
       )}
 
+      {/* Search Bar */}
+      <div className="relative">
+        <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          type="search"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder="ابحث بالعنوان أو الماركة أو معرف يوتيوب..."
+          aria-label="ابحث في فيديوهات الثغرات"
+          className="min-h-[44px] w-full rounded-xl border border-[#1e293b] bg-[#0D1324]/85 py-2.5 pr-10 pl-4 text-sm text-white placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none"
+        />
+      </div>
+
       {/* Videos Table */}
       <div className="glass-card rounded-2xl overflow-hidden">
         {loading ? (
@@ -545,7 +650,7 @@ export function VulnerabilitiesAdminSection() {
           </div>
         ) : videos.length === 0 ? (
           <div className="p-10 text-center text-slate-400">
-            لا توجد فيديوهات مضافة في مكتبة الثغرات حتى الآن.
+            لا توجد فيديوهات مطابقة حالياً.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -568,7 +673,7 @@ export function VulnerabilitiesAdminSection() {
                   >
                     <td className="px-4 py-3.5 max-w-md">
                       <div className="font-bold text-white line-clamp-2" dir="auto">
-                        {video.title}
+                        {video.title || video.id}
                       </div>
                       <div className="mt-0.5 text-[11px] font-mono text-slate-400" dir="ltr">
                         {video.id}
@@ -604,7 +709,7 @@ export function VulnerabilitiesAdminSection() {
                           type="button"
                           onClick={() => openEditForm(video)}
                           title="تعديل"
-                          aria-label={`تعديل ${video.title}`}
+                          aria-label={`تعديل ${video.title || video.id}`}
                           className="cursor-pointer rounded-lg border border-sky-400/20 p-2 text-sky-300 hover:border-sky-400/50"
                         >
                           <Edit3 className="h-4 w-4" />
@@ -613,7 +718,7 @@ export function VulnerabilitiesAdminSection() {
                           type="button"
                           onClick={() => setConfirmDeleteVideo(video)}
                           title="حذف"
-                          aria-label={`حذف ${video.title}`}
+                          aria-label={`حذف ${video.title || video.id}`}
                           className="cursor-pointer rounded-lg border border-rose-400/20 p-2 text-rose-300 hover:border-rose-400/50"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -627,6 +732,35 @@ export function VulnerabilitiesAdminSection() {
           </div>
         )}
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronRight className="h-4 w-4" />
+            <span>السابق</span>
+          </button>
+
+          <span className="px-3 font-mono text-xs font-bold tabular-nums text-cyan-300">
+            {page} / {totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <span>التالي</span>
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       {confirmDeleteVideo && (
@@ -653,7 +787,7 @@ export function VulnerabilitiesAdminSection() {
               className="rounded-xl border border-slate-800 bg-[#0A0E1A]/80 p-3 text-xs font-bold text-cyan-200"
               dir="auto"
             >
-              {confirmDeleteVideo.title}
+              {confirmDeleteVideo.title || confirmDeleteVideo.id}
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button

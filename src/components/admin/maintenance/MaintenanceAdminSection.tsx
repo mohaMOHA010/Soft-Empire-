@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   Edit3,
   ExternalLink,
   Eye,
   EyeOff,
   Plus,
+  Search,
   Trash2,
   Wrench,
   X,
@@ -17,6 +20,8 @@ import type {
   MaintenanceSeverity,
   MaintenanceStatus,
 } from '../../../types';
+
+const ADMIN_PAGE_LIMIT = 12;
 
 const BRAND_OPTIONS = [
   { value: 'samsung', label: 'سامسونج (Samsung)' },
@@ -98,12 +103,20 @@ export function MaintenanceAdminSection({
   const { showToast } = useToast();
 
   const [items, setItems] = useState<MaintenanceFaultItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [loadingEditDetail, setLoadingEditDetail] = useState(false);
   const [form, setForm] = useState(createInitialForm);
 
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -111,15 +124,34 @@ export function MaintenanceAdminSection({
     useState<MaintenanceFaultItem | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput);
+      setPage(1);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
   const loadItems = useCallback(async () => {
     setLoading(true);
     try {
       const token = await getToken();
-      const res = await apiRequest<{ items: MaintenanceFaultItem[] }>(
-        '/api/admin/maintenance',
-        { token }
-      );
-      setItems(Array.isArray(res?.items) ? res.items : []);
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(ADMIN_PAGE_LIMIT),
+      });
+      if (debouncedSearch.trim()) {
+        params.set('q', debouncedSearch.trim());
+      }
+      const res = await apiRequest<{
+        items: MaintenanceFaultItem[];
+        total?: number;
+        totalPages?: number;
+      }>(`/api/admin/maintenance?${params.toString()}`, { token });
+      const list = Array.isArray(res?.items) ? res.items : [];
+      setItems(list);
+      setTotal(Number(res?.total ?? list.length));
+      setTotalPages(Number(res?.totalPages ?? 0));
       setError(null);
     } catch (err) {
       setError(
@@ -128,7 +160,7 @@ export function MaintenanceAdminSection({
     } finally {
       setLoading(false);
     }
-  }, [getToken]);
+  }, [debouncedSearch, getToken, page]);
 
   useEffect(() => {
     void loadItems();
@@ -136,12 +168,14 @@ export function MaintenanceAdminSection({
 
   const openAddForm = () => {
     setEditingId(null);
+    setLoadingEditDetail(false);
     setForm(createInitialForm());
     setFormOpen(true);
+    setFormError(null);
     setError(null);
   };
 
-  const openEditForm = (item: MaintenanceFaultItem) => {
+  const openEditForm = async (item: MaintenanceFaultItem) => {
     setEditingId(item.id);
     setForm({
       videoUrl: item.videoUrl || '',
@@ -156,17 +190,42 @@ export function MaintenanceAdminSection({
       status: item.status || 'draft',
     });
     setFormOpen(true);
+    setFormError(null);
     setError(null);
+
+    if (!item.description) {
+      setLoadingEditDetail(true);
+      try {
+        const token = await getToken();
+        const detail = await apiRequest<{ item?: MaintenanceFaultItem }>(
+          `/api/admin/maintenance/${encodeURIComponent(item.id)}`,
+          { token }
+        );
+        if (detail?.item) {
+          setForm((prev) => ({
+            ...prev,
+            description: detail.item?.description || prev.description,
+          }));
+        }
+      } catch {
+        // Keep existing summary/fields if detail hydration fails
+      } finally {
+        setLoadingEditDetail(false);
+      }
+    }
   };
 
   const closeForm = () => {
     setFormOpen(false);
     setEditingId(null);
+    setLoadingEditDetail(false);
+    setFormError(null);
     setForm(createInitialForm());
   };
 
   const saveFault = async (targetStatus: MaintenanceStatus) => {
     setSaving(true);
+    setFormError(null);
     setError(null);
     try {
       const token = await getToken();
@@ -184,18 +243,44 @@ export function MaintenanceAdminSection({
       };
 
       if (editingId) {
-        await apiRequest(`/api/admin/maintenance/${encodeURIComponent(editingId)}`, {
+        const res = await apiRequest<{
+          ok: boolean;
+          item?: MaintenanceFaultItem | null;
+        }>(`/api/admin/maintenance/${encodeURIComponent(editingId)}`, {
           method: 'PUT',
           token,
           body: payload,
         });
+        if (res?.item) {
+          const updated = res.item;
+          setItems((prev) =>
+            prev.map((row) => (row.id === updated.id ? updated : row))
+          );
+        }
         showToast('تم تحديث عطل الصيانة بنجاح.', 'success');
       } else {
-        await apiRequest('/api/admin/maintenance', {
+        const res = await apiRequest<{
+          ok: boolean;
+          item?: MaintenanceFaultItem | null;
+        }>('/api/admin/maintenance', {
           method: 'POST',
           token,
           body: payload,
         });
+        if (res?.item) {
+          const created = res.item;
+          setItems((prev) =>
+            [created, ...prev.filter((row) => row.id !== created.id)].slice(
+              0,
+              ADMIN_PAGE_LIMIT
+            )
+          );
+          setTotal((prevTotal) => {
+            const nextTotal = prevTotal + 1;
+            setTotalPages(Math.ceil(nextTotal / ADMIN_PAGE_LIMIT));
+            return nextTotal;
+          });
+        }
         showToast(
           targetStatus === 'published'
             ? 'تم نشر عطل الصيانة بنجاح.'
@@ -205,10 +290,9 @@ export function MaintenanceAdminSection({
       }
 
       closeForm();
-      await loadItems();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'تعذر حفظ عطل الصيانة';
-      setError(msg);
+      setFormError(msg);
       showToast(msg, 'error');
     } finally {
       setSaving(false);
@@ -227,18 +311,32 @@ export function MaintenanceAdminSection({
     setTogglingId(item.id);
     try {
       const token = await getToken();
-      await apiRequest(`/api/admin/maintenance/${encodeURIComponent(item.id)}`, {
+      const res = await apiRequest<{
+        ok: boolean;
+        item?: MaintenanceFaultItem | null;
+      }>(`/api/admin/maintenance/${encodeURIComponent(item.id)}`, {
         method: 'PUT',
         token,
         body: { status: nextStatus },
       });
+      if (res?.item) {
+        const updated = res.item;
+        setItems((prev) =>
+          prev.map((row) => (row.id === updated.id ? updated : row))
+        );
+      } else {
+        setItems((prev) =>
+          prev.map((row) =>
+            row.id === item.id ? { ...row, status: nextStatus } : row
+          )
+        );
+      }
       showToast(
         nextStatus === 'published'
           ? 'تم نشر العطل وظهوره على الموقع.'
           : 'تم إلغاء النشر وإعادته للمسودة.',
         'success'
       );
-      await loadItems();
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : 'تعذر تغيير حالة النشر',
@@ -261,12 +359,23 @@ export function MaintenanceAdminSection({
           token,
         }
       );
+      const deletedId = confirmDeleteItem.id;
       showToast('تم حذف عطل الصيانة بنجاح.', 'success');
-      if (editingId === confirmDeleteItem.id) {
+      if (editingId === deletedId) {
         closeForm();
       }
       setConfirmDeleteItem(null);
-      await loadItems();
+      const remainingOnPage = items.filter((row) => row.id !== deletedId);
+      setItems(remainingOnPage);
+      setTotal((prevTotal) => {
+        const nextTotal = Math.max(0, prevTotal - 1);
+        const nextPages = nextTotal === 0 ? 0 : Math.ceil(nextTotal / ADMIN_PAGE_LIMIT);
+        setTotalPages(nextPages);
+        if (remainingOnPage.length === 0 && page > 1) {
+          setPage((p) => Math.max(1, p - 1));
+        }
+        return nextTotal;
+      });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'تعذر حذف عطل الصيانة';
       setError(msg);
@@ -286,7 +395,7 @@ export function MaintenanceAdminSection({
           </div>
           <div>
             <h2 className="text-lg font-extrabold text-white">
-              إدارة أعطال الصيانة ({items.length})
+              إدارة أعطال الصيانة ({total.toLocaleString('en-US')})
             </h2>
             <p className="text-xs text-slate-400">
               إضافة وتعديل ونشر شروحات وفيديوهات أعطال الصيانة (روابط يوتيوب أو MP4 مباشر)
@@ -339,6 +448,15 @@ export function MaintenanceAdminSection({
             </button>
           </div>
 
+          {formError && (
+            <div
+              role="alert"
+              className="rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm font-semibold text-rose-200"
+            >
+              {formError}
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <label className="block text-xs font-bold text-slate-300">
@@ -348,9 +466,10 @@ export function MaintenanceAdminSection({
                 type="text"
                 dir="ltr"
                 value={form.videoUrl}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, videoUrl: e.target.value }))
-                }
+                onChange={(e) => {
+                  setFormError(null);
+                  setForm((p) => ({ ...p, videoUrl: e.target.value }));
+                }}
                 placeholder="https://www.youtube.com/watch?v=... أو https://.../video.mp4"
                 className="w-full min-h-[42px] rounded-xl border border-amber-400/20 bg-[#0A0E1A]/85 px-4 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
               />
@@ -468,12 +587,17 @@ export function MaintenanceAdminSection({
               </label>
               <textarea
                 rows={4}
+                disabled={loadingEditDetail}
                 value={form.description}
                 onChange={(e) =>
                   setForm((p) => ({ ...p, description: e.target.value }))
                 }
-                placeholder="اكتب خطوات التشخيص أو القياسات والملاحظات الفنية..."
-                className="w-full rounded-xl border border-amber-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none"
+                placeholder={
+                  loadingEditDetail
+                    ? 'جاري تحميل الوصف التفصيلي...'
+                    : 'اكتب خطوات التشخيص أو القياسات والملاحظات الفنية...'
+                }
+                className="w-full rounded-xl border border-amber-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none disabled:opacity-60"
               />
             </div>
           </div>
@@ -483,7 +607,7 @@ export function MaintenanceAdminSection({
               <>
                 <button
                   type="button"
-                  disabled={saving}
+                  disabled={saving || loadingEditDetail}
                   onClick={() => void saveFault('published')}
                   className="cursor-pointer min-h-[42px] rounded-xl bg-amber-500 px-5 py-2 text-xs sm:text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-60"
                 >
@@ -491,7 +615,7 @@ export function MaintenanceAdminSection({
                 </button>
                 <button
                   type="button"
-                  disabled={saving}
+                  disabled={saving || loadingEditDetail}
                   onClick={() => void saveFault('draft')}
                   className="cursor-pointer min-h-[42px] rounded-xl border border-amber-400/35 bg-amber-500/10 px-5 py-2 text-xs sm:text-sm font-bold text-amber-200 hover:bg-amber-500/20 disabled:opacity-60"
                 >
@@ -530,6 +654,19 @@ export function MaintenanceAdminSection({
         </form>
       )}
 
+      {/* Search Bar */}
+      <div className="relative">
+        <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          type="search"
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder="ابحث بعنوان العطل أو الماركة أو نوع الجهاز..."
+          aria-label="ابحث في أعطال الصيانة"
+          className="min-h-[44px] w-full rounded-xl border border-[#1e293b] bg-[#0D1324]/85 py-2.5 pr-10 pl-4 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
+        />
+      </div>
+
       {/* Table */}
       <div className="glass-card rounded-2xl overflow-hidden">
         {loading ? (
@@ -538,7 +675,7 @@ export function MaintenanceAdminSection({
           </div>
         ) : items.length === 0 ? (
           <div className="p-10 text-center text-slate-400">
-            لا توجد أعطال صيانة مضافة حتى الآن.
+            لا توجد أعطال صيانة مطابقة حالياً.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -560,7 +697,7 @@ export function MaintenanceAdminSection({
                   >
                     <td className="px-4 py-3.5 max-w-md">
                       <div className="font-bold text-white line-clamp-2" dir="auto">
-                        {item.title}
+                        {item.title || item.slug}
                       </div>
                       <div
                         className="mt-0.5 text-[11px] font-mono text-slate-400 truncate max-w-xs"
@@ -617,7 +754,7 @@ export function MaintenanceAdminSection({
                               onNavigate(`/maintenance/${encodeURIComponent(item.slug)}`)
                             }
                             title="عرض في الموقع"
-                            aria-label={`عرض ${item.title}`}
+                            aria-label={`عرض ${item.title || item.slug}`}
                             className="cursor-pointer rounded-lg border border-amber-400/25 p-2 text-amber-300 hover:border-amber-400/60"
                           >
                             <ExternalLink className="h-4 w-4" />
@@ -625,9 +762,9 @@ export function MaintenanceAdminSection({
                         )}
                         <button
                           type="button"
-                          onClick={() => openEditForm(item)}
+                          onClick={() => void openEditForm(item)}
                           title="تعديل"
-                          aria-label={`تعديل ${item.title}`}
+                          aria-label={`تعديل ${item.title || item.slug}`}
                           className="cursor-pointer rounded-lg border border-sky-400/20 p-2 text-sky-300 hover:border-sky-400/50"
                         >
                           <Edit3 className="h-4 w-4" />
@@ -636,7 +773,7 @@ export function MaintenanceAdminSection({
                           type="button"
                           onClick={() => setConfirmDeleteItem(item)}
                           title="حذف"
-                          aria-label={`حذف ${item.title}`}
+                          aria-label={`حذف ${item.title || item.slug}`}
                           className="cursor-pointer rounded-lg border border-rose-400/20 p-2 text-rose-300 hover:border-rose-400/50"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -650,6 +787,35 @@ export function MaintenanceAdminSection({
           </div>
         )}
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-amber-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronRight className="h-4 w-4" />
+            <span>السابق</span>
+          </button>
+
+          <span className="px-3 font-mono text-xs font-bold tabular-nums text-amber-300">
+            {page} / {totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-amber-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <span>التالي</span>
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Delete Confirmation Modal */}
       {confirmDeleteItem && (
@@ -676,7 +842,7 @@ export function MaintenanceAdminSection({
               className="rounded-xl border border-slate-800 bg-[#0A0E1A]/80 p-3 text-xs font-bold text-amber-200"
               dir="auto"
             >
-              {confirmDeleteItem.title}
+              {confirmDeleteItem.title || confirmDeleteItem.slug}
             </div>
             <div className="flex items-center justify-end gap-2 pt-2">
               <button

@@ -68,26 +68,129 @@ function mapApiVideo(item: VulnerabilityApiItem): VulnerabilityVideo {
   };
 }
 
-async function fetchPublishedVulnerabilities(
-  signal?: AbortSignal
-): Promise<VulnerabilityVideo[]> {
-  const res = await fetch(resolveApiUrl('/api/vulnerabilities'), {
+interface VulnerabilitiesFilterOptions {
+  c: string[];
+  b: string[];
+  k: string[];
+  t: string[];
+  l: string[];
+}
+
+const EMPTY_FILTER_OPTIONS: VulnerabilitiesFilterOptions = {
+  c: [],
+  b: [],
+  k: [],
+  t: [],
+  l: [],
+};
+
+interface PublishedVulnerabilitiesResult {
+  videos: VulnerabilityVideo[];
+  total: number;
+  page: number;
+  totalPages: number;
+  libraryTotal: number;
+  filters: VulnerabilitiesFilterOptions;
+}
+
+async function fetchPublishedVulnerabilities(options?: {
+  page?: number;
+  limit?: number;
+  q?: string;
+  filters?: Partial<FilterState>;
+  sort?: SortOption;
+  id?: string;
+  signal?: AbortSignal;
+}): Promise<PublishedVulnerabilitiesResult> {
+  const params = new URLSearchParams();
+  if (options?.id) {
+    params.set('id', options.id);
+  } else {
+    params.set('page', String(options?.page || 1));
+    params.set('limit', String(options?.limit || 24));
+    if (options?.q?.trim()) params.set('q', options.q.trim());
+    if (options?.filters?.c && options.filters.c.length > 0) {
+      params.set('c', options.filters.c.join(','));
+    }
+    if (options?.filters?.b && options.filters.b.length > 0) {
+      params.set('b', options.filters.b.join(','));
+    }
+    if (options?.filters?.k && options.filters.k.length > 0) {
+      params.set('k', options.filters.k.join(','));
+    }
+    if (options?.filters?.t && options.filters.t.length > 0) {
+      params.set('t', options.filters.t.join(','));
+    }
+    if (options?.filters?.l && options.filters.l.length > 0) {
+      params.set('l', options.filters.l.join(','));
+    }
+    if (options?.sort && options.sort !== 'newest') {
+      params.set('sort', options.sort);
+    }
+  }
+
+  const res = await fetch(resolveApiUrl(`/api/vulnerabilities?${params.toString()}`), {
     method: 'GET',
     credentials: 'include',
-    signal,
+    signal: options?.signal,
   });
   if (!res.ok) {
     throw new Error('تعذر تحميل مكتبة الثغرات');
   }
   const data = (await res.json()) as
     | VulnerabilityApiItem[]
-    | { videos?: VulnerabilityApiItem[] };
+    | {
+        videos?: VulnerabilityApiItem[];
+        total?: number;
+        page?: number;
+        totalPages?: number;
+        libraryTotal?: number;
+        filters?: Partial<VulnerabilitiesFilterOptions>;
+      };
+
   const list = Array.isArray(data)
     ? data
     : Array.isArray(data?.videos)
       ? data.videos
       : [];
-  return list.map(mapApiVideo).filter((v) => v.id && v.p === true);
+  const videos = list.map(mapApiVideo).filter((v) => v.id && v.p === true);
+  if (Array.isArray(data)) {
+    return {
+      videos,
+      total: videos.length,
+      page: 1,
+      totalPages: videos.length > 0 ? 1 : 0,
+      libraryTotal: videos.length,
+      filters: EMPTY_FILTER_OPTIONS,
+    };
+  }
+
+  const total = typeof data.total === 'number' ? data.total : videos.length;
+  const page = typeof data.page === 'number' && data.page >= 1 ? data.page : 1;
+  const limit = options?.limit || 24;
+  const totalPages =
+    typeof data.totalPages === 'number'
+      ? data.totalPages
+      : total > 0
+        ? Math.ceil(total / limit)
+        : 0;
+  const libraryTotal =
+    typeof data.libraryTotal === 'number' ? data.libraryTotal : total;
+
+  return {
+    videos,
+    total,
+    page,
+    totalPages,
+    libraryTotal,
+    filters: {
+      c: Array.isArray(data.filters?.c) ? data.filters.c : [],
+      b: Array.isArray(data.filters?.b) ? data.filters.b : [],
+      k: Array.isArray(data.filters?.k) ? data.filters.k : [],
+      t: Array.isArray(data.filters?.t) ? data.filters.t : [],
+      l: Array.isArray(data.filters?.l) ? data.filters.l : [],
+    },
+  };
 }
 
 type SortOption = 'newest' | 'oldest' | 'longest' | 'shortest' | 'alpha';
@@ -314,17 +417,6 @@ function renderHighlightedTitle(title: string, highlightTokens: string[]) {
   );
 }
 
-const PLATFORM_LABELS: Record<string, string> = {
-  android: 'أندرويد',
-  اندرويد: 'أندرويد',
-  ios: 'آيفون',
-  iphone: 'آيفون',
-  apple: 'آيفون',
-  ايفون: 'آيفون',
-  multi: 'متعدد',
-  متعدد: 'متعدد',
-};
-
 const BRAND_LABELS: Record<string, string> = {
   samsung: 'سامسونج',
   سامسونج: 'سامسونج',
@@ -349,26 +441,30 @@ const BRAND_LABELS: Record<string, string> = {
   اخري: 'أخرى',
 };
 
-const TECHNIQUE_LABELS: Record<string, string> = {
-  frp_bypass: 'تجاوز حماية جوجل',
-  unlock_tool: 'أدوات فك القفل',
-  account_lock: 'قفل الحساب',
-  activation_lock: 'قفل التنشيط',
+const CANONICAL_ALLOWED_FILTERS: Record<FilterGroupKey, Set<string>> = {
+  c: new Set(['أندرويد', 'آيفون', 'متعدد']),
+  b: new Set([
+    'سامسونج',
+    'أوبو',
+    'هواوي',
+    'فيفو',
+    'شاومي',
+    'ريلمي',
+    'سوني',
+    'إنفينكس',
+    'أبل',
+    'أخرى',
+  ]),
+  k: new Set(['فيديو', 'شورتس']),
+  t: new Set([
+    'تجاوز حماية جوجل',
+    'أدوات فك القفل',
+    'قفل الحساب',
+    'قفل التنشيط',
+    'أخرى',
+  ]),
+  l: new Set(['عربي', 'إنجليزي', 'أخرى']),
 };
-
-const LANGUAGE_LABELS: Record<string, string> = {
-  ar: 'عربي',
-  arabic: 'عربي',
-  عربي: 'عربي',
-  en: 'إنجليزي',
-  english: 'إنجليزي',
-  انجليزي: 'إنجليزي',
-};
-
-function getCanonicalPlatform(video: VulnerabilityVideo): string {
-  const n = normalizeText(video.c || '');
-  return PLATFORM_LABELS[n] ?? 'متعدد';
-}
 
 function getCanonicalBrand(video: VulnerabilityVideo): string {
   const n = normalizeText(video.b || '');
@@ -377,24 +473,6 @@ function getCanonicalBrand(video: VulnerabilityVideo): string {
 
 function getCanonicalKind(video: VulnerabilityVideo): 'فيديو' | 'شورتس' {
   return video.sh ? 'شورتس' : 'فيديو';
-}
-
-function getCanonicalTechnique(video: VulnerabilityVideo): string {
-  const n = normalizeText(video.k || '');
-  return TECHNIQUE_LABELS[n] ?? 'أخرى';
-}
-
-function getCanonicalLanguage(video: VulnerabilityVideo): string {
-  const n = normalizeText(video.l || '');
-  return LANGUAGE_LABELS[n] ?? 'أخرى';
-}
-
-function getGroupValue(video: VulnerabilityVideo, key: FilterGroupKey): string {
-  if (key === 'c') return getCanonicalPlatform(video);
-  if (key === 'b') return getCanonicalBrand(video);
-  if (key === 'k') return getCanonicalKind(video);
-  if (key === 't') return getCanonicalTechnique(video);
-  return getCanonicalLanguage(video);
 }
 
 function isSafeYtImgUrl(url: string): boolean {
@@ -426,33 +504,6 @@ function formatIsoDuration(seconds: number): string {
   return iso;
 }
 
-function getAlphaSortKey(title: string): string {
-  return title.replace(/^[^\p{L}\p{N}]+/u, '').trim();
-}
-
-function matchesQueryTerms(
-  video: VulnerabilityVideo,
-  terms: QueryTerm[]
-): boolean {
-  if (terms.length === 0) return true;
-
-  const searchableFields = [
-    normalizeText(video.t || ''),
-    ...(Array.isArray(video.g)
-      ? video.g.map((tag) => normalizeText(String(tag || '')))
-      : []),
-    normalizeText(video.b || ''),
-    normalizeText(video.k || ''),
-    normalizeText(video.c || ''),
-  ];
-
-  return terms.every((term) =>
-    term.matchTokens.some((token) =>
-      searchableFields.some((field) => field.includes(token))
-    )
-  );
-}
-
 function parseStateFromSearch(
   searchStr: string,
   allowedByGroup: Record<FilterGroupKey, Set<string>>
@@ -460,6 +511,7 @@ function parseStateFromSearch(
   q: string;
   filters: FilterState;
   sort: SortOption;
+  page: number;
   videoId: string | null;
 } {
   const params = new URLSearchParams(searchStr);
@@ -485,6 +537,9 @@ function parseStateFromSearch(
     ? (sortRaw as SortOption)
     : 'newest';
 
+  const pageRaw = Number(params.get('page') || 1);
+  const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
+
   const vRaw = params.get('v');
   return {
     q: params.get('q') || '',
@@ -496,6 +551,7 @@ function parseStateFromSearch(
       l: splitList('l'),
     },
     sort,
+    page,
     videoId: vRaw ? vRaw.trim() : null,
   };
 }
@@ -504,6 +560,7 @@ function buildSearchString(state: {
   q: string;
   filters: FilterState;
   sort: SortOption;
+  page: number;
   videoId: string | null;
 }): string {
   const params = new URLSearchParams();
@@ -514,6 +571,7 @@ function buildSearchString(state: {
   if (state.filters.t.length > 0) params.set('t', state.filters.t.join(','));
   if (state.filters.l.length > 0) params.set('l', state.filters.l.join(','));
   if (state.sort !== 'newest') params.set('sort', state.sort);
+  if (state.page > 1) params.set('page', String(state.page));
   if (state.videoId) params.set('v', state.videoId);
   const str = params.toString();
   return str ? `?${str}` : '';
@@ -605,9 +663,14 @@ export function VulnerabilitiesHomeBlock({
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchPublishedVulnerabilities(controller.signal)
-      .then((list) => {
-        setVideos(list);
+    fetchPublishedVulnerabilities({
+      page: 1,
+      limit: 6,
+      filters: { k: ['فيديو'] },
+      signal: controller.signal,
+    })
+      .then((res) => {
+        setVideos(res.videos);
       })
       .catch(() => {
         if (!controller.signal.aborted) {
@@ -706,134 +769,35 @@ export function VulnerabilitiesPage({
 }) {
   const prefersReducedMotion = usePrefersReducedMotion();
 
-  const [publishedVideos, setPublishedVideos] = useState<VulnerabilityVideo[]>([]);
-  const [videosLoading, setVideosLoading] = useState<boolean>(true);
-  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setVideosLoading(true);
-    fetchPublishedVulnerabilities(controller.signal)
-      .then((list) => {
-        setPublishedVideos(list);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setPublishedVideos([]);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setVideosLoading(false);
-          setHasLoaded(true);
-        }
-      });
-    return () => controller.abort();
-  }, []);
-
-  // Build filter options dynamically from the published data
-  const dynamicFilterGroups = useMemo(() => {
-    const collectOptions = (key: FilterGroupKey, preferredOrder?: string[]) => {
-      const counts = new Map<string, number>();
-      for (const v of publishedVideos) {
-        const label = getGroupValue(v, key);
-        counts.set(label, (counts.get(label) ?? 0) + 1);
-      }
-      const list = Array.from(counts.keys());
-      if (preferredOrder) {
-        list.sort((a, b) => {
-          const ia = preferredOrder.indexOf(a);
-          const ib = preferredOrder.indexOf(b);
-          if (ia !== -1 && ib !== -1) return ia - ib;
-          if (ia !== -1) return -1;
-          if (ib !== -1) return 1;
-          if (a === 'أخرى') return 1;
-          if (b === 'أخرى') return -1;
-          return (counts.get(b) ?? 0) - (counts.get(a) ?? 0);
-        });
-      } else {
-        list.sort((a, b) => {
-          if (a === 'أخرى') return 1;
-          if (b === 'أخرى') return -1;
-          return (counts.get(b) ?? 0) - (counts.get(a) ?? 0);
-        });
-      }
-      return list;
-    };
-
-    const groups: Array<{
-      key: FilterGroupKey;
-      label: string;
-      options: string[];
-    }> = [
-      {
-        key: 'c',
-        label: 'النظام',
-        options: collectOptions('c', ['أندرويد', 'آيفون', 'متعدد']),
-      },
-      {
-        key: 'b',
-        label: 'الماركة',
-        options: collectOptions('b'),
-      },
-      {
-        key: 'k',
-        label: 'النوع',
-        options: collectOptions('k', ['فيديو', 'شورتس']),
-      },
-      {
-        key: 't',
-        label: 'التقنية',
-        options: collectOptions('t'),
-      },
-      {
-        key: 'l',
-        label: 'اللغة',
-        options: collectOptions('l', ['عربي', 'إنجليزي', 'أخرى']),
-      },
-    ];
-
-    return groups;
-  }, [publishedVideos]);
-
-  const allowedByGroup = useMemo(() => {
-    const record: Record<FilterGroupKey, Set<string>> = {
-      c: new Set(),
-      b: new Set(),
-      k: new Set(),
-      t: new Set(),
-      l: new Set(),
-    };
-    for (const g of dynamicFilterGroups) {
-      record[g.key] = new Set(g.options);
-    }
-    return record;
-  }, [dynamicFilterGroups]);
-
   const rawInitialSearchRef = useRef<string>(
     typeof window !== 'undefined' ? window.location.search : ''
   );
 
-  const initialPrimitiveState = useMemo(() => {
-    const emptyAllowed: Record<FilterGroupKey, Set<string>> = {
-      c: new Set(),
-      b: new Set(),
-      k: new Set(),
-      t: new Set(),
-      l: new Set(),
-    };
-    return parseStateFromSearch(rawInitialSearchRef.current, emptyAllowed);
-  }, []);
-
-  const [searchInput, setSearchInput] = useState<string>(initialPrimitiveState.q);
-  const [debouncedSearch, setDebouncedSearch] = useState<string>(initialPrimitiveState.q);
-  const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS);
-  const [sortBy, setSortBy] = useState<SortOption>(initialPrimitiveState.sort);
-  const [activeVideoId, setActiveVideoId] = useState<string | null>(
-    initialPrimitiveState.videoId
+  const initialState = useMemo(
+    () => parseStateFromSearch(rawInitialSearchRef.current, CANONICAL_ALLOWED_FILTERS),
+    []
   );
+
+  const [publishedVideos, setPublishedVideos] = useState<VulnerabilityVideo[]>([]);
+  const [totalResults, setTotalResults] = useState<number>(0);
+  const [libraryTotal, setLibraryTotal] = useState<number>(0);
+  const [totalPages, setTotalPages] = useState<number>(0);
+  const [serverFilterOptions, setServerFilterOptions] = useState<VulnerabilitiesFilterOptions>(
+    EMPTY_FILTER_OPTIONS
+  );
+  const [videosLoading, setVideosLoading] = useState<boolean>(true);
+  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
+
+  const [searchInput, setSearchInput] = useState<string>(initialState.q);
+  const [debouncedSearch, setDebouncedSearch] = useState<string>(initialState.q);
+  const [filters, setFilters] = useState<FilterState>(initialState.filters);
+  const [sortBy, setSortBy] = useState<SortOption>(initialState.sort);
+  const [page, setPage] = useState<number>(initialState.page);
+  const [activeVideoId, setActiveVideoId] = useState<string | null>(
+    initialState.videoId
+  );
+  const [deepLinkedVideo, setDeepLinkedVideo] = useState<VulnerabilityVideo | null>(null);
   const [noticeOpen, setNoticeOpen] = useState<boolean>(false);
-  const hydratedFiltersRef = useRef<boolean>(false);
 
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -848,18 +812,83 @@ export function VulnerabilitiesPage({
   const [statsCounted, setStatsCounted] = useState<boolean>(prefersReducedMotion);
   const [animatedTotal, setAnimatedTotal] = useState<number>(0);
 
-  // Hydrate filters from initial URL search once video options are loaded
   useEffect(() => {
-    if (!hasLoaded || hydratedFiltersRef.current) return;
-    hydratedFiltersRef.current = true;
-    const parsed = parseStateFromSearch(rawInitialSearchRef.current, allowedByGroup);
-    setFilters(parsed.filters);
-  }, [hasLoaded, allowedByGroup]);
+    const controller = new AbortController();
+    setVideosLoading(true);
+    fetchPublishedVulnerabilities({
+      page,
+      limit: 24,
+      q: debouncedSearch,
+      filters,
+      sort: sortBy,
+      signal: controller.signal,
+    })
+      .then((res) => {
+        setPublishedVideos(res.videos);
+        setTotalResults(res.total);
+        setTotalPages(res.totalPages);
+        setLibraryTotal(res.libraryTotal);
+        if (
+          res.filters.c.length > 0 ||
+          res.filters.b.length > 0 ||
+          res.filters.k.length > 0 ||
+          res.filters.t.length > 0 ||
+          res.filters.l.length > 0
+        ) {
+          setServerFilterOptions(res.filters);
+        }
+        setHasLoaded(true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setPublishedVideos([]);
+          setTotalResults(0);
+          setTotalPages(0);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setVideosLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, [page, debouncedSearch, filters, sortBy]);
+
+  // Ensure deep-linked video (?v=...) resolves even if it sits on another page
+  useEffect(() => {
+    if (!activeVideoId) {
+      setDeepLinkedVideo(null);
+      return;
+    }
+    const inPage = publishedVideos.find((v) => v.id === activeVideoId);
+    if (inPage) {
+      setDeepLinkedVideo(inPage);
+      return;
+    }
+    const controller = new AbortController();
+    fetchPublishedVulnerabilities({ id: activeVideoId, signal: controller.signal })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setDeepLinkedVideo(res.videos[0] || null);
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setDeepLinkedVideo(null);
+        }
+      });
+    return () => controller.abort();
+  }, [activeVideoId, publishedVideos]);
 
   // 120ms search debounce
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setDebouncedSearch(searchInput);
+      setDebouncedSearch((prev) => {
+        if (prev !== searchInput) {
+          setPage(1);
+        }
+        return searchInput;
+      });
     }, 120);
     return () => window.clearTimeout(timer);
   }, [searchInput]);
@@ -867,11 +896,15 @@ export function VulnerabilitiesPage({
   // Sync browser popstate (Back/Forward button closes player before leaving page)
   useEffect(() => {
     const onPopState = () => {
-      const parsed = parseStateFromSearch(window.location.search, allowedByGroup);
+      const parsed = parseStateFromSearch(
+        window.location.search,
+        CANONICAL_ALLOWED_FILTERS
+      );
       setSearchInput(parsed.q);
       setDebouncedSearch(parsed.q);
       setFilters(parsed.filters);
       setSortBy(parsed.sort);
+      setPage(parsed.page);
       setActiveVideoId(parsed.videoId);
       if (!parsed.videoId) {
         pushedModalRef.current = false;
@@ -879,9 +912,9 @@ export function VulnerabilitiesPage({
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [allowedByGroup]);
+  }, []);
 
-  // Sync non-modal state (search, filters, sort) into query string cleanly once loaded
+  // Sync non-modal state (search, filters, sort, page) into query string cleanly once loaded
   useEffect(() => {
     if (
       !hasLoaded ||
@@ -894,6 +927,7 @@ export function VulnerabilitiesPage({
       q: debouncedSearch,
       filters,
       sort: sortBy,
+      page,
       videoId: activeVideoId,
     });
     if (nextSearch !== window.location.search) {
@@ -903,7 +937,7 @@ export function VulnerabilitiesPage({
         `/vulnerabilities${nextSearch}`
       );
     }
-  }, [hasLoaded, debouncedSearch, filters, sortBy, activeVideoId]);
+  }, [hasLoaded, debouncedSearch, filters, sortBy, page, activeVideoId]);
 
   const queryTerms = useMemo(
     () => buildQueryTerms(debouncedSearch),
@@ -920,95 +954,81 @@ export function VulnerabilitiesPage({
     return tokens;
   }, [queryTerms]);
 
-  const filteredByAllButGroup = useCallback(
-    (excludedGroup: FilterGroupKey | null) => {
-      return publishedVideos.filter((video) => {
-        if (!matchesQueryTerms(video, queryTerms)) return false;
-        for (const group of dynamicFilterGroups) {
-          if (group.key === excludedGroup) continue;
-          const active = filters[group.key];
-          if (active.length === 0) continue;
-          const val = getGroupValue(video, group.key);
-          if (!active.includes(val)) return false;
-        }
-        return true;
-      });
-    },
-    [publishedVideos, queryTerms, dynamicFilterGroups, filters]
-  );
-
   const filterGroupsWithCounts = useMemo(() => {
-    return dynamicFilterGroups.map((group) => {
-      const pool = filteredByAllButGroup(group.key);
-      const liveByOption = new Map<string, number>();
-      for (const opt of group.options) liveByOption.set(opt, 0);
-      for (const video of pool) {
-        const val = getGroupValue(video, group.key);
-        liveByOption.set(val, (liveByOption.get(val) ?? 0) + 1);
-      }
+    const sortOptions = (options: string[], preferredOrder?: string[]) => {
+      const unique = Array.from(new Set(options.filter(Boolean)));
+      unique.sort((a, b) => {
+        if (preferredOrder) {
+          const ia = preferredOrder.indexOf(a);
+          const ib = preferredOrder.indexOf(b);
+          if (ia !== -1 && ib !== -1) return ia - ib;
+          if (ia !== -1) return -1;
+          if (ib !== -1) return 1;
+        }
+        if (a === 'أخرى') return 1;
+        if (b === 'أخرى') return -1;
+        return a.localeCompare(b, 'ar');
+      });
+      return unique;
+    };
 
-      const visibleOptions = group.options
-        .map((opt) => ({
-          value: opt,
-          count: liveByOption.get(opt) ?? 0,
-          active: filters[group.key].includes(opt),
-        }))
-        .filter((opt) => opt.count > 0 || opt.active);
+    const specs: Array<{
+      key: FilterGroupKey;
+      label: string;
+      preferredOrder?: string[];
+    }> = [
+      { key: 'c', label: 'النظام', preferredOrder: ['أندرويد', 'آيفون', 'متعدد'] },
+      { key: 'b', label: 'الماركة' },
+      { key: 'k', label: 'النوع', preferredOrder: ['فيديو', 'شورتس'] },
+      {
+        key: 't',
+        label: 'التقنية',
+        preferredOrder: [
+          'تجاوز حماية جوجل',
+          'أدوات فك القفل',
+          'قفل الحساب',
+          'قفل التنشيط',
+          'أخرى',
+        ],
+      },
+      { key: 'l', label: 'اللغة', preferredOrder: ['عربي', 'إنجليزي', 'أخرى'] },
+    ];
 
+    return specs.map((spec) => {
+      const merged = sortOptions(
+        [...serverFilterOptions[spec.key], ...filters[spec.key]],
+        spec.preferredOrder
+      );
+      const visibleOptions = merged.map((opt) => ({
+        value: opt,
+        active: filters[spec.key].includes(opt),
+      }));
       return {
-        key: group.key,
-        label: group.label,
+        key: spec.key,
+        label: spec.label,
         options: visibleOptions,
-        hidden: group.options.length <= 1 || visibleOptions.length <= 1,
+        hidden: visibleOptions.length <= 1,
       };
     });
-  }, [dynamicFilterGroups, filteredByAllButGroup, filters]);
-
-  const filteredAndSortedVideos = useMemo(() => {
-    const matched = filteredByAllButGroup(null).map((video, index) => ({
-      video,
-      index,
-      alphaKey: getAlphaSortKey(video.t),
-    }));
-
-    matched.sort((a, b) => {
-      if (sortBy === 'oldest') {
-        return b.index - a.index;
-      }
-      if (sortBy === 'longest') {
-        return (b.video.s || 0) - (a.video.s || 0) || a.index - b.index;
-      }
-      if (sortBy === 'shortest') {
-        return (a.video.s || 0) - (b.video.s || 0) || a.index - b.index;
-      }
-      if (sortBy === 'alpha') {
-        return (
-          a.alphaKey.localeCompare(b.alphaKey, 'ar') || a.index - b.index
-        );
-      }
-      return a.index - b.index;
-    });
-
-    return matched.map((item) => item.video);
-  }, [filteredByAllButGroup, sortBy]);
+  }, [serverFilterOptions, filters]);
 
   const regularVideos = useMemo(
     () =>
-      filteredAndSortedVideos.filter(
+      publishedVideos.filter(
         (v) => getCanonicalKind(v) !== 'شورتس'
       ),
-    [filteredAndSortedVideos]
+    [publishedVideos]
   );
 
   const shortVideos = useMemo(
     () =>
-      filteredAndSortedVideos.filter(
+      publishedVideos.filter(
         (v) => getCanonicalKind(v) === 'شورتس'
       ),
-    [filteredAndSortedVideos]
+    [publishedVideos]
   );
 
-  // Ordered filtered list matching visible sections (regular first, then shorts)
+  // Ordered list matching visible sections on current page (regular first, then shorts)
   const orderedFilteredList = useMemo(
     () => [...regularVideos, ...shortVideos],
     [regularVideos, shortVideos]
@@ -1022,8 +1042,8 @@ export function VulnerabilitiesPage({
   const activeVideo = useMemo(() => {
     if (!activeVideoId) return null;
     if (activeVideoIndex !== -1) return orderedFilteredList[activeVideoIndex];
-    return publishedVideos.find((v) => v.id === activeVideoId) || null;
-  }, [activeVideoId, activeVideoIndex, orderedFilteredList, publishedVideos]);
+    return publishedVideos.find((v) => v.id === activeVideoId) || deepLinkedVideo || null;
+  }, [activeVideoId, activeVideoIndex, orderedFilteredList, publishedVideos, deepLinkedVideo]);
 
   const suggestedBrands = useMemo(() => {
     const counts = new Map<string, number>();
@@ -1068,7 +1088,7 @@ export function VulnerabilitiesPage({
       '@type': 'ItemList',
       name: 'الثغرات – مكتبة فيديوهات الثغرات وحماية الأجهزة',
       url: pageUrl,
-      numberOfItems: publishedVideos.length,
+      numberOfItems: totalResults || publishedVideos.length,
       itemListElement: publishedVideos.map((v, idx) => {
         const videoObj: Record<string, unknown> = {
           '@type': 'VideoObject',
@@ -1118,7 +1138,7 @@ export function VulnerabilitiesPage({
       image: firstHeroThumb,
       structuredData: [itemList, breadcrumbList],
     });
-  }, [publishedVideos]);
+  }, [publishedVideos, totalResults]);
 
   // IntersectionObserver for header, cards, and library stat count-up
   useEffect(() => {
@@ -1126,7 +1146,7 @@ export function VulnerabilitiesPage({
       setHeaderVisible(true);
       setGridVisible(true);
       setStatsCounted(true);
-      setAnimatedTotal(publishedVideos.length);
+      setAnimatedTotal(libraryTotal);
       return;
     }
 
@@ -1177,11 +1197,11 @@ export function VulnerabilitiesPage({
     return () => {
       for (const obs of observers) obs.disconnect();
     };
-  }, [prefersReducedMotion, statsCounted]);
+  }, [prefersReducedMotion, statsCounted, libraryTotal]);
 
   useEffect(() => {
     if (!statsCounted) return;
-    const target = publishedVideos.length;
+    const target = libraryTotal;
     if (prefersReducedMotion || target === 0) {
       setAnimatedTotal(target);
       return;
@@ -1201,7 +1221,7 @@ export function VulnerabilitiesPage({
     return () => {
       if (raf) window.cancelAnimationFrame(raf);
     };
-  }, [statsCounted, publishedVideos.length, prefersReducedMotion]);
+  }, [statsCounted, libraryTotal, prefersReducedMotion]);
 
   // Slow parallax drift on hero CSS gradient backdrop (transforms only, IntersectionObserver-gated)
   useEffect(() => {
@@ -1247,6 +1267,7 @@ export function VulnerabilitiesPage({
         q: debouncedSearch,
         filters,
         sort: sortBy,
+        page,
         videoId: video.id,
       });
       if (window.location.search !== nextSearch) {
@@ -1258,7 +1279,7 @@ export function VulnerabilitiesPage({
         );
       }
     },
-    [debouncedSearch, filters, sortBy]
+    [debouncedSearch, filters, sortBy, page]
   );
 
   const closeModal = useCallback(() => {
@@ -1271,6 +1292,7 @@ export function VulnerabilitiesPage({
         q: debouncedSearch,
         filters,
         sort: sortBy,
+        page,
         videoId: null,
       });
       window.history.replaceState(
@@ -1284,7 +1306,7 @@ export function VulnerabilitiesPage({
     if (trigger && typeof trigger.focus === 'function') {
       window.requestAnimationFrame(() => trigger.focus());
     }
-  }, [debouncedSearch, filters, sortBy]);
+  }, [debouncedSearch, filters, sortBy, page]);
 
   const navigateModalStep = useCallback(
     (delta: -1 | 1) => {
@@ -1299,6 +1321,7 @@ export function VulnerabilitiesPage({
         q: debouncedSearch,
         filters,
         sort: sortBy,
+        page,
         videoId: nextVid.id,
       });
       window.history.replaceState(
@@ -1307,7 +1330,7 @@ export function VulnerabilitiesPage({
         `/vulnerabilities${nextSearch}`
       );
     },
-    [activeVideoIndex, orderedFilteredList, debouncedSearch, filters, sortBy]
+    [activeVideoIndex, orderedFilteredList, debouncedSearch, filters, sortBy, page]
   );
 
   // Body scroll lock, Escape, Arrow navigation, and focus management when player modal is open
@@ -1340,6 +1363,7 @@ export function VulnerabilitiesPage({
   }, [activeVideo, closeModal, navigateModalStep]);
 
   const toggleChip = (groupKey: FilterGroupKey, value: string) => {
+    setPage(1);
     setFilters((prev) => {
       const current = prev[groupKey];
       const next = current.includes(value)
@@ -1354,6 +1378,7 @@ export function VulnerabilitiesPage({
     setDebouncedSearch('');
     setFilters(EMPTY_FILTERS);
     setSortBy('newest');
+    setPage(1);
   };
 
   return (
@@ -1456,30 +1481,21 @@ export function VulnerabilitiesPage({
                   {group.label}:
                 </span>
                 <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {group.options.map((opt) => {
-                    const isDisabled = opt.count === 0;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        aria-pressed={opt.active}
-                        disabled={isDisabled}
-                        onClick={() => toggleChip(group.key, opt.value)}
-                        className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
-                          isDisabled
-                            ? 'cursor-not-allowed border-slate-800 bg-[#0A0E1A]/40 text-slate-500 opacity-45'
-                            : opt.active
-                              ? 'cursor-pointer border-cyan-400/70 bg-cyan-500/20 text-cyan-100'
-                              : 'cursor-pointer border-[#1e293b] bg-[#0A0E1A]/80 text-slate-300 hover:border-slate-600 hover:text-white'
-                        }`}
-                      >
-                        <span>{opt.value}</span>
-                        <span className="font-mono text-[11px] tabular-nums text-slate-400">
-                          ({opt.count.toLocaleString('en-US')})
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {group.options.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      aria-pressed={opt.active}
+                      onClick={() => toggleChip(group.key, opt.value)}
+                      className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                        opt.active
+                          ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-100'
+                          : 'border-[#1e293b] bg-[#0A0E1A]/80 text-slate-300 hover:border-slate-600 hover:text-white'
+                      }`}
+                    >
+                      <span>{opt.value}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             );
@@ -1524,10 +1540,10 @@ export function VulnerabilitiesPage({
         <p className="text-xs font-medium text-slate-300 sm:text-sm tabular-nums">
           عدد النتائج:{' '}
           <span className="font-mono font-extrabold text-white">
-            {filteredAndSortedVideos.length.toLocaleString('en-US')}
+            {totalResults.toLocaleString('en-US')}
           </span>{' '}
           <span className="text-xs text-slate-400">
-            (إجمالي المكتبة: {publishedVideos.length.toLocaleString('en-US')})
+            (إجمالي المكتبة: {libraryTotal.toLocaleString('en-US')})
           </span>
         </p>
 
@@ -1535,7 +1551,10 @@ export function VulnerabilitiesPage({
           <span>الترتيب:</span>
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            onChange={(e) => {
+              setSortBy(e.target.value as SortOption);
+              setPage(1);
+            }}
             aria-label="ترتيب الفيديوهات"
             className="min-h-[44px] rounded-xl border border-[#1e293b] bg-[#0D1324] px-3 py-2 text-xs font-semibold text-white focus:border-[#22D3EE] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
           >
@@ -1559,14 +1578,14 @@ export function VulnerabilitiesPage({
               />
             ))}
           </div>
-        ) : filteredAndSortedVideos.length === 0 ? (
+        ) : orderedFilteredList.length === 0 ? (
           <div className="rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-8 text-center space-y-5 sm:p-12">
             <div className="space-y-2">
               <p className="text-lg font-extrabold text-white sm:text-xl">
                 مفيش نتائج مطابقة
               </p>
               <p className="text-sm text-slate-400">
-                {publishedVideos.length === 0
+                {libraryTotal === 0
                   ? 'المكتبة بانتظار نشر الفيديوهات قريباً، ويمكنك تجربة البحث السريع أو مسح الفلتر.'
                   : 'جرّب تغيير كلمات البحث أو اختيار إحدى الماركات المقترحة بالأسفل.'}
               </p>
@@ -1580,6 +1599,7 @@ export function VulnerabilitiesPage({
                   onClick={() => {
                     setSearchInput(brand);
                     setDebouncedSearch(brand);
+                    setPage(1);
                   }}
                   className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-sky-400/25 bg-[#0A0E1A] px-4 py-2 text-xs font-bold text-cyan-200 transition-colors hover:border-cyan-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
                 >
@@ -1640,6 +1660,34 @@ export function VulnerabilitiesPage({
                   ))}
                 </div>
               </section>
+            )}
+
+            {totalPages > 1 && (
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
+                <button
+                  type="button"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                  <span>السابق</span>
+                </button>
+
+                <span className="px-3 font-mono text-xs font-bold tabular-nums text-cyan-300">
+                  {page} / {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                >
+                  <span>التالي</span>
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+              </div>
             )}
           </div>
         )}

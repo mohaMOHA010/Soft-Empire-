@@ -1,0 +1,45 @@
+Project: Soft Empire (soft-empire.samehelsayed974.workers.dev). Vite + React SPA in Arabic (RTL) served as static assets by a Cloudflare Worker; API under /api/* backed by D1; cookie session auth with role admin/staff plus a permissions list. Admin panel at /admin, sections الثغرات (vulnerabilities) and أعطال الصيانة (maintenance). Prepare the changes and show me the diff. Do not deploy.
+
+Context from a measured diagnosis (Chrome Performance API, admin account, 13 Dec 2026):
+- Saving a link takes 360-800ms server-side. After every save the client refetches the entire list: GET /api/admin/vulnerabilities 40.6KB/447ms (112 rows), GET /api/admin/maintenance 50.9KB/376ms (87 rows). Click-to-row-visible is 1.3-1.6s.
+- When the title field is blank the save is about 250ms slower than when it is filled (748ms vs 499ms): the handler does a live YouTube lookup inside the request, with no timeout.
+- GET /api/vulnerabilities (public) returns the whole library, 40.6KB for 112 items, and the page filters client-side.
+- GET /api/admin/audit returns 114.5KB/611ms for about 232 rows, unpaginated.
+- Every API call sits on a 310-450ms floor.
+- A fresh /admin load fires GET /api/admin/overview and GET /api/admin/store/overview twice each (4 requests, about 1.5s wasted).
+- First load: JS 598KB raw / 182.7KB brotli, CSS 16.3KB brotli, plus 4 Google font families (Cairo 400-800, Tajawal 500-800, IBM Plex Mono 500-600, Space Grotesk 600-700) from fonts.googleapis.com.
+- Main thread: on a staff session the post-save table re-render blocks in 56-65ms chunks, 1 to 4 per save. On a phone CPU that is about a second of frozen UI.
+
+1) Stop refetching the whole list after a save.
+Find: the admin page component that renders the headings إدارة فيديوهات الثغرات and إدارة أعطال الصيانة with their forms ("إضافة فيديو جديد" / "إضافة فيديو عطل صيانة جديد"). In the deployed chunk these are the two manager functions that GET /api/admin/vulnerabilities and /api/admin/maintenance and then call their own list loader after POST/PATCH/PUT.
+Change: return the created or updated row from POST /api/admin/vulnerabilities, PATCH /api/admin/vulnerabilities/:id, POST /api/admin/maintenance and PUT /api/admin/maintenance/:id, and use that response to update local state (insert at the top for create, replace by id for update). Drop the follow-up list GET after a save; keep the toast and the form closing behaviour.
+Done when: one POST on save, zero list GETs triggered by it, and the new row is visible immediately.
+
+2) Paginate the list endpoints.
+- GET /api/vulnerabilities (public): add ?limit&page (default 24), filter isPublished server-side, return {videos, total, page, limit, totalPages}. Update the public الثغرات page to request pages and render page controls, passing its existing search/brand/kind filters as query params.
+- GET /api/admin/vulnerabilities: add ?limit&page&q, same envelope.
+- GET /api/admin/maintenance: add ?limit&page and mirror the shape GET /api/maintenance already returns ({items,total,page,limit,totalPages,filters}). Today it returns every row including full descriptions.
+- GET /api/admin/audit: add ?limit&page, same shape.
+- Client: page controls in both admin managers and the audit tab; reuse the 12-per-page pattern the public maintenance page already uses.
+Done when: no list response above about 15KB for a default page and no list request above about 600ms.
+
+3) Time the YouTube metadata lookup.
+Find: the code in the POST/PATCH handlers for vulnerabilities and the POST/PUT handlers for maintenance that resolves title and thumbnail from the pasted URL when those fields are empty.
+Change: wrap that outbound fetch in AbortSignal.timeout(3000). On timeout or non-2xx, save the row anyway with the supplied title (empty if none) and the derived thumbnail, and log the fallback. The save must never fail or hang because of it.
+Done when: with the title filled the save is about 500ms, and with it blank the save stays under about 1s even if the lookup target is unreachable.
+
+4) Remove the duplicate admin overview fetch.
+Find: the component that renders لوحة تحكم إدارة Soft Empire الشاملة and its data-loading effect.
+Change: fetch /api/admin/overview and /api/admin/store/overview once each (single loader, or a ref guard, or request dedupe).
+Done when: a fresh /admin load makes exactly 2 requests to those endpoints.
+
+5) Fonts.
+Find: index.html, the Google Fonts <link> and the preconnects.
+Change: self-host woff2 subsets with the Worker assets, or reduce to Cairo and Tajawal at 2-3 weights with subset=arabic,latin and display=swap. Remove the fonts.googleapis.com / fonts.gstatic.com preconnects and preload the one or two fonts used above the fold.
+Done when: no requests to Google's font hosts and first-load font bytes under about 150KB.
+
+6) Validation messages (small).
+- Duplicate link: return 409 with a clear Arabic message ("الرابط ده متسجل بالفعل") and show it in the form's error banner instead of a raw error.
+- Unknown or malformed YouTube id: reject with 400 and a message, instead of saving a row titled "فيديو يوتيوب <id>".
+
+Constraints: no D1 schema change without a migration; keep existing response field names so nothing else breaks; keep the Arabic strings and RTL layout; keep the public maintenance pagination behaviour as the reference pattern. After the changes, re-measure and report: save latency, whether any list GET fires after a save, default page payload sizes, and the request count on a fresh /admin load.

@@ -1570,34 +1570,55 @@ export async function handleAuthApi(
       return jsonResp({ ok: true, key: permissionKey, granted: grant });
     }
 
-    // GET /api/admin/audit
+    // GET /api/admin/audit?page=1&limit=12&action=...
     if (path === '/api/admin/audit' && method === 'GET') {
       const check = await requirePermission(env, actor, 'audit.view');
       if (check.ok === false) return check.response;
 
       const actionFilter = (url.searchParams.get('action') || '').trim();
+      const pageRaw = Number(url.searchParams.get('page') || 1);
+      const limitRaw = Number(url.searchParams.get('limit') || 12);
+      const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
+      const limit =
+        Number.isFinite(limitRaw) && limitRaw >= 1
+          ? Math.min(100, Math.floor(limitRaw))
+          : 12;
+      const offset = (page - 1) * limit;
 
-      const [logsRes, actionsRes] = await Promise.all([
-        actionFilter && actionFilter !== 'all'
-          ? db
-              .prepare(
-                'SELECT id, actor_user_id, actor_email, action, target_type, target_id, details, ip, user_agent, created_at FROM audit_log WHERE action = ? ORDER BY id DESC LIMIT 200'
-              )
-              .bind(actionFilter)
-              .all()
-          : db
-              .prepare(
-                'SELECT id, actor_user_id, actor_email, action, target_type, target_id, details, ip, user_agent, created_at FROM audit_log ORDER BY id DESC LIMIT 200'
-              )
-              .all(),
+      const hasAction = Boolean(actionFilter && actionFilter !== 'all');
+      const whereSql = hasAction ? 'WHERE action = ?' : '';
+      const bindings = hasAction ? [actionFilter] : [];
+
+      const [countRow, logsRes, actionsRes] = await Promise.all([
+        db
+          .prepare(`SELECT COUNT(*) AS cnt FROM audit_log ${whereSql}`)
+          .bind(...bindings)
+          .first<{ cnt: number }>(),
+        db
+          .prepare(
+            `SELECT id, actor_user_id, actor_email, action, target_type, target_id, details, ip, user_agent, created_at
+             FROM audit_log
+             ${whereSql}
+             ORDER BY id DESC
+             LIMIT ? OFFSET ?`
+          )
+          .bind(...bindings, limit, offset)
+          .all(),
         db
           .prepare('SELECT DISTINCT action FROM audit_log ORDER BY action ASC')
           .all<{ action: string }>(),
       ]);
 
+      const total = Number(countRow?.cnt || 0);
+      const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+
       return jsonResp({
         logs: logsRes.results || [],
         actions: (actionsRes.results || []).map((a) => a.action),
+        total,
+        page,
+        limit,
+        totalPages,
       });
     }
   } catch (e: unknown) {

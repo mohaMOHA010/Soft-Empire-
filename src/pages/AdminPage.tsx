@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Edit3,
   FileSpreadsheet,
   Percent,
@@ -136,8 +138,12 @@ export function AdminPage({
   const [auditLogs, setAuditLogs] = useState<AuditLogItem[]>([]);
   const [auditActions, setAuditActions] = useState<string[]>([]);
   const [auditActionFilter, setAuditActionFilter] = useState<string>('all');
+  const [auditPage, setAuditPage] = useState<number>(1);
+  const [auditTotal, setAuditTotal] = useState<number>(0);
+  const [auditTotalPages, setAuditTotalPages] = useState<number>(0);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState<string | null>(null);
+  const initialOverviewLoadedRef = useRef<boolean>(false);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -286,11 +292,15 @@ export function AdminPage({
         setServers(acadData.servers);
         setMessages(acadData.messages);
 
-        if (acadData.courses.length > 0 && !lessonForm.courseId) {
-          setLessonForm((prev) => ({ ...prev, courseId: acadData.courses[0].id }));
+        if (acadData.courses.length > 0) {
+          setLessonForm((prev) =>
+            prev.courseId ? prev : { ...prev, courseId: acadData.courses[0].id }
+          );
         }
-        if (acadData.brands.length > 0 && !serverForm.brandId) {
-          setServerForm((prev) => ({ ...prev, brandId: acadData.brands[0].id }));
+        if (acadData.brands.length > 0) {
+          setServerForm((prev) =>
+            prev.brandId ? prev : { ...prev, brandId: acadData.brands[0].id }
+          );
         }
       }
 
@@ -313,11 +323,12 @@ export function AdminPage({
         }
         setOrderEdits(initialEdits);
 
-        if (storeData.categories.length > 0 && !storeServiceForm.categoryId) {
-          setStoreServiceForm((prev) => ({
-            ...prev,
-            categoryId: storeData.categories[0].id,
-          }));
+        if (storeData.categories.length > 0) {
+          setStoreServiceForm((prev) =>
+            prev.categoryId
+              ? prev
+              : { ...prev, categoryId: storeData.categories[0].id }
+          );
         }
       }
       setError(null);
@@ -326,14 +337,7 @@ export function AdminPage({
     } finally {
       setLoading(false);
     }
-  }, [
-    getToken,
-    lessonForm.courseId,
-    needOverview,
-    needStoreOverview,
-    serverForm.brandId,
-    storeServiceForm.categoryId,
-  ]);
+  }, [getToken, needOverview, needStoreOverview]);
 
   const loadAudit = useCallback(async () => {
     if (!canAccessTab('audit')) return;
@@ -341,22 +345,29 @@ export function AdminPage({
     setAuditError(null);
     try {
       const token = await getToken();
-      const qs =
-        auditActionFilter && auditActionFilter !== 'all'
-          ? `?action=${encodeURIComponent(auditActionFilter)}`
-          : '';
-      const res = await apiRequest<{ logs: AuditLogItem[]; actions: string[] }>(
-        `/api/admin/audit${qs}`,
-        { token }
-      );
+      const params = new URLSearchParams({
+        page: String(auditPage),
+        limit: '12',
+      });
+      if (auditActionFilter && auditActionFilter !== 'all') {
+        params.set('action', auditActionFilter);
+      }
+      const res = await apiRequest<{
+        logs: AuditLogItem[];
+        actions: string[];
+        total?: number;
+        totalPages?: number;
+      }>(`/api/admin/audit?${params.toString()}`, { token });
       setAuditLogs(res.logs || []);
       setAuditActions(res.actions || []);
+      setAuditTotal(Number(res.total ?? res.logs?.length ?? 0));
+      setAuditTotalPages(Number(res.totalPages ?? 0));
     } catch (err) {
       setAuditError(err instanceof Error ? err.message : 'تعذر تحميل سجل المراجعة');
     } finally {
       setAuditLoading(false);
     }
-  }, [auditActionFilter, canAccessTab, getToken]);
+  }, [auditActionFilter, auditPage, canAccessTab, getToken]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -389,8 +400,15 @@ export function AdminPage({
   ]);
 
   useEffect(() => {
-    if (!authLoading && isSignedIn && hasAnyAdminTab && !isUnauthorizedRequestedTab) {
-      loadAll();
+    if (!isSignedIn) {
+      initialOverviewLoadedRef.current = false;
+      return;
+    }
+    if (!authLoading && hasAnyAdminTab && !isUnauthorizedRequestedTab) {
+      if (!initialOverviewLoadedRef.current) {
+        initialOverviewLoadedRef.current = true;
+        void loadAll();
+      }
     } else if (!authLoading) {
       setLoading(false);
     }
@@ -1975,13 +1993,16 @@ export function AdminPage({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-sm font-bold text-cyan-300">
               <ScrollText className="h-4 w-4" />
-              <span>سجل المراجعة (آخر 200 إجراء)</span>
+              <span>سجل المراجعة ({auditTotal.toLocaleString('en-US')})</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={auditActionFilter}
-                onChange={(e) => setAuditActionFilter(e.target.value)}
+                onChange={(e) => {
+                  setAuditActionFilter(e.target.value);
+                  setAuditPage(1);
+                }}
                 className="min-h-[40px] rounded-xl border border-sky-400/20 bg-[#0D1324] px-3 py-2 text-xs font-semibold text-white focus:border-[#2F6BFF] focus:outline-none"
               >
                 <option value="all">كل الإجراءات</option>
@@ -2070,6 +2091,36 @@ export function AdminPage({
                   </div>
                 </div>
               ))}
+
+              {auditTotalPages > 1 && (
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-4">
+                  <button
+                    type="button"
+                    disabled={auditPage <= 1}
+                    onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                    <span>السابق</span>
+                  </button>
+
+                  <span className="px-3 font-mono text-xs font-bold tabular-nums text-cyan-300">
+                    {auditPage} / {auditTotalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={auditPage >= auditTotalPages}
+                    onClick={() =>
+                      setAuditPage((p) => Math.min(auditTotalPages, p + 1))
+                    }
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <span>التالي</span>
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -86,6 +86,16 @@ function isSafeHttpUrl(raw: string): boolean {
   }
 }
 
+function isYouTubeHostUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
+    return host === 'youtube.com' || host === 'youtu.be' || host === 'youtube-nocookie.com';
+  } catch {
+    return false;
+  }
+}
+
 function resolveVideoMetadata(rawVideoUrl: unknown): {
   valid: boolean;
   videoUrl: string;
@@ -118,6 +128,17 @@ function resolveVideoMetadata(rawVideoUrl: unknown): {
     };
   }
 
+  // Reject malformed YouTube URLs explicitly instead of treating them as direct video URLs
+  if (isYouTubeHostUrl(raw)) {
+    return {
+      valid: false,
+      videoUrl: '',
+      youtubeId: null,
+      isShort: false,
+      defaultThumb: '',
+    };
+  }
+
   if (isSafeHttpUrl(raw)) {
     return {
       valid: true,
@@ -135,6 +156,30 @@ function resolveVideoMetadata(rawVideoUrl: unknown): {
     isShort: false,
     defaultThumb: '',
   };
+}
+
+async function findDuplicateMaintenanceVideo(
+  db: NonNullable<AuthD1Env['DB']>,
+  videoMeta: { videoUrl: string; youtubeId: string | null },
+  excludeId?: string
+): Promise<boolean> {
+  if (!videoMeta.videoUrl) return false;
+  const candidates = new Set<string>([videoMeta.videoUrl]);
+  if (videoMeta.youtubeId) {
+    const encoded = encodeURIComponent(videoMeta.youtubeId);
+    candidates.add(`https://www.youtube.com/watch?v=${encoded}`);
+    candidates.add(`https://www.youtube.com/shorts/${encoded}`);
+  }
+  const candidateList = Array.from(candidates);
+  const placeholders = candidateList.map(() => '?').join(', ');
+  const sql = excludeId
+    ? `SELECT id FROM maintenance_faults WHERE video_url IN (${placeholders}) AND id != ? LIMIT 1`
+    : `SELECT id FROM maintenance_faults WHERE video_url IN (${placeholders}) LIMIT 1`;
+  const row = await db
+    .prepare(sql)
+    .bind(...(excludeId ? [...candidateList, excludeId] : candidateList))
+    .first<{ id: string }>();
+  return Boolean(row);
 }
 
 function mapRowToDto(row: MaintenanceFaultRow): MaintenanceFaultDto {
@@ -294,7 +339,7 @@ export async function handleMaintenanceApi(
         .first<{ cnt: number }>(),
       db
         .prepare(
-          `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, thumbnail_url, status, created_by, created_at, updated_at
+          `SELECT id, title, slug, summary, '' AS description, device_type, brand, severity, video_url, thumbnail_url, status, created_by, created_at, updated_at
            FROM maintenance_faults
            WHERE ${whereSql}
            ORDER BY ${orderSql}
@@ -306,7 +351,8 @@ export async function handleMaintenanceApi(
         .prepare(
           `SELECT brand, device_type, severity
            FROM maintenance_faults
-           WHERE status = 'published'`
+           WHERE status = 'published'
+           GROUP BY brand, device_type, severity`
         )
         .all<{ brand: string | null; device_type: string | null; severity: string | null }>(),
     ]);
@@ -391,10 +437,19 @@ export async function handleMaintenanceApi(
 
   const db = env!.DB!;
 
-  // GET /api/admin/maintenance
+  // GET /api/admin/maintenance?page=1&limit=12&q=...&status=...
   if (isAdminListOrCreate && method === 'GET') {
     const statusFilter = (url.searchParams.get('status') || '').trim();
     const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+
+    const pageRaw = Number(url.searchParams.get('page') || 1);
+    const limitRaw = Number(url.searchParams.get('limit') || 12);
+    const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
+    const limit =
+      Number.isFinite(limitRaw) && limitRaw >= 1
+        ? Math.min(100, Math.floor(limitRaw))
+        : 12;
+    const offset = (page - 1) * limit;
 
     const whereParts: string[] = [];
     const bindings: unknown[] = [];
@@ -405,23 +460,61 @@ export async function handleMaintenanceApi(
     }
     if (q) {
       const like = `%${q}%`;
-      whereParts.push('(LOWER(title) LIKE ? OR LOWER(brand) LIKE ? OR LOWER(device_type) LIKE ?)');
-      bindings.push(like, like, like);
+      whereParts.push(
+        '(LOWER(title) LIKE ? OR LOWER(summary) LIKE ? OR LOWER(brand) LIKE ? OR LOWER(device_type) LIKE ? OR LOWER(slug) LIKE ?)'
+      );
+      bindings.push(like, like, like, like, like);
     }
 
     const whereClause = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : '';
-    const res = await db
-      .prepare(
-        `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, thumbnail_url, status, created_by, created_at, updated_at
-         FROM maintenance_faults
-         ${whereClause}
-         ORDER BY updated_at DESC, created_at DESC`
-      )
-      .bind(...bindings)
-      .all<MaintenanceFaultRow>();
+
+    const [countRow, listRes, allFacets] = await Promise.all([
+      db
+        .prepare(`SELECT COUNT(*) AS cnt FROM maintenance_faults ${whereClause}`)
+        .bind(...bindings)
+        .first<{ cnt: number }>(),
+      db
+        .prepare(
+          `SELECT id, title, slug, summary, '' AS description, device_type, brand, severity, video_url, thumbnail_url, status, created_by, created_at, updated_at
+           FROM maintenance_faults
+           ${whereClause}
+           ORDER BY updated_at DESC, created_at DESC
+           LIMIT ? OFFSET ?`
+        )
+        .bind(...bindings, limit, offset)
+        .all<MaintenanceFaultRow>(),
+      db
+        .prepare(
+          `SELECT brand, device_type, severity
+           FROM maintenance_faults
+           GROUP BY brand, device_type, severity`
+        )
+        .all<{ brand: string | null; device_type: string | null; severity: string | null }>(),
+    ]);
+
+    const total = Number(countRow?.cnt || 0);
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+
+    const brandsSet = new Set<string>();
+    const devicesSet = new Set<string>();
+    const severitiesSet = new Set<string>();
+    for (const row of allFacets.results || []) {
+      if (row.brand && row.brand.trim()) brandsSet.add(row.brand.trim());
+      if (row.device_type && row.device_type.trim()) devicesSet.add(row.device_type.trim());
+      if (row.severity && row.severity.trim()) severitiesSet.add(row.severity.trim());
+    }
 
     return jsonResp({
-      items: (res.results || []).map(mapRowToDto),
+      items: (listRes.results || []).map(mapRowToDto),
+      total,
+      page,
+      limit,
+      totalPages,
+      filters: {
+        brands: Array.from(brandsSet),
+        deviceTypes: Array.from(devicesSet),
+        severities: Array.from(severitiesSet),
+      },
     });
   }
 
@@ -437,6 +530,13 @@ export async function handleMaintenanceApi(
       );
     }
 
+    if (videoMeta.videoUrl) {
+      const isDuplicate = await findDuplicateMaintenanceVideo(db, videoMeta);
+      if (isDuplicate) {
+        return jsonResp({ error: 'الرابط ده متسجل بالفعل' }, 409);
+      }
+    }
+
     const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
     let title = rawTitle;
     if (!title && videoMeta.youtubeId) {
@@ -447,7 +547,7 @@ export async function handleMaintenanceApi(
       );
     }
 
-    if (!title) {
+    if (!title && !videoMeta.youtubeId) {
       return jsonResp(
         { error: 'يرجى إدخال عنوان عطل الصيانة أو رابط يوتيوب لجلب العنوان تلقائيًا.' },
         400
@@ -593,6 +693,13 @@ export async function handleMaintenanceApi(
           { error: 'رابط الفيديو غير صالح. أدخل رابط يوتيوب صحيح أو رابط فيديو مباشر (http/https).' },
           400
         );
+      }
+
+      if (hasVideoInput && videoMeta.videoUrl) {
+        const isDuplicate = await findDuplicateMaintenanceVideo(db, videoMeta, faultId);
+        if (isDuplicate) {
+          return jsonResp({ error: 'الرابط ده متسجل بالفعل' }, 409);
+        }
       }
 
       let title = existing.title;
