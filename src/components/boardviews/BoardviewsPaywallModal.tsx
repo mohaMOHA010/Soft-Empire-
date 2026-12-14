@@ -287,7 +287,7 @@ export function BoardviewsPaywallModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5 backdrop-blur-md overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-5 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="bv-paywall-title"
@@ -295,13 +295,13 @@ export function BoardviewsPaywallModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bv-glass-surface relative my-auto w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-[24px] border border-[#2F6BFF]/35 bg-[#0B1020] p-5 sm:p-7 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.95)] space-y-6">
+      <div className="bv-glass-surface relative my-auto w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7 shadow-[var(--shadow)] space-y-6">
         {/* Close button */}
         <button
           type="button"
           onClick={onClose}
           aria-label="إغلاق نافذة الاشتراك"
-          className="absolute left-4 top-4 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:border-white/25 hover:text-white"
+          className="absolute left-4 top-4 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-2 text-[var(--text-muted)] transition hover:border-[var(--brand)] hover:text-[var(--ink)]"
         >
           <X className="h-4 w-4" />
         </button>
@@ -309,14 +309,14 @@ export function BoardviewsPaywallModal({
         {/* Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pl-10">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-amber-400/40 bg-amber-500/15 text-amber-300">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]">
               <Crown className="h-6 w-6" />
             </div>
             <div>
-              <h2 id="bv-paywall-title" className="text-lg sm:text-xl font-extrabold text-white">
+              <h2 id="bv-paywall-title" className="text-lg sm:text-xl font-extrabold text-[var(--ink)]">
                 افتح مكتبة مخططات الهواتف بالكامل
               </h2>
-              <p className="mt-0.5 text-xs sm:text-sm text-slate-300">
+              <p className="mt-0.5 text-xs sm:text-sm text-[var(--text-muted)]">
                 {reasonMessage ||
                   'اختر الاشتراك الشهري أو السنوي بلا حدود، أو افتح الموديل باستخدام رصيد الموديلات.'}
               </p>
@@ -324,9 +324,9 @@ export function BoardviewsPaywallModal({
           </div>
 
           {accessStatus && !accessStatus.hasUnlimitedDaily && (
-            <div className="shrink-0 rounded-xl border border-white/10 bg-[#070B16] px-3.5 py-2 text-xs">
-              <span className="text-slate-400">الاستخدام المجاني اليوم: </span>
-              <span className="font-mono font-bold text-[#22D3EE]" dir="ltr">
+            <div className="shrink-0 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs">
+              <span className="text-[var(--text-muted)]">الاستخدام المجاني اليوم: </span>
+              <span className="font-mono font-bold text-[var(--link-and-active)]" dir="ltr">
                 {accessStatus.usedToday} / {accessStatus.dailyLimit}
               </span>
             </div>
@@ -335,16 +335,16 @@ export function BoardviewsPaywallModal({
 
         {/* One-Click Credit Unlock Banner when user has credits */}
         {canUnlockTargetDirectly && (
-          <div className="flex flex-col gap-3 rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 rounded-2xl border border-[var(--success-border)] bg-[var(--success-bg)] p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <Coins className="h-6 w-6 shrink-0 text-emerald-300" />
+              <Coins className="h-6 w-6 shrink-0 text-[var(--success)]" />
               <div>
-                <p className="text-sm font-extrabold text-white">
+                <p className="text-sm font-extrabold text-[var(--ink)]">
                   لديك{' '}
-                  <span className="font-mono text-emerald-300">{currentCredits}</span>{' '}
+                  <span className="font-mono text-[var(--success)]">{currentCredits}</span>{' '}
                   رصيد موديلات متاح في حسابك
                 </p>
-                <p className="text-xs text-slate-300">
+                <p className="text-xs text-[var(--text-muted)]">
                   استخدم 1 رصيد لفتح جميع لوحات هذا الموديل{targetModelName ? ` (${targetModelName})` : ''} مدى الحياة.
                 </p>
               </div>
@@ -353,7 +353,7 @@ export function BoardviewsPaywallModal({
               type="button"
               disabled={unlockingWithCredit}
               onClick={handleUnlockWithExistingCredit}
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-xs font-extrabold text-[var(--on-dark)] dark:text-[#07100E] transition hover:bg-[var(--brand-hover)] disabled:opacity-60"
             >
               <Unlock className="h-4 w-4" />
               <span>
@@ -365,7 +365,7 @@ export function BoardviewsPaywallModal({
 
         {/* Mode Switcher Tabs: Subscription Plans vs Per-Model Credits */}
         <div
-          className="inline-flex rounded-2xl border border-white/[0.08] bg-[#070B16] p-1"
+          className="inline-flex rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-1"
           role="tablist"
           aria-label="نوع الترقية"
         >
@@ -376,8 +376,8 @@ export function BoardviewsPaywallModal({
             onClick={() => setPurchaseType('subscription')}
             className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition ${
               purchaseType === 'subscription'
-                ? 'bg-[#2F6BFF] text-white shadow'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E] shadow-[var(--shadow)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--ink)]'
             }`}
           >
             الباقات الشهرية والسنوية
@@ -389,8 +389,8 @@ export function BoardviewsPaywallModal({
             onClick={() => setPurchaseType('credits')}
             className={`rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition ${
               purchaseType === 'credits'
-                ? 'bg-[#2F6BFF] text-white shadow'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E] shadow-[var(--shadow)]'
+                : 'text-[var(--text-muted)] hover:text-[var(--ink)]'
             }`}
           >
             رصيد فتح الموديلات (Pay-per-Model)
@@ -409,12 +409,12 @@ export function BoardviewsPaywallModal({
                   onClick={() => setSelectedPlanCode(plan.code)}
                   className={`relative flex flex-col justify-between rounded-2xl border p-5 text-right transition ${
                     selected
-                      ? 'border-[#2F6BFF] bg-[#2F6BFF]/[0.14] shadow-[0_0_28px_-10px_rgba(47,107,255,0.7)]'
-                      : 'border-white/[0.08] bg-[#0F1629]/75 hover:border-white/20'
+                      ? 'border-[var(--brand)] bg-[var(--surface-muted)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--brand)]'
                   }`}
                 >
                   {plan.isBestValue && (
-                    <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-lg bg-amber-400 px-2.5 py-0.5 text-[11px] font-extrabold text-slate-950">
+                    <span className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-lg bg-[var(--accent)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--accent-ink)]">
                       <Sparkles className="h-3 w-3" />
                       الأفضل قيمة
                     </span>
@@ -422,26 +422,26 @@ export function BoardviewsPaywallModal({
 
                   <div className="space-y-3">
                     <div>
-                      <span className="text-xs font-bold text-[#22D3EE]">
+                      <span className="text-xs font-bold text-[var(--link-and-active)]">
                         {plan.durationLabel}
                       </span>
-                      <h3 className="mt-1 text-base font-extrabold text-white">
+                      <h3 className="mt-1 text-base font-extrabold text-[var(--ink)]">
                         {plan.name}
                       </h3>
-                      <p className="mt-1 text-xs text-slate-400">{plan.subtitle}</p>
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">{plan.subtitle}</p>
                     </div>
 
                     <div className="flex items-baseline gap-1.5">
-                      <span className="font-mono text-3xl font-extrabold text-white tabular-nums">
+                      <span className="font-mono text-3xl font-extrabold text-[var(--ink)] tabular-nums">
                         {plan.priceEgp.toLocaleString('en-US')}
                       </span>
-                      <span className="text-xs font-bold text-slate-300">ج.م</span>
+                      <span className="text-xs font-bold text-[var(--text-muted)]">ج.م</span>
                     </div>
 
-                    <ul className="space-y-2 border-t border-white/[0.08] pt-3 text-xs text-slate-200">
+                    <ul className="space-y-2 border-t border-[var(--divider)] pt-3 text-xs text-[var(--ink)]">
                       {plan.features.map((feat) => (
                         <li key={feat} className="flex items-start gap-2">
-                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--success)]" />
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -462,30 +462,30 @@ export function BoardviewsPaywallModal({
                   onClick={() => setSelectedPackCode(pack.code)}
                   className={`flex flex-col justify-between rounded-2xl border p-5 text-right transition ${
                     selected
-                      ? 'border-[#22D3EE] bg-[#22D3EE]/[0.1] shadow-[0_0_24px_-10px_rgba(34,211,238,0.65)]'
-                      : 'border-white/[0.08] bg-[#0F1629]/75 hover:border-white/20'
+                      ? 'border-[var(--brand)] bg-[var(--surface-muted)]'
+                      : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--brand)]'
                   }`}
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#22D3EE]">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--link-and-active)]">
                         <Coins className="h-4 w-4" />
                         <span>{pack.credits} رصيد موديلات</span>
                       </span>
-                      <span className="font-mono text-xs text-slate-400">
+                      <span className="font-mono text-xs text-[var(--text-muted)]">
                         {pack.perModelEgp} ج.م / موديل
                       </span>
                     </div>
-                    <h3 className="text-base font-extrabold text-white">{pack.name}</h3>
-                    <p className="text-xs leading-relaxed text-slate-300">
+                    <h3 className="text-base font-extrabold text-[var(--ink)]">{pack.name}</h3>
+                    <p className="text-xs leading-relaxed text-[var(--text-muted)]">
                       {pack.description}
                     </p>
                   </div>
-                  <div className="mt-4 flex items-baseline gap-1.5 border-t border-white/[0.08] pt-3">
-                    <span className="font-mono text-2xl font-extrabold text-white tabular-nums">
+                  <div className="mt-4 flex items-baseline gap-1.5 border-t border-[var(--divider)] pt-3">
+                    <span className="font-mono text-2xl font-extrabold text-[var(--ink)] tabular-nums">
                       {pack.priceEgp.toLocaleString('en-US')}
                     </span>
-                    <span className="text-xs font-bold text-slate-300">ج.م</span>
+                    <span className="text-xs font-bold text-[var(--text-muted)]">ج.م</span>
                   </div>
                 </button>
               );
@@ -494,49 +494,49 @@ export function BoardviewsPaywallModal({
         )}
 
         {/* Quick Plan Comparison Matrix */}
-        <div className="overflow-x-auto rounded-2xl border border-white/[0.08] bg-[#070B16]/85">
+        <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-[var(--bg)]">
           <table className="w-full min-w-[520px] text-right text-xs">
             <thead>
-              <tr className="border-b border-white/[0.08] text-slate-400">
+              <tr className="border-b border-[var(--border)] text-[var(--text-muted)]">
                 <th className="px-4 py-3 font-bold">المقارنة بين الباقات</th>
                 <th className="px-3 py-3 font-bold">مجاني</th>
-                <th className="px-3 py-3 font-bold text-[#22D3EE]">Pro شهري</th>
-                <th className="px-3 py-3 font-bold text-amber-300">VIP سنوي</th>
+                <th className="px-3 py-3 font-bold text-[var(--link-and-active)]">Pro شهري</th>
+                <th className="px-3 py-3 font-bold text-[var(--warning)]">VIP سنوي</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/[0.05] text-slate-300">
+            <tbody className="divide-y divide-[var(--divider)] text-[var(--ink)]">
               <tr>
                 <td className="px-4 py-2.5">الحد اليومي للمشاهدة</td>
-                <td className="px-3 py-2.5">5 مخططات / يوم</td>
-                <td className="px-3 py-2.5 text-emerald-300 font-bold">بلا حدود</td>
-                <td className="px-3 py-2.5 text-emerald-300 font-bold">بلا حدود</td>
+                <td className="px-3 py-2.5 text-[var(--text-muted)]">5 مخططات / يوم</td>
+                <td className="px-3 py-2.5 text-[var(--success)] font-bold">بلا حدود</td>
+                <td className="px-3 py-2.5 text-[var(--success)] font-bold">بلا حدود</td>
               </tr>
               <tr>
                 <td className="px-4 py-2.5">مخططات Pro الاحترافية</td>
-                <td className="px-3 py-2.5 text-slate-500">مقفل (أو بكريدت)</td>
-                <td className="px-3 py-2.5 text-emerald-300 font-bold">مفتوح بالكامل</td>
-                <td className="px-3 py-2.5 text-emerald-300 font-bold">مفتوح بالكامل</td>
+                <td className="px-3 py-2.5 text-[var(--text-muted)]">مقفل (أو بكريدت)</td>
+                <td className="px-3 py-2.5 text-[var(--success)] font-bold">مفتوح بالكامل</td>
+                <td className="px-3 py-2.5 text-[var(--success)] font-bold">مفتوح بالكامل</td>
               </tr>
               <tr>
                 <td className="px-4 py-2.5">مخططات VIP (الآيفون والفلاجشيب)</td>
-                <td className="px-3 py-2.5 text-slate-500">بكريدت فقط</td>
-                <td className="px-3 py-2.5 text-cyan-300">5 كريدت هدية</td>
-                <td className="px-3 py-2.5 text-emerald-300 font-bold">مفتوح بالكامل + 25 كريدت</td>
+                <td className="px-3 py-2.5 text-[var(--text-muted)]">بكريدت فقط</td>
+                <td className="px-3 py-2.5 text-[var(--link-and-active)]">5 كريدت هدية</td>
+                <td className="px-3 py-2.5 text-[var(--success)] font-bold">مفتوح بالكامل + 25 كريدت</td>
               </tr>
               <tr>
                 <td className="px-4 py-2.5">الحفظ للعمل أوفلاين بدون إنترنت</td>
-                <td className="px-3 py-2.5">للعينات المجانية</td>
-                <td className="px-3 py-2.5 text-emerald-300">متاح</td>
-                <td className="px-3 py-2.5 text-emerald-300">متاح بأولوية</td>
+                <td className="px-3 py-2.5 text-[var(--text-muted)]">للعينات المجانية</td>
+                <td className="px-3 py-2.5 text-[var(--success)]">متاح</td>
+                <td className="px-3 py-2.5 text-[var(--success)]">متاح بأولوية</td>
               </tr>
             </tbody>
           </table>
         </div>
 
         {/* Payment Method & Checkout Form */}
-        <form onSubmit={handleConfirmPurchase} className="space-y-4 border-t border-white/[0.08] pt-5">
+        <form onSubmit={handleConfirmPurchase} className="space-y-4 border-t border-[var(--divider)] pt-5">
           <div className="space-y-2.5">
-            <label className="block text-sm font-extrabold text-white">
+            <label className="block text-sm font-extrabold text-[var(--ink)]">
               اختر وسيلة الدفع المناسبة لك
             </label>
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
@@ -550,17 +550,17 @@ export function BoardviewsPaywallModal({
                     onClick={() => setPaymentMethod(opt.id)}
                     className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border p-3 text-center transition ${
                       active
-                        ? 'border-[#2F6BFF] bg-[#2F6BFF]/20 text-white'
-                        : 'border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20'
+                        ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--ink)]'
+                        : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--brand)]'
                     }`}
                   >
-                    <Icon className="h-4 w-4 text-[#22D3EE]" />
+                    <Icon className="h-4 w-4 text-[var(--link-and-active)]" />
                     <span className="text-xs font-bold">{opt.label}</span>
                   </button>
                 );
               })}
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[var(--text-muted)]">
               {PAYMENT_OPTIONS.find((p) => p.id === paymentMethod)?.hint}
             </p>
           </div>
@@ -569,7 +569,7 @@ export function BoardviewsPaywallModal({
             <div>
               <label
                 htmlFor="bv-payment-ref"
-                className="mb-1.5 block text-xs font-semibold text-slate-300"
+                className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]"
               >
                 رقم المرجع / رقم الهاتف المحول منه (اختياري للتأكيد الفوري)
               </label>
@@ -580,17 +580,17 @@ export function BoardviewsPaywallModal({
                 value={paymentReference}
                 onChange={(e) => setPaymentReference(e.target.value)}
                 placeholder="مثال: 010xxxxxxxx أو رقم إيصال فوري"
-                className="h-11 w-full rounded-xl border border-white/[0.1] bg-[#070B16] px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-[#2F6BFF] focus:outline-none"
+                className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
           )}
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-2">
-            <div className="flex items-center gap-2 text-xs text-slate-400">
-              <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+              <ShieldCheck className="h-4 w-4 text-[var(--success)] shrink-0" />
               <span>
                 الإجمالي المطلوب:{' '}
-                <strong className="font-mono text-base font-extrabold text-white">
+                <strong className="font-mono text-base font-extrabold text-[var(--ink)]">
                   {(purchaseType === 'subscription'
                     ? activePlan.priceEgp
                     : activePack.priceEgp
@@ -603,7 +603,7 @@ export function BoardviewsPaywallModal({
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#2F6BFF] px-7 py-3.5 text-sm font-extrabold text-white shadow-[0_12px_30px_-8px_rgba(47,107,255,0.8)] transition hover:bg-[#2558DB] disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[var(--brand)] px-7 py-3.5 text-sm font-extrabold text-[var(--on-dark)] dark:text-[#07100E] transition hover:bg-[var(--brand-hover)] disabled:opacity-60"
             >
               {!firebaseUser ? (
                 <>

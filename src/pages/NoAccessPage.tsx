@@ -29,12 +29,12 @@ export function NoAccessPage({
 
   return (
     <div className="mx-auto max-w-lg px-4 py-16 text-center">
-      <div className="glass-card rounded-3xl p-8 space-y-5 border border-rose-500/25">
-        <ShieldAlert className="mx-auto h-12 w-12 text-rose-400" />
-        <h1 className="text-2xl font-extrabold text-white">
+      <div className="glass-card rounded-3xl p-8 space-y-5 border border-[var(--danger-border)]">
+        <ShieldAlert className="mx-auto h-12 w-12 text-[var(--danger)]" />
+        <h1 className="text-2xl font-extrabold text-[var(--ink)]">
           مالكش صلاحية للصفحة دي
         </h1>
-        <p className="text-sm text-slate-400">
+        <p className="text-sm text-[var(--text-muted)]">
           الحساب الحالي لا يمتلك الصلاحية المطلوبة لفتح هذا القسم.
         </p>
 
@@ -42,7 +42,7 @@ export function NoAccessPage({
           <button
             type="button"
             onClick={() => onNavigate('/')}
-            className="cursor-pointer inline-flex w-full sm:w-auto min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#2558DB]"
+            className="cursor-pointer inline-flex w-full sm:w-auto min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-6 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
           >
             <Home className="h-4 w-4" />
             <span>العودة للرئيسية</span>
@@ -52,7 +52,7 @@ export function NoAccessPage({
             <button
               type="button"
               onClick={() => onNavigate(fallbackPath)}
-              className="cursor-pointer inline-flex w-full sm:w-auto min-h-[44px] items-center justify-center rounded-xl border border-sky-400/25 bg-[#0D1324] px-6 py-2.5 text-sm font-bold text-slate-200 hover:text-white"
+              className="cursor-pointer inline-flex w-full sm:w-auto min-h-[44px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-6 py-2.5 text-sm font-bold text-[var(--ink)] hover:border-[var(--brand)]"
             >
               الانتقال لحسابي
             </button>

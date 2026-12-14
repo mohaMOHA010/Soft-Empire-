@@ -47,27 +47,50 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               : t.tone === 'error'
                 ? AlertCircle
                 : Info;
-          const borderClass =
+          const toneStyle =
             t.tone === 'success'
-              ? 'border-emerald-400/40 text-emerald-100'
+              ? {
+                  borderColor: 'var(--success-border)',
+                  backgroundColor: 'var(--surface)',
+                  color: 'var(--ink)',
+                  iconColor: 'var(--success)',
+                }
               : t.tone === 'error'
-                ? 'border-rose-400/40 text-rose-100'
-                : 'border-cyan-400/40 text-cyan-100';
+                ? {
+                    borderColor: 'var(--danger-border)',
+                    backgroundColor: 'var(--surface)',
+                    color: 'var(--ink)',
+                    iconColor: 'var(--danger)',
+                  }
+                : {
+                    borderColor: 'var(--info-border)',
+                    backgroundColor: 'var(--surface)',
+                    color: 'var(--ink)',
+                    iconColor: 'var(--info)',
+                  };
 
           return (
             <div
               key={t.id}
-              className={`pointer-events-auto glass-card flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-sm shadow-xl ${borderClass}`}
+              style={{
+                borderColor: toneStyle.borderColor,
+                backgroundColor: toneStyle.backgroundColor,
+                color: toneStyle.color,
+              }}
+              className="pointer-events-auto flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 text-sm shadow-[var(--shadow)]"
             >
               <div className="flex items-start gap-2.5">
-                <Icon className="h-4 w-4 mt-0.5 shrink-0" />
-                <span className="leading-6">{t.message}</span>
+                <Icon
+                  className="h-4 w-4 mt-0.5 shrink-0"
+                  style={{ color: toneStyle.iconColor }}
+                />
+                <span className="leading-6 font-medium">{t.message}</span>
               </div>
               <button
                 type="button"
                 onClick={() => dismiss(t.id)}
                 aria-label="إغلاق الإشعار"
-                className="cursor-pointer text-slate-400 hover:text-white"
+                className="cursor-pointer text-[var(--text-muted)] hover:text-[var(--ink)]"
               >
                 <X className="h-4 w-4" />
               </button>

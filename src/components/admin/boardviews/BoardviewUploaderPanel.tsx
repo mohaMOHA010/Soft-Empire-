@@ -168,10 +168,10 @@ export function BoardviewUploaderPanel({
       <div className="glass-card rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-extrabold text-white">
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">
               رافع ومحلل ملفات المخططات (Board Data Uploader)
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-xs text-[var(--text-muted)] mt-1">
               يدعم صيغ JSON، OpenBoardView/Landrex (.asc / .bv)، وملفات الجداول (.csv / .cad / .fz) مع تحقق تلقائي ومعاينة حية.
             </p>
           </div>
@@ -181,7 +181,7 @@ export function BoardviewUploaderPanel({
                 key={sample.id}
                 type="button"
                 onClick={() => runParse(sample.content, sample.fileName)}
-                className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-xs font-bold text-cyan-300 hover:bg-cyan-500/20"
+                className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-bold text-[var(--link-and-active)] hover:border-[var(--brand)] transition-colors"
               >
                 <FileCode2 className="h-3.5 w-3.5" />
                 <span>تجربة {sample.label}</span>
@@ -192,13 +192,13 @@ export function BoardviewUploaderPanel({
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]">
               نسخة البوردة المستهدفة
             </label>
             <select
               value={activeBoard?.id || ''}
               onChange={(e) => setSelectedBoardId(Number(e.target.value))}
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/90 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
             >
               {boards.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -209,10 +209,10 @@ export function BoardviewUploaderPanel({
           </div>
 
           {activeBoard && (
-            <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div className="text-slate-400">الحالة الحالية للنسخة:</div>
-                <div className="font-bold text-white mt-0.5">
+                <div className="text-[var(--text-muted)]">الحالة الحالية للنسخة:</div>
+                <div className="font-bold text-[var(--ink)] mt-0.5">
                   {activeBoard.sourceFormat.toUpperCase()} ·{' '}
                   {activeBoard.componentsCount > 0
                     ? `${activeBoard.componentsCount} مكوّن · ${activeBoard.netsCount} مسار`
@@ -220,10 +220,10 @@ export function BoardviewUploaderPanel({
                 </div>
               </div>
               <span
-                className={`rounded-lg px-2.5 py-1 font-bold ${
+                className={`rounded-lg border px-2.5 py-1 font-bold ${
                   activeBoard.isPublished && activeBoard.status !== 'draft'
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : 'bg-amber-500/20 text-amber-300'
+                    ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success)]'
+                    : 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]'
                 }`}
               >
                 {activeBoard.isPublished && activeBoard.status !== 'draft'
@@ -248,10 +248,10 @@ export function BoardviewUploaderPanel({
             if (file) handleFilePicked(file);
           }}
           onClick={() => fileInputRef.current?.click()}
-          className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-all ${
+          className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition-colors ${
             dragging
-              ? 'border-[#22D3EE] bg-[#22D3EE]/10'
-              : 'border-sky-400/25 bg-[#050814]/70 hover:border-[#2F6BFF]/60'
+              ? 'border-[var(--brand)] bg-[var(--surface-muted)]'
+              : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--brand)]'
           }`}
         >
           <input
@@ -264,15 +264,15 @@ export function BoardviewUploaderPanel({
               if (file) handleFilePicked(file);
             }}
           />
-          <UploadCloud className="mx-auto h-10 w-10 text-[#22D3EE]" />
-          <p className="mt-3 text-sm font-extrabold text-white">
+          <UploadCloud className="mx-auto h-10 w-10 text-[var(--link-and-active)]" />
+          <p className="mt-3 text-sm font-extrabold text-[var(--ink)]">
             اسحب ملف البوردفيو وأفلته هنا أو اضغط لاختيار ملف
           </p>
-          <p className="mt-1 text-xs text-slate-400" dir="ltr">
+          <p className="mt-1 text-xs text-[var(--text-muted)]" dir="ltr">
             Supported: .json · .asc · .bv · .cad · .fz · .csv · .txt
           </p>
           {fileName && (
-            <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-[#2F6BFF]/40 bg-[#2F6BFF]/15 px-3 py-1 text-xs font-mono text-cyan-200" dir="ltr">
+            <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-[var(--info-border)] bg-[var(--info-bg)] px-3 py-1 text-xs font-mono text-[var(--info)]" dir="ltr">
               {fileName}
             </div>
           )}
@@ -285,17 +285,17 @@ export function BoardviewUploaderPanel({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               {parseResult.report.isValid ? (
-                <CheckCircle2 className="h-6 w-6 text-emerald-400" />
+                <CheckCircle2 className="h-6 w-6 text-[var(--success)]" />
               ) : (
-                <AlertTriangle className="h-6 w-6 text-rose-400" />
+                <AlertTriangle className="h-6 w-6 text-[var(--danger)]" />
               )}
               <div>
-                <h3 className="text-base font-extrabold text-white">
+                <h3 className="text-base font-extrabold text-[var(--ink)]">
                   تقرير التحقق والتحليل (Validation Report)
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[var(--text-muted)]">
                   الصيغة المكتشفة:{' '}
-                  <span className="font-mono text-cyan-300 uppercase">
+                  <span className="font-mono text-[var(--link-and-active)] uppercase font-bold">
                     {parseResult.report.detectedFormat}
                   </span>
                 </p>
@@ -307,7 +307,7 @@ export function BoardviewUploaderPanel({
                 <button
                   type="button"
                   onClick={() => setPreviewOpen(true)}
-                  className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[#22D3EE]/50 bg-[#22D3EE]/15 px-4 py-2 text-xs font-extrabold text-[#22D3EE] hover:bg-[#22D3EE]/25"
+                  className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[var(--info-border)] bg-[var(--info-bg)] px-4 py-2 text-xs font-extrabold text-[var(--info)] hover:border-[var(--brand)] transition-colors"
                 >
                   <Eye className="h-4 w-4" />
                   <span>معاينة حية في العارض قبل النشر</span>
@@ -317,7 +317,7 @@ export function BoardviewUploaderPanel({
                 type="button"
                 disabled={saving || !parseResult.report.isValid}
                 onClick={() => handleUploadAction(false)}
-                className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-amber-400/40 bg-amber-500/15 px-4 py-2 text-xs font-bold text-amber-300 disabled:opacity-40"
+                className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-2 text-xs font-bold text-[var(--warning)] disabled:opacity-40 transition-colors"
               >
                 <Save className="h-4 w-4" />
                 <span>حفظ كمسودة</span>
@@ -326,7 +326,7 @@ export function BoardviewUploaderPanel({
                 type="button"
                 disabled={saving || !parseResult.report.isValid}
                 onClick={() => handleUploadAction(true)}
-                className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#2F6BFF] px-5 py-2 text-xs font-extrabold text-white hover:bg-[#2459DF] disabled:opacity-40"
+                className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[var(--brand)] px-5 py-2 text-xs font-extrabold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] disabled:opacity-40 transition-colors"
               >
                 <Rocket className="h-4 w-4" />
                 <span>اعتماد ونشر المخطط</span>
@@ -343,10 +343,10 @@ export function BoardviewUploaderPanel({
           </div>
 
           {parseResult.report.errors.length > 0 && (
-            <div className="rounded-xl border border-rose-400/35 bg-rose-500/10 p-4 space-y-1">
-              <div className="text-xs font-extrabold text-rose-300">أخطاء تمنع النشر:</div>
+            <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-4 space-y-1">
+              <div className="text-xs font-extrabold text-[var(--danger)]">أخطاء تمنع النشر:</div>
               {parseResult.report.errors.map((err, i) => (
-                <div key={i} className="text-xs text-rose-200">
+                <div key={i} className="text-xs text-[var(--danger)]">
                   • {err}
                 </div>
               ))}
@@ -354,10 +354,10 @@ export function BoardviewUploaderPanel({
           )}
 
           {parseResult.report.warnings.length > 0 && (
-            <div className="rounded-xl border border-amber-400/30 bg-amber-500/10 p-4 space-y-1">
-              <div className="text-xs font-extrabold text-amber-300">ملاحظات وتحذيرات الفحص:</div>
+            <div className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 space-y-1">
+              <div className="text-xs font-extrabold text-[var(--warning)]">ملاحظات وتحذيرات الفحص:</div>
               {parseResult.report.warnings.map((w, i) => (
-                <div key={i} className="text-xs text-amber-200">
+                <div key={i} className="text-xs text-[var(--warning)]">
                   • {w}
                 </div>
               ))}
@@ -366,12 +366,12 @@ export function BoardviewUploaderPanel({
 
           {parseResult.report.topNets.length > 0 && (
             <div className="space-y-2">
-              <div className="text-xs font-bold text-slate-300">أهم المسارات المكتشفة:</div>
+              <div className="text-xs font-bold text-[var(--text-muted)]">أهم المسارات المكتشفة:</div>
               <div className="flex flex-wrap gap-2" dir="ltr">
                 {parseResult.report.topNets.map((n) => (
                   <span
                     key={n.net}
-                    className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 font-mono text-xs text-emerald-300"
+                    className="rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-2.5 py-1 font-mono text-xs text-[var(--success)]"
                   >
                     {n.net} ({n.pinsCount})
                   </span>
@@ -384,27 +384,29 @@ export function BoardviewUploaderPanel({
 
       {/* Live Preview Modal using the real BoardviewCanvas */}
       {previewOpen && parseResult?.document && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-[#05070E]/95 backdrop-blur-xl">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0A0E1A] px-4 py-3">
+        <div className="fixed inset-0 z-50 flex flex-col bg-[var(--bg)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3">
             <div className="flex items-center gap-3">
-              <Layers className="h-5 w-5 text-[#22D3EE]" />
+              <Layers className="h-5 w-5 text-[var(--link-and-active)]" />
               <div>
-                <div className="text-sm font-extrabold text-white">
+                <div className="text-sm font-extrabold text-[var(--ink)]">
                   معاينة حية قبل النشر — {parseResult.document.modelName} ({parseResult.document.boardVersion})
                 </div>
-                <div className="text-[11px] text-slate-400">
+                <div className="text-[11px] text-[var(--text-muted)]">
                   اضغط على أي بن أو مكوّن لاختبار تتبع المسارات والتحقق من الإحداثيات
                 </div>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-white/10 bg-[#05070E] p-1" dir="ltr">
+              <div className="inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1" dir="ltr">
                 <button
                   type="button"
                   onClick={() => setPreviewMode('pcb')}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
-                    previewMode === 'pcb' ? 'bg-[#2F6BFF] text-white' : 'text-slate-400'
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+                    previewMode === 'pcb'
+                      ? 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   PCB Map
@@ -412,8 +414,10 @@ export function BoardviewUploaderPanel({
                 <button
                   type="button"
                   onClick={() => setPreviewMode('schematic')}
-                  className={`rounded-lg px-2.5 py-1 text-xs font-bold ${
-                    previewMode === 'schematic' ? 'bg-[#2F6BFF] text-white' : 'text-slate-400'
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-bold transition-colors ${
+                    previewMode === 'schematic'
+                      ? 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--ink)]'
                   }`}
                 >
                   Schematic
@@ -423,7 +427,7 @@ export function BoardviewUploaderPanel({
               <button
                 type="button"
                 onClick={() => setPreviewSide((s) => (s === 'top' ? 'bottom' : 'top'))}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-3 py-1.5 text-xs font-bold text-cyan-300"
+                className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-bold text-[var(--link-and-active)] hover:border-[var(--brand)] transition-colors"
               >
                 <FlipHorizontal2 className="h-4 w-4" />
                 <span dir="ltr">{previewSide.toUpperCase()}</span>
@@ -431,7 +435,7 @@ export function BoardviewUploaderPanel({
               <button
                 type="button"
                 onClick={() => previewCanvasRef.current?.zoomIn()}
-                className="rounded-xl border border-white/10 bg-white/[0.05] p-2 text-slate-200"
+                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-2 text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
                 title="تكبير"
               >
                 <ZoomIn className="h-4 w-4" />
@@ -439,7 +443,7 @@ export function BoardviewUploaderPanel({
               <button
                 type="button"
                 onClick={() => previewCanvasRef.current?.zoomOut()}
-                className="rounded-xl border border-white/10 bg-white/[0.05] p-2 text-slate-200"
+                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-2 text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
                 title="تصغير"
               >
                 <ZoomOut className="h-4 w-4" />
@@ -447,7 +451,7 @@ export function BoardviewUploaderPanel({
               <button
                 type="button"
                 onClick={() => previewCanvasRef.current?.fitToScreen()}
-                className="rounded-xl border border-white/10 bg-white/[0.05] p-2 text-slate-200"
+                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-2 text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
                 title="ملاءمة للشاشة"
               >
                 <Maximize2 className="h-4 w-4" />
@@ -457,7 +461,7 @@ export function BoardviewUploaderPanel({
                 type="button"
                 disabled={saving}
                 onClick={() => handleUploadAction(true)}
-                className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-extrabold text-white hover:bg-emerald-500"
+                className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[var(--success)] px-4 py-1.5 text-xs font-extrabold text-[var(--on-dark)] dark:text-[#07100E] hover:opacity-90 disabled:opacity-50"
               >
                 <Rocket className="h-4 w-4" />
                 <span>نشر الآن</span>
@@ -465,14 +469,14 @@ export function BoardviewUploaderPanel({
               <button
                 type="button"
                 onClick={() => setPreviewOpen(false)}
-                className="cursor-pointer rounded-xl border border-white/15 bg-white/[0.05] p-2 text-slate-300 hover:text-white"
+                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-2 text-[var(--text-muted)] hover:text-[var(--ink)] transition-colors"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          <div className="relative flex-1 overflow-hidden">
+          <div className="relative flex-1 overflow-hidden bg-[#05070E]">
             <BoardviewCanvas
               ref={previewCanvasRef}
               doc={parseResult.document}
@@ -504,14 +508,14 @@ export function BoardviewUploaderPanel({
             />
 
             {(previewComp || previewNet) && (
-              <div className="absolute bottom-4 right-4 rounded-2xl border border-white/15 bg-[#090D1A]/90 px-4 py-3 text-xs backdrop-blur-xl space-y-1">
+              <div className="absolute bottom-4 right-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs shadow-[var(--shadow)] space-y-1">
                 {previewComp && (
-                  <div className="font-mono font-bold text-pink-300" dir="ltr">
+                  <div className="font-mono font-bold text-[var(--ink)]" dir="ltr">
                     Component: {previewComp.designator} ({previewComp.value})
                   </div>
                 )}
                 {previewNet && (
-                  <div className="font-mono font-bold text-emerald-300" dir="ltr">
+                  <div className="font-mono font-bold text-[var(--success)]" dir="ltr">
                     Net Highlighted: {previewNet}
                   </div>
                 )}
@@ -526,11 +530,11 @@ export function BoardviewUploaderPanel({
 
 function ReportStat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3 text-center">
-      <div className="font-mono text-lg font-extrabold text-white tabular-nums">
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-center">
+      <div className="font-mono text-lg font-extrabold text-[var(--ink)] tabular-nums">
         {value.toLocaleString('en-US')}
       </div>
-      <div className="text-[11px] text-slate-400 mt-0.5">{label}</div>
+      <div className="text-[11px] text-[var(--text-muted)] mt-0.5">{label}</div>
     </div>
   );
 }

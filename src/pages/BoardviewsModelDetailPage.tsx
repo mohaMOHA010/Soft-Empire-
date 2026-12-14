@@ -436,7 +436,7 @@ export function BoardviewsModelDetailPage({
   if (loading) {
     return (
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
-        <div className="h-6 w-64 rounded-lg bg-white/[0.06]" />
+        <div className="h-6 w-64 rounded-lg bg-[var(--surface-muted)]" />
         <SkeletonCard className="h-80" />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <SkeletonCard />
@@ -461,7 +461,6 @@ export function BoardviewsModelDetailPage({
 
   const { brand, model, boards, prevModel, nextModel, relatedModels } = detail;
   const primaryBoard = boards[0] ?? null;
-  const accent = brand.accentColor || '#2F6BFF';
   const hasAnyLocked = boards.some((b) => !isBoardAccessible(b));
   const isModelUnlockedByCredit = Boolean(
     accessStatus?.unlockedModelIds.includes(model.id)
@@ -471,15 +470,10 @@ export function BoardviewsModelDetailPage({
   );
 
   return (
-    <div className="min-h-screen bg-[#0A0E1A]">
+    <div className="min-h-screen bg-[var(--bg)]">
       {/* Top Breadcrumb + Prev/Next Navigation + Hero */}
-      <section className="relative overflow-hidden border-b border-white/[0.06] py-10 sm:py-12">
+      <section className="relative overflow-hidden border-b border-[var(--divider)] py-10 sm:py-12">
         <CircuitBackdrop />
-        <div
-          className="pointer-events-none absolute -top-24 right-1/4 h-72 w-72 rounded-full opacity-20 blur-[120px]"
-          style={{ backgroundColor: accent }}
-          aria-hidden="true"
-        />
 
         <div className="relative mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
           {/* Top Navigation Bar: Breadcrumb + Previous / Next Model */}
@@ -501,9 +495,9 @@ export function BoardviewsModelDetailPage({
                   onClick={() =>
                     onNavigate(`/boardviews/${brand.slug}/${prevModel.slug}`)
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-[#2F6BFF]/45 hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] transition hover:border-[var(--brand)] hover:text-[var(--link-and-active)]"
                 >
-                  <ArrowRight className="h-3.5 w-3.5 text-[#22D3EE]" />
+                  <ArrowRight className="h-3.5 w-3.5 text-[var(--link-and-active)]" />
                   <span>السابق:</span>
                   <span className="max-w-[120px] truncate" dir="ltr">
                     {prevModel.displayName}
@@ -517,13 +511,13 @@ export function BoardviewsModelDetailPage({
                   onClick={() =>
                     onNavigate(`/boardviews/${brand.slug}/${nextModel.slug}`)
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-[#2F6BFF]/45 hover:text-white"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] transition hover:border-[var(--brand)] hover:text-[var(--link-and-active)]"
                 >
                   <span>التالي:</span>
                   <span className="max-w-[120px] truncate" dir="ltr">
                     {nextModel.displayName}
                   </span>
-                  <ArrowLeft className="h-3.5 w-3.5 text-[#22D3EE]" />
+                  <ArrowLeft className="h-3.5 w-3.5 text-[var(--link-and-active)]" />
                 </button>
               ) : null}
             </div>
@@ -535,23 +529,16 @@ export function BoardviewsModelDetailPage({
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
                 {/* Large Phone / PCB Image */}
                 <div className="lg:col-span-5">
-                  <div className="relative overflow-hidden rounded-[20px] border border-white/[0.08] bg-[#0B1120] p-4 sm:p-6">
-                    <div
-                      className="pointer-events-none absolute inset-0 opacity-20"
-                      style={{
-                        background: `radial-gradient(circle at 50% 35%, ${accent}, transparent 70%)`,
-                      }}
-                      aria-hidden="true"
-                    />
+                  <div className="relative overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface-muted)] p-4 sm:p-6">
                     <ResilientImage
                       src={model.imageUrl}
                       alt={model.displayName}
                       lazy={false}
                       className="relative mx-auto h-56 w-full rounded-2xl object-contain sm:h-64"
                     />
-                    <div className="relative mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs text-slate-400">
+                    <div className="relative mt-4 flex items-center justify-between border-t border-[var(--divider)] pt-3 text-xs text-[var(--text-muted)]">
                       <span>{brand.nameAr} · {model.series}</span>
-                      <span className="font-mono font-bold text-[#22D3EE]" dir="ltr">
+                      <span className="font-mono font-bold text-[var(--link-and-active)]" dir="ltr">
                         {model.modelNumber}
                       </span>
                     </div>
@@ -570,7 +557,7 @@ export function BoardviewsModelDetailPage({
                       <Badge
                         tone="neutral"
                         label={`إصدار ${model.year}`}
-                        icon={<Calendar className="h-3.5 w-3.5 text-[#22D3EE]" />}
+                        icon={<Calendar className="h-3.5 w-3.5 text-[var(--link-and-active)]" />}
                       />
                       {primaryBoard ? (
                         <BoardAccessBadge level={primaryBoard.accessLevel} />
@@ -578,20 +565,20 @@ export function BoardviewsModelDetailPage({
                     </div>
 
                     <h1
-                      className="text-2xl font-extrabold tracking-tight text-white sm:text-4xl"
+                      className="text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-4xl"
                       dir="ltr"
                     >
                       {model.displayName}
                     </h1>
 
                     {/* Model Variant Numbers */}
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
-                      <span className="text-slate-400">أرقام الطراز:</span>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                      <span>أرقام الطراز:</span>
                       {model.variantCodes.map((code) => (
                         <span
                           key={code}
                           dir="ltr"
-                          className="rounded-lg border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 font-mono text-slate-200"
+                          className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 font-mono text-[var(--ink)]"
                         >
                           {code}
                         </span>
@@ -604,22 +591,22 @@ export function BoardviewsModelDetailPage({
                     <SpecMiniCard
                       label="المعالج (Chipset)"
                       value={model.chipset}
-                      icon={<Cpu className="h-4 w-4 text-[#22D3EE]" />}
+                      icon={<Cpu className="h-4 w-4 text-[var(--link-and-active)]" />}
                     />
                     <SpecMiniCard
                       label="آيسي الباور (PMIC)"
                       value={model.pmic}
-                      icon={<Zap className="h-4 w-4 text-[#2F6BFF]" />}
+                      icon={<Zap className="h-4 w-4 text-[var(--brand)]" />}
                     />
                     <SpecMiniCard
                       label="الذاكرة (Memory)"
                       value={model.memoryType}
-                      icon={<HardDrive className="h-4 w-4 text-cyan-300" />}
+                      icon={<HardDrive className="h-4 w-4 text-[var(--link-and-active)]" />}
                     />
                     <SpecMiniCard
                       label="إصدارات اللوحة"
                       value={`${boards.length} لوحة متوفرة`}
-                      icon={<Layers className="h-4 w-4 text-emerald-400" />}
+                      icon={<Layers className="h-4 w-4 text-[var(--success)]" />}
                     />
                   </div>
 
@@ -632,7 +619,7 @@ export function BoardviewsModelDetailPage({
                           ? handleOpenBoard(primaryBoard)
                           : setActiveTab('boards')
                       }
-                      className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-2xl bg-[#2F6BFF] px-7 py-3.5 text-sm font-extrabold text-white shadow-[0_12px_32px_-8px_rgba(47,107,255,0.8)] transition hover:bg-[#2558DB]"
+                      className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2.5 rounded-2xl bg-[var(--brand)] px-7 py-3.5 text-sm font-extrabold text-[var(--on-dark)] dark:text-[#07100E] transition hover:bg-[var(--brand-hover)]"
                     >
                       {primaryBoard && !isBoardAccessible(primaryBoard) ? (
                         <Lock className="h-4 w-4" />
@@ -652,12 +639,12 @@ export function BoardviewsModelDetailPage({
                       aria-pressed={isFavorite}
                       className={`inline-flex items-center gap-2 rounded-2xl border px-4 py-3.5 text-sm font-bold transition ${
                         isFavorite
-                          ? 'border-rose-400/50 bg-rose-500/15 text-rose-300'
-                          : 'border-white/[0.1] bg-white/[0.04] text-slate-200 hover:border-rose-400/40 hover:text-white'
+                          ? 'border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger)]'
+                          : 'border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--danger-border)] hover:text-[var(--danger)]'
                       }`}
                     >
                       <Heart
-                        className={`h-4 w-4 ${isFavorite ? 'fill-rose-400 text-rose-400' : ''}`}
+                        className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`}
                       />
                       <span>{isFavorite ? 'في المفضلة' : 'إضافة للمفضلة'}</span>
                     </button>
@@ -665,17 +652,17 @@ export function BoardviewsModelDetailPage({
                     <button
                       type="button"
                       onClick={handleShare}
-                      className="inline-flex items-center gap-2 rounded-2xl border border-white/[0.1] bg-white/[0.04] px-4 py-3.5 text-sm font-bold text-slate-200 transition hover:border-[#22D3EE]/45 hover:text-white"
+                      className="inline-flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-sm font-bold text-[var(--ink)] transition hover:border-[var(--brand)] hover:text-[var(--link-and-active)]"
                     >
-                      <Share2 className="h-4 w-4 text-[#22D3EE]" />
+                      <Share2 className="h-4 w-4 text-[var(--link-and-active)]" />
                       <span>مشاركة</span>
                     </button>
                   </div>
 
                   {accessStatus && (
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-300">
-                      <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#0B1120]/80 px-3 py-1.5">
-                        <Crown className="h-3.5 w-3.5 text-amber-300" />
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
+                      <span className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5">
+                        <Crown className="h-3.5 w-3.5 text-[var(--warning)]" />
                         <span>
                           {accessStatus.activeSubscription
                             ? `اشتراك نشط: ${accessStatus.activeSubscription.planName}`
@@ -683,11 +670,11 @@ export function BoardviewsModelDetailPage({
                         </span>
                       </span>
                       {accessStatus.isAuthenticated && (
-                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] bg-[#0B1120]/80 px-3 py-1.5">
-                          <Sparkles className="h-3.5 w-3.5 text-[#22D3EE]" />
+                        <span className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5">
+                          <Sparkles className="h-3.5 w-3.5 text-[var(--link-and-active)]" />
                           <span>
                             رصيد الموديلات:{' '}
-                            <strong className="font-mono text-white">
+                            <strong className="font-mono text-[var(--ink)]">
                               {accessStatus.creditsBalance}
                             </strong>
                           </span>
@@ -706,16 +693,16 @@ export function BoardviewsModelDetailPage({
       <div className="mx-auto max-w-7xl space-y-12 px-4 py-10 sm:px-6 lg:px-8">
         {/* Locked State Banner when Paid Boards Exist */}
         {hasAnyLocked && (
-          <div className="bv-glass-surface flex flex-col justify-between gap-4 rounded-[20px] border border-amber-400/25 bg-gradient-to-l from-amber-500/[0.08] via-[#0F1629]/85 to-[#2F6BFF]/[0.1] p-5 sm:flex-row sm:items-center">
+          <div className="bv-glass-surface flex flex-col justify-between gap-4 rounded-[20px] border border-[var(--warning-border)] bg-[var(--warning-bg)] p-5 sm:flex-row sm:items-center">
             <div className="flex items-start gap-3.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-amber-400/35 bg-amber-500/15 text-amber-300">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[var(--warning-border)] bg-[var(--surface)] text-[var(--warning)]">
                 <Crown className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <h2 className="text-sm font-extrabold text-white sm:text-base">
+                <h2 className="text-sm font-extrabold text-[var(--ink)] sm:text-base">
                   يتضمن هذا الموديل مخططات احترافية مخصصة للمشتركين
                 </h2>
-                <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
+                <p className="text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
                   رقّ حسابك لباقة Pro أو VIP لفتح جميع الطبقات، خرائط الممانعات الدقيقة، ومسارات المعالج دون قيود.
                 </p>
               </div>
@@ -728,7 +715,7 @@ export function BoardviewsModelDetailPage({
                   boards.find((b) => b.accessLevel !== 'free') ?? boards[0]
                 )
               }
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-xs font-extrabold text-slate-950 transition hover:bg-amber-400 sm:text-sm"
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs font-extrabold text-[var(--accent-ink)] transition hover:opacity-90 sm:text-sm"
             >
               <Sparkles className="h-4 w-4" />
               <span>ترقية الاشتراك الآن</span>
@@ -758,22 +745,22 @@ export function BoardviewsModelDetailPage({
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="space-y-1">
                         <h3
-                          className="text-base font-extrabold text-white sm:text-lg"
+                          className="text-base font-extrabold text-[var(--ink)] sm:text-lg"
                           dir="ltr"
                         >
                           {board.boardVersion}
                         </h3>
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
                           <span>
                             الحجم:{' '}
-                            <strong className="font-mono text-slate-200">
+                            <strong className="font-mono text-[var(--ink)]">
                               {board.dataSize}
                             </strong>
                           </span>
                           <span>·</span>
                           <span>
                             آخر تحديث:{' '}
-                            <strong className="font-mono text-slate-200">
+                            <strong className="font-mono text-[var(--ink)]">
                               {board.lastUpdated}
                             </strong>
                           </span>
@@ -788,11 +775,11 @@ export function BoardviewsModelDetailPage({
 
                     {/* Available Views */}
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs text-slate-400">العروض المتاحة:</span>
+                      <span className="text-xs text-[var(--text-muted)]">العروض المتاحة:</span>
                       {board.availableViews.map((view) => (
                         <span
                           key={view}
-                          className="rounded-lg border border-white/[0.08] bg-[#0B1120] px-2.5 py-1 font-mono text-xs font-semibold text-[#22D3EE]"
+                          className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 font-mono text-xs font-semibold text-[var(--link-and-active)]"
                         >
                           {view}
                         </span>
@@ -801,10 +788,10 @@ export function BoardviewsModelDetailPage({
                   </div>
 
                   {/* Card Footer Action / Locked CTA */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--divider)] pt-4">
                     {isLocked ? (
                       <>
-                        <div className="flex items-center gap-2 text-xs text-amber-300">
+                        <div className="flex items-center gap-2 text-xs text-[var(--warning)]">
                           <Lock className="h-4 w-4 shrink-0" />
                           <span>مقفل · يتطلب اشتراك {board.accessLevel.toUpperCase()} أو 1 رصيد</span>
                         </div>
@@ -812,7 +799,7 @@ export function BoardviewsModelDetailPage({
                           <button
                             type="button"
                             onClick={() => setUpgradeModalBoard(board)}
-                            className="inline-flex items-center gap-2 rounded-xl bg-amber-500/20 border border-amber-400/40 px-4 py-2 text-xs font-extrabold text-amber-200 transition hover:bg-amber-500 hover:text-slate-950"
+                            className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-extrabold text-[var(--accent-ink)] transition hover:opacity-90"
                           >
                             <Crown className="h-3.5 w-3.5" />
                             <span>فتح بالاشتراك أو الرصيد</span>
@@ -821,7 +808,7 @@ export function BoardviewsModelDetailPage({
                       </>
                     ) : (
                       <>
-                        <div className="flex items-center gap-1.5 text-xs text-emerald-300">
+                        <div className="flex items-center gap-1.5 text-xs text-[var(--success)]">
                           <CheckCircle2 className="h-4 w-4" />
                           <span>
                             {isModelUnlockedByCredit
@@ -834,7 +821,7 @@ export function BoardviewsModelDetailPage({
                         <button
                           type="button"
                           onClick={() => handleOpenBoard(board)}
-                          className="inline-flex items-center gap-2 rounded-xl bg-[#2F6BFF] px-5 py-2.5 text-xs font-extrabold text-white shadow-[0_0_20px_-6px_rgba(47,107,255,0.8)] transition hover:bg-[#2558DB]"
+                          className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-xs font-extrabold text-[var(--on-dark)] dark:text-[#07100E] transition hover:bg-[var(--brand-hover)]"
                         >
                           <span>فتح</span>
                           <ArrowLeft className="h-3.5 w-3.5" />
@@ -853,7 +840,7 @@ export function BoardviewsModelDetailPage({
           <div
             role="tablist"
             aria-label="أقسام تفاصيل الموديل"
-            className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] pb-3"
+            className="flex flex-wrap items-center gap-2 border-b border-[var(--divider)] pb-3"
           >
             {(
               [
@@ -876,8 +863,8 @@ export function BoardviewsModelDetailPage({
                   onClick={() => setActiveTab(tab.id)}
                   className={`rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
                     active
-                      ? 'bg-[#2F6BFF] text-white shadow-[0_0_20px_-6px_rgba(47,107,255,0.75)]'
-                      : 'bg-white/[0.03] text-slate-300 hover:bg-white/[0.07] hover:text-white'
+                      ? 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+                      : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {tab.label}
@@ -890,10 +877,10 @@ export function BoardviewsModelDetailPage({
           {activeTab === 'overview' && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <GlassCard padding="lg" className="space-y-4 lg:col-span-6">
-                <h3 className="text-lg font-extrabold text-white">
+                <h3 className="text-lg font-extrabold text-[var(--ink)]">
                   المواصفات المعمارية للدوائر الرئيسية
                 </h3>
-                <dl className="divide-y divide-white/[0.06] text-sm">
+                <dl className="divide-y divide-[var(--divider)] text-sm">
                   <SpecRow label="المعالج المركزي (SoC)" value={model.chipset} />
                   <SpecRow label="آيسي الباور (PMIC)" value={model.pmic} />
                   <SpecRow label="آيسي الشحن السريع" value={model.chargingIc} />
@@ -904,30 +891,30 @@ export function BoardviewsModelDetailPage({
               </GlassCard>
 
               <GlassCard padding="lg" className="space-y-4 lg:col-span-6">
-                <h3 className="text-lg font-extrabold text-white">
+                <h3 className="text-lg font-extrabold text-[var(--ink)]">
                   نقاط الفحص الشائعة وقيم الممانعة
                 </h3>
                 <div className="space-y-3">
                   {model.repairCheckpoints.map((cp) => (
                     <div
                       key={cp.rail}
-                      className="rounded-2xl border border-white/[0.07] bg-[#0B1120]/80 p-4 space-y-1.5"
+                      className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4 space-y-1.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span
-                          className="font-mono text-xs font-bold text-[#22D3EE]"
+                          className="font-mono text-xs font-bold text-[var(--link-and-active)]"
                           dir="ltr"
                         >
                           {cp.rail}
                         </span>
                         <span
-                          className="rounded-md border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-300"
+                          className="rounded-md border border-[var(--success-border)] bg-[var(--success-bg)] px-2 py-0.5 font-mono text-xs font-semibold text-[var(--success)]"
                           dir="ltr"
                         >
                           Diode: {cp.diodeMode}
                         </span>
                       </div>
-                      <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
+                      <p className="text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
                         {cp.note}
                       </p>
                     </div>
@@ -946,21 +933,21 @@ export function BoardviewsModelDetailPage({
                   <GlassCard key={board.id} padding="md" className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h3 className="font-bold text-white" dir="ltr">
+                        <h3 className="font-bold text-[var(--ink)]" dir="ltr">
                           {board.boardVersion}
                         </h3>
-                        <p className="mt-1 text-xs text-slate-400">
+                        <p className="mt-1 text-xs text-[var(--text-muted)]">
                           حجم الملف: {board.dataSize} · آخر تحديث: {board.lastUpdated}
                         </p>
                       </div>
                       <BoardAccessBadge level={board.accessLevel} />
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--divider)] pt-3">
                       <div className="flex gap-2">
                         {board.availableViews.map((v) => (
                           <span
                             key={v}
-                            className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-xs text-cyan-300"
+                            className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 font-mono text-xs text-[var(--link-and-active)]"
                           >
                             {v}
                           </span>
@@ -971,8 +958,8 @@ export function BoardviewsModelDetailPage({
                         onClick={() => handleOpenBoard(board)}
                         className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition ${
                           isLocked
-                            ? 'bg-amber-500/20 text-amber-200 hover:bg-amber-500 hover:text-slate-950'
-                            : 'bg-[#2F6BFF] text-white hover:bg-[#2558DB]'
+                            ? 'bg-[var(--accent)] text-[var(--accent-ink)] hover:opacity-90'
+                            : 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]'
                         }`}
                       >
                         {isLocked ? (
@@ -1002,24 +989,24 @@ export function BoardviewsModelDetailPage({
                   <GlassCard key={note.id} padding="md" className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#22D3EE]/30 bg-[#2F6BFF]/15 text-[#22D3EE]">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--link-and-active)]">
                           <UserCheck className="h-4 w-4" />
                         </div>
                         <div>
-                          <div className="text-sm font-bold text-white">
+                          <div className="text-sm font-bold text-[var(--ink)]">
                             {note.authorName}
                           </div>
-                          <div className="text-xs text-slate-400">
+                          <div className="text-xs text-[var(--text-muted)]">
                             {note.authorRole}
                           </div>
                         </div>
                       </div>
                       <Badge tone="cyan" label={note.pinTag} />
                     </div>
-                    <h4 className="text-sm font-extrabold text-white sm:text-base">
+                    <h4 className="text-sm font-extrabold text-[var(--ink)] sm:text-base">
                       {note.title}
                     </h4>
-                    <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
+                    <p className="text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
                       {note.content}
                     </p>
                   </GlassCard>
@@ -1028,14 +1015,14 @@ export function BoardviewsModelDetailPage({
 
               <div className="lg:col-span-5">
                 <GlassCard padding="lg" className="space-y-4">
-                  <div className="flex items-center gap-2 text-base font-extrabold text-white">
-                    <MessageSquarePlus className="h-5 w-5 text-[#22D3EE]" />
+                  <div className="flex items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+                    <MessageSquarePlus className="h-5 w-5 text-[var(--link-and-active)]" />
                     <span>أضف ملاحظة فنية جديدة</span>
                   </div>
 
                   {!firebaseUser ? (
-                    <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#0B1120]/80 p-4">
-                      <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
+                    <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4">
+                      <p className="text-xs leading-relaxed text-[var(--text-muted)] sm:text-sm">
                         شارك خبرتك في تشخيص أعطال هذا الموديل وقيم الممانعة مع مجتمع الفنيين.
                       </p>
                       <button
@@ -1047,7 +1034,7 @@ export function BoardviewsModelDetailPage({
                             )}`
                           )
                         }
-                        className="w-full rounded-xl bg-[#2F6BFF] py-2.5 text-xs font-bold text-white transition hover:bg-[#2558DB] sm:text-sm"
+                        className="w-full rounded-xl bg-[var(--brand)] py-2.5 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] transition hover:bg-[var(--brand-hover)] sm:text-sm"
                       >
                         تسجيل الدخول لإضافة ملاحظة
                       </button>
@@ -1055,13 +1042,13 @@ export function BoardviewsModelDetailPage({
                   ) : (
                     <form onSubmit={handleSubmitNote} className="space-y-3.5">
                       <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                        <label className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]">
                           تصنيف العطل أو الدائرة
                         </label>
                         <select
                           value={noteTag}
                           onChange={(e) => setNoteTag(e.target.value)}
-                          className="h-11 w-full rounded-xl border border-white/[0.1] bg-[#0B1120] px-3 text-sm text-white focus:border-[#2F6BFF] focus:outline-none"
+                          className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                         >
                           {NOTE_TAGS.map((tag) => (
                             <option key={tag} value={tag}>
@@ -1072,7 +1059,7 @@ export function BoardviewsModelDetailPage({
                       </div>
 
                       <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                        <label className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]">
                           عنوان الملاحظة
                         </label>
                         <input
@@ -1080,12 +1067,12 @@ export function BoardviewsModelDetailPage({
                           value={noteTitle}
                           onChange={(e) => setNoteTitle(e.target.value)}
                           placeholder="مثال: حل عطل الإضاءة بعد تغيير شاشة..."
-                          className="h-11 w-full rounded-xl border border-white/[0.1] bg-[#0B1120] px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-[#2F6BFF] focus:outline-none"
+                          className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                         />
                       </div>
 
                       <div>
-                        <label className="mb-1.5 block text-xs font-semibold text-slate-300">
+                        <label className="mb-1.5 block text-xs font-semibold text-[var(--text-muted)]">
                           التفاصيل والقياسات
                         </label>
                         <textarea
@@ -1093,14 +1080,14 @@ export function BoardviewsModelDetailPage({
                           value={noteContent}
                           onChange={(e) => setNoteContent(e.target.value)}
                           placeholder="اكتب خطوات الفحص، المكون التالف، أو قيمة الممانعة الصحيحة..."
-                          className="w-full rounded-xl border border-white/[0.1] bg-[#0B1120] p-3.5 text-sm text-white placeholder:text-slate-500 focus:border-[#2F6BFF] focus:outline-none"
+                          className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                         />
                       </div>
 
                       <button
                         type="submit"
                         disabled={noteSubmitting}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] py-3 text-sm font-bold text-white transition hover:bg-[#2558DB] disabled:opacity-60"
+                        className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] py-3 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] transition hover:bg-[var(--brand-hover)] disabled:opacity-60"
                       >
                         <Send className="h-4 w-4" />
                         <span>
@@ -1118,7 +1105,7 @@ export function BoardviewsModelDetailPage({
           {activeTab === 'related' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <p className="text-sm text-slate-300">
+                <p className="text-sm text-[var(--text-muted)]">
                   موديلات قريبة في السلسلة والمعمارية من {brand.nameAr}
                 </p>
                 <div className="hidden items-center gap-2 sm:flex">
@@ -1126,7 +1113,7 @@ export function BoardviewsModelDetailPage({
                     type="button"
                     onClick={() => scrollCarousel('prev')}
                     aria-label="السابق"
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-slate-300 hover:text-white"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -1134,7 +1121,7 @@ export function BoardviewsModelDetailPage({
                     type="button"
                     onClick={() => scrollCarousel('next')}
                     aria-label="التالي"
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-slate-300 hover:text-white"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -1158,24 +1145,24 @@ export function BoardviewsModelDetailPage({
                       }
                       className="overflow-hidden"
                     >
-                      <div className="relative h-32 border-b border-white/[0.06] bg-[#0B1120]">
+                      <div className="relative h-32 border-b border-[var(--divider)] bg-[var(--surface-muted)]">
                         <ResilientImage
                           src={rel.imageUrl}
                           alt={rel.displayName}
                           className="h-full w-full object-cover"
                         />
-                        <span className="absolute bottom-2 left-2 rounded-md bg-[#0A0E1A]/85 px-2 py-0.5 font-mono text-[11px] font-bold text-[#22D3EE]">
+                        <span className="absolute bottom-2 left-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--link-and-active)]">
                           {rel.year}
                         </span>
                       </div>
                       <div className="p-4 space-y-1.5">
                         <h4
-                          className="truncate text-sm font-extrabold text-white"
+                          className="truncate text-sm font-extrabold text-[var(--ink)]"
                           dir="ltr"
                         >
                           {rel.displayName}
                         </h4>
-                        <p className="font-mono text-xs text-slate-400" dir="ltr">
+                        <p className="font-mono text-xs text-[var(--text-muted)]" dir="ltr">
                           {rel.modelNumber} · {rel.chipset}
                         </p>
                       </div>
@@ -1189,9 +1176,9 @@ export function BoardviewsModelDetailPage({
 
         {/* Recently Opened Strip */}
         {otherRecentItems.length > 0 && (
-          <section className="space-y-4 border-t border-white/[0.06] pt-10">
-            <div className="flex items-center gap-2 text-base font-extrabold text-white">
-              <History className="h-5 w-5 text-[#22D3EE]" />
+          <section className="space-y-4 border-t border-[var(--divider)] pt-10">
+            <div className="flex items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+              <History className="h-5 w-5 text-[var(--link-and-active)]" />
               <span>تم فتحها مؤخراً</span>
             </div>
 
@@ -1203,23 +1190,23 @@ export function BoardviewsModelDetailPage({
                   onClick={() =>
                     onNavigate(`/boardviews/${item.brandSlug}/${item.slug}`)
                   }
-                  className="bv-glass-surface flex shrink-0 snap-start items-center gap-3 rounded-2xl px-4 py-3 text-right transition hover:border-[#2F6BFF]/45"
+                  className="bv-glass-surface flex shrink-0 snap-start items-center gap-3 rounded-2xl px-4 py-3 text-right transition hover:border-[var(--brand)]"
                 >
                   <img
                     src={item.imageUrl}
                     alt={item.displayName}
                     loading="lazy"
                     decoding="async"
-                    className="h-11 w-14 rounded-lg border border-white/[0.08] object-cover"
+                    className="h-11 w-14 rounded-lg border border-[var(--border)] object-cover"
                   />
                   <div>
                     <div
-                      className="max-w-[160px] truncate text-xs font-extrabold text-white sm:text-sm"
+                      className="max-w-[160px] truncate text-xs font-extrabold text-[var(--ink)] sm:text-sm"
                       dir="ltr"
                     >
                       {item.displayName}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-slate-400">
+                    <div className="mt-0.5 text-[11px] text-[var(--text-muted)]">
                       {item.brandNameAr} · {item.year}
                     </div>
                   </div>
@@ -1265,13 +1252,13 @@ function SpecMiniCard({
   icon: React.ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-white/[0.07] bg-[#0B1120]/75 p-3.5">
-      <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
+      <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-muted)]">
         {icon}
         <span className="truncate">{label}</span>
       </div>
       <div
-        className="mt-1.5 truncate font-mono text-xs font-bold text-white sm:text-sm"
+        className="mt-1.5 truncate font-mono text-xs font-bold text-[var(--ink)] sm:text-sm"
         dir="ltr"
         title={value}
       >
@@ -1284,8 +1271,8 @@ function SpecMiniCard({
 function SpecRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <dt className="text-slate-400">{label}</dt>
-      <dd className="font-mono font-bold text-white" dir="ltr">
+      <dt className="text-[var(--text-muted)]">{label}</dt>
+      <dd className="font-mono font-bold text-[var(--ink)]" dir="ltr">
         {value}
       </dd>
     </div>

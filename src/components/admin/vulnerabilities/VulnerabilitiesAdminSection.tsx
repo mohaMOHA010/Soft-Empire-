@@ -355,14 +355,14 @@ export function VulnerabilitiesAdminSection() {
       {/* Header Bar */}
       <div className="glass-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2F6BFF]/15 text-cyan-300 border border-[#2F6BFF]/30">
+          <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--info-bg)] text-[var(--link-and-active)] border border-[var(--info-border)]">
             <Video className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-white">
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">
               إدارة فيديوهات الثغرات ({total.toLocaleString('en-US')})
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[var(--text-muted)]">
               إضافة وتعديل وحذف فيديوهات مكتبة الثغرات وحالة نشرها
             </p>
           </div>
@@ -371,7 +371,7 @@ export function VulnerabilitiesAdminSection() {
         <button
           type="button"
           onClick={formOpen && !editingId ? closeForm : openAddForm}
-          className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-[#2459DF] transition-colors shrink-0"
+          className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-xs sm:text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors shrink-0"
         >
           {formOpen && !editingId ? (
             <>
@@ -388,7 +388,7 @@ export function VulnerabilitiesAdminSection() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-400/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200">
+        <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger)]">
           {error}
         </div>
       )}
@@ -397,16 +397,16 @@ export function VulnerabilitiesAdminSection() {
       {formOpen && (
         <form
           onSubmit={handleSubmit}
-          className="glass-card rounded-2xl p-6 space-y-4 border border-sky-400/25"
+          className="glass-card rounded-2xl p-6 space-y-4"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-            <h3 className="text-base font-extrabold text-white">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--divider)] pb-3">
+            <h3 className="text-base font-extrabold text-[var(--ink)]">
               {editingId ? 'تعديل الفيديو' : 'إضافة فيديو جديد'}
             </h3>
             <button
               type="button"
               onClick={closeForm}
-              className="cursor-pointer rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:text-white"
+              className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-1.5 text-[var(--text-muted)] hover:text-[var(--ink)]"
               aria-label="إغلاق"
             >
               <X className="h-4 w-4" />
@@ -416,14 +416,14 @@ export function VulnerabilitiesAdminSection() {
           {formError && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm font-semibold text-rose-200"
+              className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
             >
               {formError}
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="block text-xs font-bold text-slate-300">
+            <label className="block text-xs font-bold text-[var(--text-muted)]">
               لينك يوتيوب
             </label>
             <input
@@ -433,7 +433,7 @@ export function VulnerabilitiesAdminSection() {
               value={form.youtubeUrl}
               onChange={(e) => handleYoutubeUrlChange(e.target.value)}
               placeholder="https://www.youtube.com/watch?v=... أو youtu.be/..."
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
           </div>
 
@@ -442,7 +442,7 @@ export function VulnerabilitiesAdminSection() {
               type="button"
               onClick={() => setExtraOptionsOpen((prev) => !prev)}
               aria-expanded={extraOptionsOpen}
-              className="cursor-pointer inline-flex items-center gap-2 rounded-xl border border-sky-400/20 bg-[#0A0E1A]/60 px-4 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400/40 hover:text-white transition-colors"
+              className="cursor-pointer inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--link-and-active)] hover:border-[var(--brand)] hover:text-[var(--ink)] transition-colors"
             >
               <span>خيارات إضافية</span>
               <ChevronDown
@@ -454,10 +454,10 @@ export function VulnerabilitiesAdminSection() {
           </div>
 
           {extraOptionsOpen && (
-            <div className="space-y-4 rounded-xl border border-slate-800/80 bg-[#0A0E1A]/40 p-4">
+            <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5 sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-300">
+                  <label className="block text-xs font-bold text-[var(--text-muted)]">
                     العنوان
                   </label>
                   <input
@@ -467,12 +467,12 @@ export function VulnerabilitiesAdminSection() {
                       setForm((p) => ({ ...p, title: e.target.value }))
                     }
                     placeholder="اختياري — يُجلب تلقائياً من يوتيوب لو فاضي"
-                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-300">
+                  <label className="block text-xs font-bold text-[var(--text-muted)]">
                     الماركة
                   </label>
                   <select
@@ -480,7 +480,7 @@ export function VulnerabilitiesAdminSection() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, brand: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                   >
                     {BRAND_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -491,7 +491,7 @@ export function VulnerabilitiesAdminSection() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-300">
+                  <label className="block text-xs font-bold text-[var(--text-muted)]">
                     التصنيف
                   </label>
                   <select
@@ -499,7 +499,7 @@ export function VulnerabilitiesAdminSection() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, category: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                   >
                     {CATEGORY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -510,7 +510,7 @@ export function VulnerabilitiesAdminSection() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-300">
+                  <label className="block text-xs font-bold text-[var(--text-muted)]">
                     النوع
                   </label>
                   <select
@@ -518,7 +518,7 @@ export function VulnerabilitiesAdminSection() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, kind: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                   >
                     {KIND_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -529,7 +529,7 @@ export function VulnerabilitiesAdminSection() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-300">
+                  <label className="block text-xs font-bold text-[var(--text-muted)]">
                     اللغة
                   </label>
                   <select
@@ -537,7 +537,7 @@ export function VulnerabilitiesAdminSection() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, lang: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                   >
                     {LANG_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -548,7 +548,7 @@ export function VulnerabilitiesAdminSection() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-300">
+                  <label className="block text-xs font-bold text-[var(--text-muted)]">
                     تاجات مفصولة بفاصلة
                   </label>
                   <input
@@ -559,12 +559,12 @@ export function VulnerabilitiesAdminSection() {
                       setForm((p) => ({ ...p, tagsText: e.target.value }))
                     }
                     placeholder="samsung, android, frp_bypass, android 15"
-                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-300">
+                  <label className="block text-xs font-bold text-[var(--text-muted)]">
                     التاريخ
                   </label>
                   <input
@@ -574,24 +574,25 @@ export function VulnerabilitiesAdminSection() {
                     onChange={(e) =>
                       setForm((p) => ({ ...p, publishedOn: e.target.value }))
                     }
-                    className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-6 pt-1">
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-200">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--ink)]">
                   <input
                     type="checkbox"
                     checked={form.isPublished}
                     onChange={(e) =>
                       setForm((p) => ({ ...p, isPublished: e.target.checked }))
                     }
+                    className="accent-[var(--brand)]"
                   />
                   <span>منشور</span>
                 </label>
 
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-muted)]">
                   <input
                     type="checkbox"
                     checked={form.isShort}
@@ -599,6 +600,7 @@ export function VulnerabilitiesAdminSection() {
                       setIsShortTouched(true);
                       setForm((p) => ({ ...p, isShort: e.target.checked }));
                     }}
+                    className="accent-[var(--brand)]"
                   />
                   <span>فيديو قصير (YouTube Short)</span>
                 </label>
@@ -610,7 +612,7 @@ export function VulnerabilitiesAdminSection() {
             <button
               type="submit"
               disabled={saving}
-              className="cursor-pointer rounded-xl bg-[#2F6BFF] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#2459DF] disabled:opacity-60"
+              className="cursor-pointer rounded-xl bg-[var(--brand)] px-6 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] disabled:opacity-60 transition-colors"
             >
               {saving
                 ? 'جاري الحفظ...'
@@ -621,7 +623,7 @@ export function VulnerabilitiesAdminSection() {
             <button
               type="button"
               onClick={closeForm}
-              className="cursor-pointer rounded-xl border border-slate-700 px-5 py-2.5 text-sm text-slate-300 hover:text-white"
+              className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
             >
               إلغاء
             </button>
@@ -631,31 +633,31 @@ export function VulnerabilitiesAdminSection() {
 
       {/* Search Bar */}
       <div className="relative">
-        <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
         <input
           type="search"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="ابحث بالعنوان أو الماركة أو معرف يوتيوب..."
           aria-label="ابحث في فيديوهات الثغرات"
-          className="min-h-[44px] w-full rounded-xl border border-[#1e293b] bg-[#0D1324]/85 py-2.5 pr-10 pl-4 text-sm text-white placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none"
+          className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] py-2.5 pr-10 pl-4 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
         />
       </div>
 
       {/* Videos Table */}
       <div className="glass-card rounded-2xl overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-400">
+          <div className="p-8 text-center text-sm text-[var(--text-muted)]">
             جاري تحميل فيديوهات الثغرات...
           </div>
         ) : videos.length === 0 ? (
-          <div className="p-10 text-center text-slate-400">
+          <div className="p-10 text-center text-[var(--text-muted)]">
             لا توجد فيديوهات مطابقة حالياً.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-right text-sm">
-              <thead className="border-b border-slate-800/80 bg-[#0A0E1A]/60 text-xs text-slate-400">
+              <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-xs text-[var(--text-muted)]">
                 <tr>
                   <th className="px-4 py-3.5 font-bold">العنوان</th>
                   <th className="px-4 py-3.5 font-bold whitespace-nowrap">الماركة</th>
@@ -665,29 +667,29 @@ export function VulnerabilitiesAdminSection() {
                   <th className="px-4 py-3.5 font-bold whitespace-nowrap">إجراءات</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-[var(--divider)]">
                 {videos.map((video) => (
                   <tr
                     key={video.id}
-                    className="hover:bg-slate-900/40 transition-colors"
+                    className="hover:bg-[var(--surface-muted)]/60 transition-colors"
                   >
                     <td className="px-4 py-3.5 max-w-md">
-                      <div className="font-bold text-white line-clamp-2" dir="auto">
+                      <div className="font-bold text-[var(--ink)] line-clamp-2" dir="auto">
                         {video.title || video.id}
                       </div>
-                      <div className="mt-0.5 text-[11px] font-mono text-slate-400" dir="ltr">
+                      <div className="mt-0.5 text-[11px] font-mono text-[var(--text-faint)]" dir="ltr">
                         {video.id}
                         {video.isShort ? ' · Short' : ''}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 text-xs font-semibold text-slate-200 whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-xs font-semibold text-[var(--ink)] whitespace-nowrap">
                       {BRAND_DISPLAY[video.brand] || video.brand}
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-300 whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-xs text-[var(--text-muted)] whitespace-nowrap">
                       {CATEGORY_DISPLAY[video.category] || video.category}
                     </td>
                     <td
-                      className="px-4 py-3.5 text-xs font-mono text-slate-300 whitespace-nowrap"
+                      className="px-4 py-3.5 text-xs font-mono text-[var(--text-muted)] whitespace-nowrap"
                       dir="ltr"
                     >
                       {video.publishedOn || '—'}
@@ -696,8 +698,8 @@ export function VulnerabilitiesAdminSection() {
                       <span
                         className={`inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-bold ${
                           video.isPublished
-                            ? 'border-emerald-400/30 bg-emerald-500/15 text-emerald-300'
-                            : 'border-slate-700 bg-slate-800/70 text-slate-400'
+                            ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success)]'
+                            : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]'
                         }`}
                       >
                         {video.isPublished ? 'منشور' : 'مخفي'}
@@ -710,7 +712,7 @@ export function VulnerabilitiesAdminSection() {
                           onClick={() => openEditForm(video)}
                           title="تعديل"
                           aria-label={`تعديل ${video.title || video.id}`}
-                          className="cursor-pointer rounded-lg border border-sky-400/20 p-2 text-sky-300 hover:border-sky-400/50"
+                          className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-2 text-[var(--link-and-active)]"
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
@@ -719,7 +721,7 @@ export function VulnerabilitiesAdminSection() {
                           onClick={() => setConfirmDeleteVideo(video)}
                           title="حذف"
                           aria-label={`حذف ${video.title || video.id}`}
-                          className="cursor-pointer rounded-lg border border-rose-400/20 p-2 text-rose-300 hover:border-rose-400/50"
+                          className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -740,13 +742,13 @@ export function VulnerabilitiesAdminSection() {
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronRight className="h-4 w-4" />
             <span>السابق</span>
           </button>
 
-          <span className="px-3 font-mono text-xs font-bold tabular-nums text-cyan-300">
+          <span className="px-3 font-mono text-xs font-bold tabular-nums text-[var(--link-and-active)]">
             {page} / {totalPages}
           </span>
 
@@ -754,7 +756,7 @@ export function VulnerabilitiesAdminSection() {
             type="button"
             disabled={page >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <span>التالي</span>
             <ChevronLeft className="h-4 w-4" />
@@ -771,20 +773,20 @@ export function VulnerabilitiesAdminSection() {
           onClick={() => {
             if (!deleting) setConfirmDeleteVideo(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="glass-card w-full max-w-md rounded-2xl border border-rose-400/30 bg-[#0D1324] p-6 space-y-4"
+            className="glass-card w-full max-w-md rounded-2xl border border-[var(--danger-border)] bg-[var(--surface)] p-6 space-y-4 shadow-[var(--shadow)]"
           >
-            <h3 className="text-lg font-extrabold text-white">
+            <h3 className="text-lg font-extrabold text-[var(--ink)]">
               تأكيد حذف الفيديو
             </h3>
-            <p className="text-sm leading-relaxed text-slate-300">
+            <p className="text-sm leading-relaxed text-[var(--text-muted)]">
               هل أنت متأكد من حذف الفيديو التالي نهائياً من مكتبة الثغرات؟
             </p>
             <div
-              className="rounded-xl border border-slate-800 bg-[#0A0E1A]/80 p-3 text-xs font-bold text-cyan-200"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs font-bold text-[var(--link-and-active)]"
               dir="auto"
             >
               {confirmDeleteVideo.title || confirmDeleteVideo.id}
@@ -794,7 +796,7 @@ export function VulnerabilitiesAdminSection() {
                 type="button"
                 disabled={deleting}
                 onClick={() => setConfirmDeleteVideo(null)}
-                className="cursor-pointer rounded-xl border border-slate-700 px-4 py-2 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-50"
+                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--ink)] disabled:opacity-50"
               >
                 إلغاء
               </button>
@@ -802,7 +804,7 @@ export function VulnerabilitiesAdminSection() {
                 type="button"
                 disabled={deleting}
                 onClick={handleConfirmDelete}
-                className="cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+                className="cursor-pointer rounded-xl bg-[var(--danger)] px-4 py-2 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:opacity-90 disabled:opacity-50"
               >
                 {deleting ? 'جاري الحذف...' : 'تأكيد الحذف'}
               </button>

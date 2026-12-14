@@ -126,48 +126,7 @@ export function AnimatedCounter({
 }
 
 export function CircuitBackdrop() {
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 overflow-hidden"
-      aria-hidden="true"
-    >
-      <div
-        className="absolute -top-32 right-1/4 h-[460px] w-[460px] rounded-full blur-[120px]"
-        style={{ background: 'rgba(47, 107, 255, 0.16)' }}
-      />
-      <div
-        className="absolute top-12 left-1/5 h-[360px] w-[360px] rounded-full blur-[120px]"
-        style={{ background: 'rgba(124, 58, 237, 0.12)' }}
-      />
-      <div
-        className="absolute bottom-0 right-1/3 h-[280px] w-[420px] rounded-full blur-[110px]"
-        style={{ background: 'rgba(34, 211, 238, 0.08)' }}
-      />
-      <svg
-        className="absolute inset-0 h-full w-full opacity-[0.14]"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <pattern
-            id="circuit-grid"
-            width="120"
-            height="120"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M 0 60 H 42 L 56 46 H 120 M 60 0 V 38 L 74 52 V 120"
-              fill="none"
-              stroke="rgba(56, 189, 248, 0.45)"
-              strokeWidth="1"
-            />
-            <circle cx="42" cy="60" r="2.2" fill="rgba(47, 107, 255, 0.85)" />
-            <circle cx="74" cy="52" r="2.2" fill="rgba(34, 211, 238, 0.85)" />
-          </pattern>
-        </defs>
-        <rect width="100%" height="100%" fill="url(#circuit-grid)" />
-      </svg>
-    </div>
-  );
+  return null;
 }
 
 export function ResilientImage({
@@ -188,10 +147,10 @@ export function ResilientImage({
   if (failed || !resolvedSrc) {
     return (
       <div
-        className={`flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#131D36] via-[#0F172A] to-[#1A1438] text-slate-300 ${className}`}
+        className={`flex flex-col items-center justify-center gap-2 bg-[var(--surface-muted)] text-[var(--text-muted)] ${className}`}
       >
-        <Cpu className="h-9 w-9 text-[#2F6BFF]" />
-        <span className="px-4 text-center text-xs font-medium text-slate-300">
+        <Cpu className="h-9 w-9 text-[var(--link-and-active)]" />
+        <span className="px-4 text-center text-xs font-medium text-[var(--text-muted)]">
           {alt}
         </span>
       </div>

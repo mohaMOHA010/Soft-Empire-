@@ -58,40 +58,40 @@ export function AccountPage({
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:py-14 space-y-6">
-      <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-6 border border-sky-400/20">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
+      <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--divider)] pb-5">
           <div className="flex items-center gap-4">
-            <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#2F6BFF]/20 text-cyan-300 border border-[#2F6BFF]/35">
+            <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--surface-muted)] text-[var(--link-and-active)] border border-[var(--border)]">
               <UserIcon className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-white">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">
                 {displayName}
               </h1>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-1">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)] mt-1">
                 <span className="inline-flex items-center gap-1" dir="ltr">
-                  <Mail className="h-3.5 w-3.5 text-cyan-300" />
+                  <Mail className="h-3.5 w-3.5 text-[var(--link-and-active)]" />
                   {displayEmail}
                 </span>
               </div>
             </div>
           </div>
 
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-3 py-1.5 text-xs font-bold text-cyan-200">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-xl border border-[var(--info-border)] bg-[var(--info-bg)] px-3 py-1.5 text-xs font-bold text-[var(--info)]">
             <Shield className="h-3.5 w-3.5" />
             <span>{roleLabel}</span>
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-          <div className="rounded-2xl border border-slate-800/80 bg-[#0A0E1A]/75 p-4 space-y-1">
-            <div className="text-xs text-slate-400">حالة الحساب</div>
-            <div className="font-bold text-emerald-300">نشط</div>
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4 space-y-1">
+            <div className="text-xs text-[var(--text-muted)]">حالة الحساب</div>
+            <div className="font-bold text-[var(--success)]">نشط</div>
           </div>
 
-          <div className="rounded-2xl border border-slate-800/80 bg-[#0A0E1A]/75 p-4 space-y-1">
-            <div className="text-xs text-slate-400">آخر تسجيل دخول</div>
-            <div className="font-bold text-white" dir="ltr">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4 space-y-1">
+            <div className="text-xs text-[var(--text-muted)]">آخر تسجيل دخول</div>
+            <div className="font-bold text-[var(--ink)]" dir="ltr">
               {user?.lastLoginAt
                 ? new Date(user.lastLoginAt).toLocaleString('ar-EG', {
                     dateStyle: 'medium',
@@ -108,7 +108,7 @@ export function AccountPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/admin')}
-                className="cursor-pointer min-h-[42px] rounded-xl bg-[#2F6BFF] px-5 py-2 text-xs font-bold text-white hover:bg-[#2558DB]"
+                className="cursor-pointer min-h-[42px] rounded-xl bg-[var(--brand)] px-5 py-2 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
               >
                 لوحة الإدارة
               </button>
@@ -117,7 +117,7 @@ export function AccountPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/dashboard')}
-                className="cursor-pointer min-h-[42px] rounded-xl bg-[#2F6BFF] px-5 py-2 text-xs font-bold text-white hover:bg-[#2558DB]"
+                className="cursor-pointer min-h-[42px] rounded-xl bg-[var(--brand)] px-5 py-2 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
               >
                 لوحة العمل
               </button>
@@ -125,7 +125,7 @@ export function AccountPage({
             <button
               type="button"
               onClick={() => onNavigate('/services')}
-              className="cursor-pointer min-h-[42px] rounded-xl border border-sky-400/25 bg-[#0D1324] px-5 py-2 text-xs font-bold text-slate-200 hover:text-white"
+              className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
             >
               تصفح الخدمات
             </button>
@@ -137,7 +137,7 @@ export function AccountPage({
               await logout();
               onNavigate('/', { replace: true });
             }}
-            className="cursor-pointer inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/20"
+            className="cursor-pointer inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2 text-xs font-bold text-[var(--danger)] hover:opacity-90"
           >
             <LogOut className="h-4 w-4" />
             <span>تسجيل الخروج</span>

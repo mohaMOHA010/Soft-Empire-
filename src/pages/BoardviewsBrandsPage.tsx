@@ -234,23 +234,23 @@ export function BoardviewsBrandsPage({
     searchResults.brands.length > 0 || searchResults.models.length > 0;
 
   return (
-    <div className="min-h-screen bg-[#0A0E1A]">
+    <div className="min-h-screen bg-[var(--bg)]">
       {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-white/[0.06] py-14 sm:py-20">
+      <section className="relative overflow-hidden border-b border-[var(--divider)] py-14 sm:py-20">
         <CircuitBackdrop />
 
         <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <BoardviewFadeUp className="mx-auto max-w-3xl text-center">
-            <div className="inline-flex items-center gap-2 rounded-xl border border-[#22D3EE]/25 bg-[#2F6BFF]/10 px-3.5 py-1.5 text-xs font-semibold text-[#22D3EE]">
+            <div className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-semibold text-[var(--link-and-active)]">
               <Cpu className="h-3.5 w-3.5" />
               <span>مكتبة هندسية احترافية لفنيي الصيانة</span>
             </div>
 
-            <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
+            <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-[var(--ink)] sm:text-5xl">
               مخططات الهواتف المحمولة
             </h1>
 
-            <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+            <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-[var(--text-muted)] sm:text-lg">
               وصول سريع إلى ملفات البورد فيو، مسارات التغذية والشحن، وقيم الممانعات لأشهر الهواتف الذكية في مصر والشرق الأوسط.
             </p>
           </BoardviewFadeUp>
@@ -262,7 +262,7 @@ export function BoardviewsBrandsPage({
           >
             <div className="relative">
               <Search
-                className="pointer-events-none absolute right-5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#22D3EE]"
+                className="pointer-events-none absolute right-5 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--link-and-active)]"
                 aria-hidden="true"
               />
               <input
@@ -275,7 +275,7 @@ export function BoardviewsBrandsPage({
                 }}
                 placeholder="ابحث بالماركة أو الموديل أو المعالج (مثال: Samsung A55, iPhone 15, Snapdragon)..."
                 aria-label="ابحث في الماركات والموديلات"
-                className="h-14 w-full rounded-[20px] border border-white/[0.12] bg-[#0F1629]/90 pr-14 pl-12 text-sm text-white placeholder:text-slate-400 backdrop-blur-[16px] shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)] transition focus:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/30 sm:h-16 sm:text-base"
+                className="h-14 w-full rounded-[20px] border border-[var(--border)] bg-[var(--surface)] pr-14 pl-12 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] shadow-[var(--shadow)] transition focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/25 sm:h-16 sm:text-base"
               />
               {searchQuery ? (
                 <button
@@ -285,7 +285,7 @@ export function BoardviewsBrandsPage({
                     setSearchResults({ brands: [], models: [] });
                   }}
                   aria-label="مسح البحث"
-                  className="absolute left-4 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-[var(--text-faint)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -293,20 +293,20 @@ export function BoardviewsBrandsPage({
             </div>
 
             {searchOpen && searchQuery.trim() !== '' && (
-              <div className="absolute right-0 left-0 top-full mt-2.5 overflow-hidden rounded-[20px] border border-white/[0.1] bg-[#0D1324]/95 shadow-[0_28px_64px_-16px_rgba(0,0,0,0.95)] backdrop-blur-2xl">
+              <div className="absolute right-0 left-0 top-full mt-2.5 overflow-hidden rounded-[20px] border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)]">
                 {searchLoading ? (
-                  <div className="px-5 py-6 text-center text-sm text-slate-400">
+                  <div className="px-5 py-6 text-center text-sm text-[var(--text-muted)]">
                     جاري البحث في قاعدة المخططات...
                   </div>
                 ) : !hasDropdownResults ? (
-                  <div className="px-5 py-6 text-center text-sm text-slate-400">
+                  <div className="px-5 py-6 text-center text-sm text-[var(--text-muted)]">
                     لم يتم العثور على ماركة أو موديل مطابق لعبارة «{searchQuery}»
                   </div>
                 ) : (
-                  <div className="max-h-[380px] overflow-y-auto divide-y divide-white/[0.06]">
+                  <div className="max-h-[380px] overflow-y-auto divide-y divide-[var(--divider)]">
                     {searchResults.brands.length > 0 && (
                       <div className="p-3">
-                        <p className="px-2 pb-2 text-xs font-semibold text-[#22D3EE]">
+                        <p className="px-2 pb-2 text-xs font-semibold text-[var(--link-and-active)]">
                           الماركات المطابقة
                         </p>
                         <div className="space-y-1">
@@ -318,26 +318,28 @@ export function BoardviewsBrandsPage({
                                 setSearchOpen(false);
                                 onNavigate(`/boardviews/${b.slug}`);
                               }}
-                              className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-right transition hover:bg-white/[0.06]"
+                              className="flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-right transition hover:bg-[var(--surface-muted)]"
                             >
                               <div className="flex items-center gap-3">
-                                <img
-                                  src={b.logoUrl}
-                                  alt={b.nameAr}
-                                  loading="lazy"
-                                  decoding="async"
-                                  className="h-8 w-8 rounded-lg object-contain"
-                                />
+                                <div className="se-logo-frame flex h-9 w-9 shrink-0 items-center justify-center">
+                                  <img
+                                    src={b.logoUrl}
+                                    alt={b.nameAr}
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="h-full w-full object-contain"
+                                  />
+                                </div>
                                 <div>
-                                  <span className="text-sm font-bold text-white">
+                                  <span className="text-sm font-bold text-[var(--ink)]">
                                     {b.nameAr}
                                   </span>
-                                  <span className="mr-2 text-xs text-slate-400">
+                                  <span className="mr-2 text-xs text-[var(--text-muted)]">
                                     {b.nameEn || b.name}
                                   </span>
                                 </div>
                               </div>
-                              <span className="font-mono text-xs text-slate-400 tabular-nums">
+                              <span className="font-mono text-xs text-[var(--text-muted)] tabular-nums">
                                 {b.modelsCount ?? 0} موديل
                               </span>
                             </button>
@@ -348,7 +350,7 @@ export function BoardviewsBrandsPage({
 
                     {searchResults.models.length > 0 && (
                       <div className="p-3">
-                        <p className="px-2 pb-2 text-xs font-semibold text-[#22D3EE]">
+                        <p className="px-2 pb-2 text-xs font-semibold text-[var(--link-and-active)]">
                           الموديلات المطابقة
                         </p>
                         <div className="space-y-1">
@@ -360,26 +362,26 @@ export function BoardviewsBrandsPage({
                                 setSearchOpen(false);
                                 onNavigate(`/boardviews/${m.brandSlug}/${m.slug}`);
                               }}
-                              className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-right transition hover:bg-white/[0.06]"
+                              className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-right transition hover:bg-[var(--surface-muted)]"
                             >
                               <div className="min-w-0">
                                 <div
-                                  className="truncate text-sm font-bold text-white"
+                                  className="truncate text-sm font-bold text-[var(--ink)]"
                                   dir="ltr"
                                 >
                                   {m.name}
                                 </div>
-                                <div className="mt-0.5 flex items-center gap-2 text-xs text-slate-400">
+                                <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--text-muted)]">
                                   <span>{m.brandNameAr}</span>
                                   <span>·</span>
                                   <span dir="ltr">{m.chipset}</span>
                                 </div>
                               </div>
                               <div className="flex shrink-0 items-center gap-2">
-                                <span className="font-mono text-xs text-cyan-300 tabular-nums">
+                                <span className="font-mono text-xs text-[var(--link-and-active)] tabular-nums">
                                   {m.year}
                                 </span>
-                                <ArrowLeft className="h-4 w-4 text-slate-400" />
+                                <ArrowLeft className="h-4 w-4 text-[var(--text-faint)]" />
                               </div>
                             </button>
                           ))}
@@ -395,32 +397,32 @@ export function BoardviewsBrandsPage({
           {/* Animated Counters */}
           <div className="mx-auto mt-10 grid max-w-3xl grid-cols-3 gap-3 sm:gap-5">
             <div className="bv-glass-surface rounded-[20px] px-4 py-4 text-center sm:px-6 sm:py-5">
-              <div className="text-2xl font-extrabold text-white sm:text-3xl">
+              <div className="text-2xl font-extrabold text-[var(--ink)] sm:text-3xl">
                 <AnimatedCounter target={overview?.stats.brandsCount ?? 12} />
               </div>
-              <p className="mt-1 text-xs font-medium text-slate-400 sm:text-sm">
+              <p className="mt-1 text-xs font-medium text-[var(--text-muted)] sm:text-sm">
                 ماركة عالمية
               </p>
             </div>
             <div className="bv-glass-surface rounded-[20px] px-4 py-4 text-center sm:px-6 sm:py-5">
-              <div className="text-2xl font-extrabold text-[#22D3EE] sm:text-3xl">
+              <div className="text-2xl font-extrabold text-[var(--link-and-active)] sm:text-3xl">
                 <AnimatedCounter
                   target={overview?.stats.modelsCount ?? 112}
                   suffix="+"
                 />
               </div>
-              <p className="mt-1 text-xs font-medium text-slate-400 sm:text-sm">
+              <p className="mt-1 text-xs font-medium text-[var(--text-muted)] sm:text-sm">
                 موديل مدعوم
               </p>
             </div>
             <div className="bv-glass-surface rounded-[20px] px-4 py-4 text-center sm:px-6 sm:py-5">
-              <div className="text-2xl font-extrabold text-[#2F6BFF] sm:text-3xl">
+              <div className="text-2xl font-extrabold text-[var(--brand)] sm:text-3xl">
                 <AnimatedCounter
                   target={overview?.stats.boardsCount ?? 210}
                   suffix="+"
                 />
               </div>
-              <p className="mt-1 text-xs font-medium text-slate-400 sm:text-sm">
+              <p className="mt-1 text-xs font-medium text-[var(--text-muted)] sm:text-sm">
                 ملف بورد فيو
               </p>
             </div>
@@ -431,9 +433,9 @@ export function BoardviewsBrandsPage({
             <button
               type="button"
               onClick={() => setPaywallOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-400/35 bg-amber-500/10 px-4 py-2 font-extrabold text-amber-200 transition hover:bg-amber-500/20"
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-2 font-extrabold text-[var(--warning)] transition hover:opacity-90"
             >
-              <Crown className="h-4 w-4 text-amber-300" />
+              <Crown className="h-4 w-4" />
               <span>
                 {accessStatus?.activeSubscription
                   ? `باقتك: ${accessStatus.activeSubscription.planName}`
@@ -444,7 +446,7 @@ export function BoardviewsBrandsPage({
             <button
               type="button"
               onClick={() => onNavigate('/boardviews/viewer/demo-s24-ultra')}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#22D3EE]/35 bg-[#22D3EE]/10 px-4 py-2 font-bold text-[#22D3EE] transition hover:bg-[#22D3EE]/20"
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--brand)]/35 bg-[var(--surface-muted)] px-4 py-2 font-bold text-[var(--link-and-active)] transition hover:border-[var(--brand)]"
             >
               <Sparkles className="h-4 w-4" />
               <span>جرّب العارض التفاعلي مجاناً</span>
@@ -454,7 +456,7 @@ export function BoardviewsBrandsPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/dashboard?tab=subscriptions')}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 font-bold text-slate-200 transition hover:text-white"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 font-bold text-[var(--ink)] transition hover:border-[var(--brand)]"
               >
                 <span>اشتراكاتي والمفضلة</span>
               </button>
@@ -464,7 +466,7 @@ export function BoardviewsBrandsPage({
       </section>
 
       {/* Sticky A-Z & Popular Quick Filter Row */}
-      <div className="sticky top-16 z-30 border-b border-white/[0.06] bg-[#0A0E1A]/90 backdrop-blur-xl">
+      <div className="sticky top-[68px] z-30 border-b border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto flex max-w-7xl items-center gap-2.5 overflow-x-auto px-4 py-3 sm:px-6 lg:px-8 no-scrollbar">
           <FilterChip
             label="الكل"
@@ -476,7 +478,7 @@ export function BoardviewsBrandsPage({
             label="الأكثر انتشارًا في مصر"
             active={filterMode === 'egypt_popular'}
             count={brands.filter((b) => b.isEgyptPopular).length}
-            icon={<Flame className="h-3.5 w-3.5 text-[#22D3EE]" />}
+            icon={<Flame className="h-3.5 w-3.5" />}
             onClick={() => setFilterMode('egypt_popular')}
           />
           <FilterChip
@@ -487,7 +489,7 @@ export function BoardviewsBrandsPage({
           />
 
           <div
-            className="mx-1 h-5 w-px shrink-0 bg-white/[0.1]"
+            className="mx-1 h-5 w-px shrink-0 bg-[var(--divider)]"
             aria-hidden="true"
           />
 
@@ -505,8 +507,8 @@ export function BoardviewsBrandsPage({
                   aria-pressed={active}
                   className={`h-8 w-8 shrink-0 rounded-lg border font-mono text-xs font-bold transition ${
                     active
-                      ? 'border-[#2F6BFF] bg-[#2F6BFF]/25 text-white shadow-[0_0_16px_-4px_rgba(47,107,255,0.65)]'
-                      : 'border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:text-white'
+                      ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+                      : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
                   }`}
                 >
                   {letter}
@@ -551,7 +553,7 @@ export function BoardviewsBrandsPage({
             <div className="space-y-10">
               {/* Group 1: Most Popular in Egypt */}
               <div className="space-y-4">
-                <div className="flex items-center gap-2 text-sm font-bold text-[#22D3EE]">
+                <div className="flex items-center gap-2 text-sm font-bold text-[var(--link-and-active)]">
                   <Flame className="h-4 w-4" />
                   <span>الأكثر انتشارًا في مصر</span>
                 </div>
@@ -566,8 +568,8 @@ export function BoardviewsBrandsPage({
 
               {/* Group 2: Rest of the Brands */}
               <div className="space-y-4">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-300">
-                  <Layers className="h-4 w-4 text-[#2F6BFF]" />
+                <div className="flex items-center gap-2 text-sm font-bold text-[var(--text-muted)]">
+                  <Layers className="h-4 w-4 text-[var(--brand)]" />
                   <span>ماركات عالمية أخرى</span>
                 </div>
                 <BoardviewStaggerGrid className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
@@ -595,7 +597,7 @@ export function BoardviewsBrandsPage({
           <section className="space-y-6">
             <SectionHeader
               eyebrow="تحديثات المعمل"
-              icon={<Sparkles className="h-3.5 w-3.5 text-[#22D3EE]" />}
+              icon={<Sparkles className="h-3.5 w-3.5 text-[var(--link-and-active)]" />}
               title="أحدث المخططات المضافة"
               subtitle="أحدث إصدارات الهواتف الذكية المضافة بممانعاتها الكاملة وطبقات البوردة."
               action={
@@ -604,7 +606,7 @@ export function BoardviewsBrandsPage({
                     type="button"
                     onClick={() => scrollLatestStrip('prev')}
                     aria-label="التمرير لليمين"
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-slate-300 transition hover:border-[#2F6BFF]/45 hover:text-white"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] transition hover:border-[var(--brand)] hover:text-[var(--ink)]"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -612,7 +614,7 @@ export function BoardviewsBrandsPage({
                     type="button"
                     onClick={() => scrollLatestStrip('next')}
                     aria-label="التمرير لليسار"
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.04] text-slate-300 transition hover:border-[#2F6BFF]/45 hover:text-white"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] transition hover:border-[var(--brand)] hover:text-[var(--ink)]"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -641,7 +643,7 @@ export function BoardviewsBrandsPage({
           <section className="space-y-6">
             <SectionHeader
               eyebrow="الأكثر طلباً بين الفنيين"
-              icon={<Eye className="h-3.5 w-3.5 text-[#22D3EE]" />}
+              icon={<Eye className="h-3.5 w-3.5 text-[var(--link-and-active)]" />}
               title="الأكثر مشاهدة"
               subtitle="المخططات الأكثر استخداماً في تشخيص أعطال الباور والشحن والشبكة."
             />
@@ -680,36 +682,17 @@ function BrandCard({
   onNavigate: (path: string) => void;
 }) {
   const reduceMotion = useReducedMotion();
-  const accent = brand.accentColor || '#2F6BFF';
 
   return (
     <motion.button
       type="button"
       onClick={() => onNavigate(`/boardviews/${brand.slug}`)}
-      whileHover={reduceMotion ? undefined : { y: -5 }}
+      whileHover={reduceMotion ? undefined : { y: -4 }}
       transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-      className="group bv-glass-surface relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[20px] p-5 text-center transition-[border-color,box-shadow] duration-200 hover:border-white/20"
-      style={{
-        boxShadow: `0 18px 36px -24px rgba(0, 0, 0, 0.85)`,
-      }}
+      className="group bv-glass-surface relative flex h-full w-full flex-col items-center justify-between overflow-hidden rounded-[20px] p-5 text-center transition-[border-color,box-shadow] duration-200 hover:border-[var(--brand)]"
     >
-      {/* Subtle Brand Accent Gradient Glow */}
-      <div
-        className="pointer-events-none absolute inset-x-0 -top-10 mx-auto h-28 w-28 rounded-full opacity-25 blur-2xl transition-opacity duration-300 group-hover:opacity-55"
-        style={{ backgroundColor: accent }}
-        aria-hidden="true"
-      />
-
-      {/* Light Sweep Hover Effect */}
-      {!reduceMotion && (
-        <div
-          className="pointer-events-none absolute inset-0 -translate-x-[140%] skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/[0.08] to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[140%]"
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Large Brand Logo */}
-      <div className="relative mt-1 flex h-20 w-20 items-center justify-center rounded-2xl border border-white/[0.08] bg-[#0B1120]/90 p-2 shadow-inner transition-transform duration-200 group-hover:scale-[1.04]">
+      {/* Large Brand Logo inside white rounded frame for contrast in both modes */}
+      <div className="se-logo-frame relative mt-1 flex h-20 w-20 items-center justify-center rounded-2xl p-2.5 transition-transform duration-200 group-hover:scale-[1.03]">
         <ResilientImage
           src={brand.logoUrl}
           alt={brand.nameAr}
@@ -719,25 +702,24 @@ function BrandCard({
 
       {/* Arabic + English Name */}
       <div className="relative mt-4 space-y-0.5">
-        <h3 className="text-base font-extrabold text-white transition-colors group-hover:text-[#22D3EE]">
+        <h3 className="text-base font-extrabold text-[var(--ink)] transition-colors group-hover:text-[var(--link-and-active)]">
           {brand.nameAr}
         </h3>
-        <p className="font-mono text-xs font-medium tracking-wide text-slate-400">
+        <p className="font-mono text-xs font-medium tracking-wide text-[var(--text-muted)]">
           {brand.nameEn || brand.name}
         </p>
       </div>
 
       {/* Models Count Footer */}
-      <div className="relative mt-4 flex w-full items-center justify-center gap-1.5 border-t border-white/[0.06] pt-3 text-xs font-semibold text-slate-300">
+      <div className="relative mt-4 flex w-full items-center justify-center gap-1.5 border-t border-[var(--divider)] pt-3 text-xs font-semibold text-[var(--text-muted)]">
         <span
-          className="h-1.5 w-1.5 rounded-full"
-          style={{ backgroundColor: accent }}
+          className="h-1.5 w-1.5 rounded-full bg-[var(--brand)]"
           aria-hidden="true"
         />
-        <span className="font-mono tabular-nums text-white">
+        <span className="font-mono tabular-nums text-[var(--ink)]">
           {brand.modelsCount ?? 0}
         </span>
-        <span className="text-slate-400">موديل</span>
+        <span className="text-[var(--text-muted)]">موديل</span>
       </div>
     </motion.button>
   );
@@ -759,7 +741,7 @@ function ModelPreviewCard({
       onClick={() => onNavigate(`/boardviews/${model.brandSlug}/${model.slug}`)}
       className="group flex h-full flex-col overflow-hidden"
     >
-      <div className="relative h-32 overflow-hidden border-b border-white/[0.06] bg-[#0B1120]">
+      <div className="relative h-32 overflow-hidden border-b border-[var(--divider)] bg-[var(--surface-muted)]">
         <ResilientImage
           src={model.imageUrl}
           alt={model.name}
@@ -768,43 +750,43 @@ function ModelPreviewCard({
         <div className="absolute top-3 right-3">
           <BoardAccessBadge level={model.accessLevel || 'free'} />
         </div>
-        <span className="absolute bottom-2.5 left-3 rounded-lg border border-white/10 bg-[#0A0E1A]/85 px-2 py-0.5 font-mono text-[11px] font-bold text-[#22D3EE] tabular-nums">
+        <span className="absolute bottom-2.5 left-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--link-and-active)] tabular-nums">
           {model.year}
         </span>
       </div>
 
       <div className="flex flex-1 flex-col justify-between p-4">
         <div>
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span className="font-semibold text-slate-300">
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <span className="font-semibold text-[var(--text-muted)]">
               {model.brandNameAr} · {model.series}
             </span>
           </div>
           <h3
-            className="mt-1.5 line-clamp-1 text-sm font-extrabold text-white transition-colors group-hover:text-[#22D3EE]"
+            className="mt-1.5 line-clamp-1 text-sm font-extrabold text-[var(--ink)] transition-colors group-hover:text-[var(--link-and-active)]"
             dir="ltr"
           >
             {model.name}
           </h3>
-          <p className="mt-1 line-clamp-1 font-mono text-xs text-slate-400" dir="ltr">
+          <p className="mt-1 line-clamp-1 font-mono text-xs text-[var(--text-muted)]" dir="ltr">
             {model.chipset}
           </p>
         </div>
 
-        <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs text-slate-400">
+        <div className="mt-4 flex items-center justify-between border-t border-[var(--divider)] pt-3 text-xs text-[var(--text-muted)]">
           <span>
             {showViews && model.viewsCount ? (
-              <span className="inline-flex items-center gap-1 font-mono tabular-nums text-slate-300">
-                <Eye className="h-3.5 w-3.5 text-[#22D3EE]" />
+              <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[var(--text-muted)]">
+                <Eye className="h-3.5 w-3.5 text-[var(--link-and-active)]" />
                 {model.viewsCount}
               </span>
             ) : (
-              <span className="font-mono tabular-nums text-slate-300">
+              <span className="font-mono tabular-nums text-[var(--text-muted)]">
                 {model.boardsCount} لوحة
               </span>
             )}
           </span>
-          <span className="inline-flex items-center gap-1 font-semibold text-[#2F6BFF] group-hover:text-[#22D3EE]">
+          <span className="inline-flex items-center gap-1 font-semibold text-[var(--link-and-active)]">
             <span>استعراض</span>
             <ArrowLeft className="h-3.5 w-3.5" />
           </span>

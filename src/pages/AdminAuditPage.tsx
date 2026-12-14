@@ -104,11 +104,11 @@ export function AdminAuditPage({
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold text-cyan-300">
+          <div className="flex items-center gap-2 text-xs font-bold text-[var(--link-and-active)]">
             <ScrollText className="h-4 w-4" />
             <span>الأمان والمراقبة</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
             سجل المراجعة ({total.toLocaleString('en-US')})
           </h1>
         </div>
@@ -124,7 +124,7 @@ export function AdminAuditPage({
               setActionFilter(e.target.value);
               setPage(1);
             }}
-            className="min-h-[40px] rounded-xl border border-sky-400/20 bg-[#0D1324] px-3 py-2 text-xs font-semibold text-white focus:border-[#2F6BFF] focus:outline-none"
+            className="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
           >
             <option value="all">كل الإجراءات</option>
             {actions.map((act) => (
@@ -137,7 +137,7 @@ export function AdminAuditPage({
           <button
             type="button"
             onClick={() => void loadAudit()}
-            className="cursor-pointer inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-700 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400/50"
+            className="cursor-pointer inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--link-and-active)] hover:border-[var(--brand)]"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>تحديث</span>
@@ -147,7 +147,7 @@ export function AdminAuditPage({
             <button
               type="button"
               onClick={() => onNavigate('/admin')}
-              className="cursor-pointer min-h-[40px] rounded-xl border border-slate-700 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-[#2F6BFF]"
+              className="cursor-pointer min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
             >
               لوحة الإدارة
             </button>
@@ -156,7 +156,7 @@ export function AdminAuditPage({
       </div>
 
       {error && (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+        <div className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-4 text-sm text-[var(--danger)]">
           {error}
         </div>
       )}
@@ -166,12 +166,12 @@ export function AdminAuditPage({
           {Array.from({ length: 4 }).map((_, i) => (
             <div
               key={i}
-              className="h-16 rounded-2xl border border-[#1e293b] bg-slate-900/40 animate-pulse"
+              className="h-16 rounded-2xl border border-[var(--border)] bg-[var(--surface)] animate-pulse"
             />
           ))}
         </div>
       ) : logs.length === 0 ? (
-        <div className="glass-card rounded-2xl p-10 text-center text-sm text-slate-400">
+        <div className="glass-card rounded-2xl p-10 text-center text-sm text-[var(--text-muted)]">
           لا توجد سجلات مطابقة في هذا التصنيف.
         </div>
       ) : (
@@ -179,34 +179,34 @@ export function AdminAuditPage({
           {logs.map((row) => (
             <div
               key={row.id}
-              className="glass-card rounded-2xl p-4 border border-sky-400/15 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+              className="glass-card rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
             >
               <div className="space-y-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     dir="ltr"
-                    className="rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-xs font-bold text-cyan-200"
+                    className="rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 py-0.5 font-mono text-xs font-bold text-[var(--info)]"
                   >
                     {row.action}
                   </span>
-                  <span dir="ltr" className="font-mono text-xs font-bold text-white">
+                  <span dir="ltr" className="font-mono text-xs font-bold text-[var(--ink)]">
                     {row.actor_email}
                   </span>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-[var(--text-muted)]">
                     ← {row.target_type} ({row.target_id})
                   </span>
                 </div>
                 {row.details && row.details !== '{}' && (
                   <p
                     dir="ltr"
-                    className="font-mono text-[11px] text-slate-400 break-all"
+                    className="font-mono text-[11px] text-[var(--text-muted)] break-all"
                   >
                     {row.details}
                   </p>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 shrink-0">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)] shrink-0">
                 <span dir="ltr" className="font-mono">
                   {row.ip}
                 </span>
@@ -227,13 +227,13 @@ export function AdminAuditPage({
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronRight className="h-4 w-4" />
                 <span>السابق</span>
               </button>
 
-              <span className="px-3 font-mono text-xs font-bold tabular-nums text-cyan-300">
+              <span className="px-3 font-mono text-xs font-bold tabular-nums text-[var(--link-and-active)]">
                 {page} / {totalPages}
               </span>
 
@@ -241,7 +241,7 @@ export function AdminAuditPage({
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>التالي</span>
                 <ChevronLeft className="h-4 w-4" />

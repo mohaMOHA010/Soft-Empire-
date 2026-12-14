@@ -112,12 +112,12 @@ function CopyButton({
     <button
       type="button"
       onClick={handleCopy}
-      className="cursor-pointer inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-sky-400/25 bg-[#0A0E1A]/90 px-3 py-1.5 text-xs font-bold text-cyan-300 hover:border-cyan-400/60 hover:text-white transition-colors"
+      className="cursor-pointer inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-bold text-[var(--link-and-active)] hover:border-[var(--brand)] hover:text-[var(--ink)] transition-colors"
     >
       {copied ? (
         <>
-          <Check className="h-3.5 w-3.5 text-emerald-400" />
-          <span className="text-emerald-300">تم النسخ</span>
+          <Check className="h-3.5 w-3.5 text-[var(--success)]" />
+          <span className="text-[var(--success)]">تم النسخ</span>
         </>
       ) : (
         <>
@@ -508,15 +508,15 @@ export function GuestOrderCheckout({
       >
         <label
           htmlFor={fieldId}
-          className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-300"
+          className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--ink)]"
         >
           <span dir="auto">
             {field.name}{' '}
-            {field.required && <span className="text-rose-400 font-bold">*</span>}
+            {field.required && <span className="text-[var(--danger)] font-bold">*</span>}
           </span>
           {field.type === 'number' &&
             (minBound !== undefined || maxBound !== undefined) && (
-              <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+              <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
                 {minBound !== undefined ? `من ${minBound}` : ''}
                 {minBound !== undefined && maxBound !== undefined ? ' · ' : ''}
                 {maxBound !== undefined ? `حتى ${maxBound}` : ''}
@@ -534,7 +534,7 @@ export function GuestOrderCheckout({
               setFieldValues((prev) => ({ ...prev, [field.name]: e.target.value }))
             }
             placeholder={field.name}
-            className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-4 py-3 text-sm text-white placeholder:text-slate-600 focus:border-[#2F6BFF] focus:outline-none"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
           />
         ) : (field.type === 'select' ||
             field.type === 'dropdown' ||
@@ -547,7 +547,7 @@ export function GuestOrderCheckout({
             onChange={(e) =>
               setFieldValues((prev) => ({ ...prev, [field.name]: e.target.value }))
             }
-            className="min-h-[44px] w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm text-white focus:border-[#2F6BFF] focus:outline-none"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
           >
             {field.options!.map((opt) => (
               <option key={opt} value={opt}>
@@ -568,7 +568,7 @@ export function GuestOrderCheckout({
               setFieldValues((prev) => ({ ...prev, [field.name]: e.target.value }))
             }
             placeholder={minBound !== undefined ? `${minBound}` : field.name}
-            className="min-h-[44px] w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm font-mono text-white placeholder:text-slate-600 focus:border-[#2F6BFF] focus:outline-none"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
           />
         ) : (
           <input
@@ -581,7 +581,7 @@ export function GuestOrderCheckout({
               setFieldValues((prev) => ({ ...prev, [field.name]: e.target.value }))
             }
             placeholder={field.name}
-            className="min-h-[44px] w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-[#2F6BFF] focus:outline-none"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
           />
         )}
       </div>
@@ -598,7 +598,7 @@ export function GuestOrderCheckout({
   return (
     <div ref={stepTopRef} className="space-y-6">
       {/* Fixed/Sticky Progress Bar (RTL right-to-left) */}
-      <div className="sticky top-[74px] z-30 rounded-2xl border border-sky-400/20 bg-[#0D1324]/95 px-4 py-3 backdrop-blur-md shadow-lg">
+      <div className="sticky top-[74px] z-30 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav aria-label="خطوات الطلب" className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             {STEPS.map((item, idx) => {
@@ -609,17 +609,17 @@ export function GuestOrderCheckout({
                   <span
                     className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs sm:text-sm font-bold transition-colors ${
                       isCurrent
-                        ? 'bg-[#2F6BFF] text-white'
+                        ? 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
                         : isCompleted
-                          ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                          : 'text-slate-400'
+                          ? 'bg-[var(--success-bg)] text-[var(--success)] border border-[var(--success-border)]'
+                          : 'text-[var(--text-muted)]'
                     }`}
                   >
                     <span className="font-mono tabular-nums">{item.id}</span>
                     <span>{item.label}</span>
                   </span>
                   {idx < STEPS.length - 1 && (
-                    <span aria-hidden="true" className="text-slate-600 font-bold">
+                    <span aria-hidden="true" className="text-[var(--text-faint)] font-bold">
                       ·
                     </span>
                   )}
@@ -632,7 +632,7 @@ export function GuestOrderCheckout({
             <button
               type="button"
               onClick={onBack}
-              className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#0A0E1A] px-3 py-1.5 text-xs font-bold text-slate-300 hover:border-slate-500 hover:text-white transition-colors"
+              className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-bold text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)] transition-colors"
             >
               <ArrowRight className="h-3.5 w-3.5" />
               <span>العودة للخدمات</span>
@@ -642,27 +642,27 @@ export function GuestOrderCheckout({
       </div>
 
       {/* Main Checkout Card */}
-      <div className="glass-card rounded-3xl border border-sky-400/20 p-5 sm:p-8 space-y-6">
+      <div className="glass-card rounded-3xl p-5 sm:p-8 space-y-6">
         {/* Service Summary Banner */}
-        <div className="border-b border-slate-800/80 pb-5 space-y-2.5">
+        <div className="border-b border-[var(--divider)] pb-5 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
             {section && (
-              <span style={{ color: section.accent }}>{section.display_name_ar}</span>
+              <span className="text-[var(--link-and-active)]">{section.display_name_ar}</span>
             )}
-            {section && <span className="text-slate-600">·</span>}
-            <span className="inline-flex items-center gap-1 text-slate-300">
-              <Clock className="h-3.5 w-3.5 text-cyan-400" />
+            {section && <span className="text-[var(--text-faint)]">·</span>}
+            <span className="inline-flex items-center gap-1 text-[var(--text-muted)]">
+              <Clock className="h-3.5 w-3.5 text-[var(--link-and-active)]" />
               <span>{getDisplayDeliveryTime(service.delivery_time)}</span>
             </span>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-white" dir="auto">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]" dir="auto">
               {service.name}
             </h2>
             <div className="shrink-0 text-right sm:text-left">
-              <span className="text-xs text-slate-400 block">سعر الوحدة</span>
-              <span className="text-lg font-extrabold font-mono tabular-nums text-cyan-300">
+              <span className="text-xs text-[var(--text-muted)] block">سعر الوحدة</span>
+              <span className="text-lg font-extrabold font-mono tabular-nums text-[var(--link-and-active)]">
                 {formatCardPriceEgp(service.price_egp)}
               </span>
             </div>
@@ -670,7 +670,7 @@ export function GuestOrderCheckout({
 
           {step === 1 && cleanedDescription && (
             <div
-              className="rounded-2xl border border-slate-800/80 bg-[#0A0E1A]/60 p-4 text-sm leading-7 text-slate-300 whitespace-pre-line"
+              className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4 text-sm leading-7 text-[var(--text-muted)] whitespace-pre-line"
               dir="auto"
             >
               {cleanedDescription}
@@ -688,12 +688,12 @@ export function GuestOrderCheckout({
               <div className="space-y-1.5">
                 <label
                   htmlFor="guest-qty-input"
-                  className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-300"
+                  className="flex items-center justify-between gap-2 text-xs font-semibold text-[var(--ink)]"
                 >
                   <span>
-                    الكمية <span className="text-rose-400 font-bold">*</span>
+                    الكمية <span className="text-[var(--danger)] font-bold">*</span>
                   </span>
-                  <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                  <span className="text-[11px] font-mono text-[var(--text-muted)] tabular-nums">
                     من {qtyMin} حتى {qtyMax.toLocaleString('en-US')}
                   </span>
                 </label>
@@ -710,7 +710,7 @@ export function GuestOrderCheckout({
                     const parsed = parseInt(e.target.value, 10);
                     setQty(Number.isNaN(parsed) ? qtyMin : parsed);
                   }}
-                  className="min-h-[44px] w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm font-mono text-white focus:border-[#2F6BFF] focus:outline-none"
+                  className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
 
@@ -718,12 +718,12 @@ export function GuestOrderCheckout({
               <div className="space-y-1.5 sm:col-span-2">
                 <label
                   htmlFor="guest-whatsapp-input"
-                  className="block text-xs font-semibold text-slate-200"
+                  className="block text-xs font-semibold text-[var(--ink)]"
                 >
-                  رقم الواتساب <span className="text-rose-400 font-bold">*</span>
+                  رقم الواتساب <span className="text-[var(--danger)] font-bold">*</span>
                 </label>
                 <div className="relative">
-                  <Smartphone className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-cyan-400" />
+                  <Smartphone className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--link-and-active)]" />
                   <input
                     ref={whatsappInputRef}
                     id="guest-whatsapp-input"
@@ -734,18 +734,18 @@ export function GuestOrderCheckout({
                     value={whatsappInput}
                     onChange={(e) => setWhatsappInput(e.target.value)}
                     placeholder="01012345678"
-                    className="min-h-[44px] w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 py-2.5 pr-10 pl-4 text-sm font-mono text-white placeholder:text-slate-600 focus:border-[#2F6BFF] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] py-2.5 pr-10 pl-4 text-sm font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                   />
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[var(--text-muted)]">
                   هنبعتلك بيانات التسليم على الواتساب على الرقم ده، فاتأكد إنه صح
                 </p>
 
                 {maskedWhatsapp && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3.5 py-2 text-xs text-cyan-200">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--info-border)] bg-[var(--info-bg)] px-3.5 py-2 text-xs text-[var(--ink)]">
                     <span>
                       هنتواصل معاك على واتساب:{' '}
-                      <strong className="font-mono" dir="ltr">
+                      <strong className="font-mono text-[var(--link-and-active)]" dir="ltr">
                         {maskedWhatsapp}
                       </strong>
                     </span>
@@ -755,7 +755,7 @@ export function GuestOrderCheckout({
                         whatsappInputRef.current?.focus();
                         whatsappInputRef.current?.select();
                       }}
-                      className="cursor-pointer font-bold text-cyan-300 underline hover:text-white"
+                      className="cursor-pointer font-bold text-[var(--link-and-active)] underline hover:text-[var(--brand-hover)]"
                     >
                       تعديل
                     </button>
@@ -765,20 +765,20 @@ export function GuestOrderCheckout({
             </div>
 
             {/* Required WhatsApp confirmation checkbox */}
-            <label className="flex items-start gap-3 rounded-xl border border-sky-400/15 bg-slate-900/50 p-3.5 text-xs sm:text-sm leading-6 text-slate-200 cursor-pointer">
+            <label className="flex items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-xs sm:text-sm leading-6 text-[var(--ink)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={whatsappConfirmed}
                 onChange={(e) => setWhatsappConfirmed(e.target.checked)}
-                className="mt-1 h-4 w-4 shrink-0 accent-[#2F6BFF]"
+                className="mt-1 h-4 w-4 shrink-0 accent-[var(--brand)]"
               />
               <span>الرقم ده فيه واتساب وأقدر أستقبل عليه</span>
             </label>
 
             {/* Payment Method Selector (Vodafone Cash + InstaPay ONLY) */}
             <div className="space-y-2.5">
-              <label className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                <CreditCard className="h-4 w-4 text-cyan-300" />
+              <label className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+                <CreditCard className="h-4 w-4 text-[var(--link-and-active)]" />
                 <span>اختر وسيلة الدفع</span>
               </label>
 
@@ -793,16 +793,16 @@ export function GuestOrderCheckout({
                       onClick={() => setMethod(pmId)}
                       className={`cursor-pointer flex min-h-[48px] items-center justify-between rounded-xl border px-4 py-3 text-sm font-bold transition-colors ${
                         active
-                          ? 'border-[#2F6BFF] bg-[#2F6BFF]/20 text-white'
-                          : 'border-sky-400/15 bg-[#0A0E1A]/70 text-slate-300 hover:border-sky-400/40'
+                          ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--ink)]'
+                          : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
                       }`}
                     >
                       <span>{cfg.label}</span>
                       <span
                         className={`h-4 w-4 rounded-full border-2 ${
                           active
-                            ? 'border-cyan-300 bg-[#2F6BFF]'
-                            : 'border-slate-600 bg-transparent'
+                            ? 'border-[var(--brand)] bg-[var(--brand)]'
+                            : 'border-[var(--border)] bg-transparent'
                         }`}
                       />
                     </button>
@@ -812,12 +812,12 @@ export function GuestOrderCheckout({
             </div>
 
             {/* Existing Ownership & Terms Checkbox */}
-            <label className="flex items-start gap-3 rounded-xl border border-sky-400/15 bg-slate-900/50 p-3.5 text-xs sm:text-sm leading-6 text-slate-200 cursor-pointer">
+            <label className="flex items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-xs sm:text-sm leading-6 text-[var(--ink)] cursor-pointer">
               <input
                 type="checkbox"
                 checked={agreed}
                 onChange={(e) => setAgreed(e.target.checked)}
-                className="mt-1 h-4 w-4 shrink-0 accent-[#2F6BFF]"
+                className="mt-1 h-4 w-4 shrink-0 accent-[var(--brand)]"
               />
               <span>
                 الخدمة تُنفَّذ على جهاز تملكه، وبإتمام الطلب أنت تقر بذلك.
@@ -825,22 +825,22 @@ export function GuestOrderCheckout({
             </label>
 
             {stepError && (
-              <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-xs sm:text-sm text-rose-200">
+              <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-xs sm:text-sm text-[var(--danger)]">
                 {stepError}
               </div>
             )}
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-800/80 pt-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-[var(--divider)] pt-4">
               <div>
-                <span className="text-xs text-slate-400 block">الإجمالي المطلوب</span>
-                <span className="text-2xl font-extrabold text-white font-mono tabular-nums">
+                <span className="text-xs text-[var(--text-muted)] block">الإجمالي المطلوب</span>
+                <span className="text-2xl font-extrabold text-[var(--ink)] font-mono tabular-nums">
                   {totalEgp.toLocaleString('en-US')} ج.م
                 </span>
               </div>
 
               <button
                 type="submit"
-                className="cursor-pointer inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#2F6BFF] px-7 py-3 text-sm font-bold text-white shadow-[0_0_24px_-4px_rgba(47,107,255,0.75)] hover:bg-[#2459DF] transition-colors"
+                className="cursor-pointer inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[var(--brand)] px-7 py-3 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
                 <ShieldCheck className="h-4 w-4" />
                 <span>
@@ -855,20 +855,20 @@ export function GuestOrderCheckout({
         {step === 2 && (
           <form onSubmit={handleConfirmTransfer} className="space-y-6">
             <div className="space-y-1">
-              <h3 className="text-xl font-extrabold text-white">ادفع بضغطة نسخ</h3>
-              <p className="text-sm text-slate-300">
+              <h3 className="text-xl font-extrabold text-[var(--ink)]">ادفع بضغطة نسخ</h3>
+              <p className="text-sm text-[var(--text-muted)]">
                 انسخ المبلغ والحساب وحوّل من محفظتك
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Block 1: Exact Amount */}
-              <div className="rounded-2xl border border-sky-400/20 bg-[#0A0E1A]/85 p-4 space-y-3">
-                <span className="text-xs font-semibold text-slate-400 block">
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3">
+                <span className="text-xs font-semibold text-[var(--text-muted)] block">
                   المبلغ المطلوب تحويله (بالظبط)
                 </span>
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-2xl font-extrabold font-mono tabular-nums text-cyan-300">
+                  <span className="text-2xl font-extrabold font-mono tabular-nums text-[var(--link-and-active)]">
                     {totalEgp.toLocaleString('en-US')} ج.م
                   </span>
                   <CopyButton value={String(totalEgp)} label="نسخ المبلغ" />
@@ -876,9 +876,9 @@ export function GuestOrderCheckout({
               </div>
 
               {/* Block 2: Transfer Account + Alternatives */}
-              <div className="rounded-2xl border border-sky-400/20 bg-[#0A0E1A]/85 p-4 space-y-3">
+              <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-400">
+                  <span className="text-xs font-semibold text-[var(--text-muted)]">
                     حوّل على الحساب ده ({currentPaymentCfg.label})
                   </span>
                 </div>
@@ -893,17 +893,17 @@ export function GuestOrderCheckout({
                         onClick={() => setSelectedAccount(acct)}
                         className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 cursor-pointer transition-colors ${
                           isSelected
-                            ? 'border-[#2F6BFF] bg-[#2F6BFF]/15'
-                            : 'border-slate-800 bg-[#0D1324]/80 hover:border-slate-600'
+                            ? 'border-[var(--brand)] bg-[var(--surface-muted)]'
+                            : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--brand)]'
                         }`}
                       >
                         <div className="space-y-0.5">
-                          <span className="text-[11px] font-semibold text-slate-400 block">
+                          <span className="text-[11px] font-semibold text-[var(--text-muted)] block">
                             {isPrimary ? 'الحساب الأساسي' : `حساب بديل ${index}`}
                           </span>
                           <span
                             dir="ltr"
-                            className="text-base font-extrabold font-mono text-white tracking-wide"
+                            className="text-base font-extrabold font-mono text-[var(--ink)] tracking-wide"
                           >
                             {acct}
                           </span>
@@ -917,16 +917,16 @@ export function GuestOrderCheckout({
             </div>
 
             {/* Block 3: Payment Instructions */}
-            <div className="rounded-2xl border border-slate-800/90 bg-[#0A0E1A]/65 p-4 space-y-2.5">
-              <h4 className="text-sm font-bold text-white">تعليمات الدفع</h4>
-              <ul className="space-y-1.5 text-xs sm:text-sm text-slate-300 list-disc list-inside leading-6">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4 space-y-2.5">
+              <h4 className="text-sm font-bold text-[var(--ink)]">تعليمات الدفع</h4>
+              <ul className="space-y-1.5 text-xs sm:text-sm text-[var(--text-muted)] list-disc list-inside leading-6">
                 <li>افتح تطبيق المحفظة أو إنستا باي على موبايلك</li>
                 <li>حوّل المبلغ بالظبط زي ما هو مكتوب ({totalEgp.toLocaleString('en-US')} ج.م)</li>
                 <li>تأكد من تحويل المبلغ على الحساب الصحيح الموضح فوق</li>
                 <li>اكتب {currentPaymentCfg.referenceLabel} في الخانة اللي تحت</li>
                 <li>اضغط «حوّلت — أكّد الطلب» لإرسال طلبك للمراجعة</li>
               </ul>
-              <p className="text-xs text-cyan-300/90 pt-1">
+              <p className="text-xs text-[var(--link-and-active)] pt-1">
                 ساعات العمل: {WORKING_HOURS_AR}
               </p>
             </div>
@@ -935,10 +935,10 @@ export function GuestOrderCheckout({
             <div className="space-y-1.5">
               <label
                 htmlFor="guest-transfer-ref"
-                className="block text-xs font-bold text-slate-200"
+                className="block text-xs font-bold text-[var(--ink)]"
               >
                 {currentPaymentCfg.referenceLabel}{' '}
-                <span className="text-rose-400">*</span>
+                <span className="text-[var(--danger)]">*</span>
               </label>
               <input
                 id="guest-transfer-ref"
@@ -948,22 +948,22 @@ export function GuestOrderCheckout({
                 value={transferReference}
                 onChange={(e) => setTransferReference(e.target.value)}
                 placeholder={currentPaymentCfg.referencePlaceholder}
-                className="min-h-[46px] w-full rounded-xl border border-sky-400/25 bg-[#0A0E1A]/90 px-4 py-3 text-sm font-mono text-white placeholder:text-slate-500 focus:border-[#2F6BFF] focus:outline-none"
+                className="min-h-[46px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-sm font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
 
             {stepError && (
-              <div className="rounded-xl border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-xs sm:text-sm text-rose-200">
+              <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-xs sm:text-sm text-[var(--danger)]">
                 {stepError}
               </div>
             )}
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-slate-800/80 pt-4">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-[var(--divider)] pt-4">
               <div className="flex flex-col sm:flex-row gap-3 flex-1">
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="cursor-pointer inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#2F6BFF] px-6 py-3 text-sm font-bold text-white shadow-[0_0_24px_-4px_rgba(47,107,255,0.75)] hover:bg-[#2459DF] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  className="cursor-pointer inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--brand)] px-6 py-3 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                 >
                   <MessageCircle className="h-4 w-4" />
                   <span>
@@ -979,7 +979,7 @@ export function GuestOrderCheckout({
                     setStep(1);
                     scrollToCheckoutTop();
                   }}
-                  className="cursor-pointer inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#1e293b] bg-[#0A0E1A] px-5 py-3 text-sm font-bold text-slate-200 hover:border-slate-500 hover:text-white transition-colors"
+                  className="cursor-pointer inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-5 py-3 text-sm font-bold text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
                 >
                   تعديل البيانات
                 </button>
@@ -991,7 +991,7 @@ export function GuestOrderCheckout({
                 href={`https://wa.me/${SUPPORT_WHATSAPP_E164}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-cyan-300 hover:text-white underline"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--link-and-active)] hover:text-[var(--brand-hover)] underline"
               >
                 <MessageCircle className="h-3.5 w-3.5" />
                 <span>الصفحة قفلت؟ ابعتلنا على واتساب</span>
@@ -1003,42 +1003,42 @@ export function GuestOrderCheckout({
         {/* STEP 3: التأكيد */}
         {step === 3 && createdOrder && (
           <div className="space-y-6 text-center py-2">
-            <div className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-cyan-400/30 bg-cyan-500/10 text-cyan-300">
+            <div className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--info-border)] bg-[var(--info-bg)] text-[var(--link-and-active)]">
               {!pollTimedOut ? (
                 <RefreshCw className="h-8 w-8 animate-spin" />
               ) : (
-                <Clock className="h-8 w-8 text-amber-300" />
+                <Clock className="h-8 w-8 text-[var(--warning)]" />
               )}
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-2xl font-extrabold text-white">
+              <h3 className="text-2xl font-extrabold text-[var(--ink)]">
                 استلمنا طلبك وبانراجع التحويل
               </h3>
-              <p className="text-sm text-slate-300">
-                متوسط وقت المراجعة: <span className="font-bold text-white">{REVIEW_ETA_AR}</span>
+              <p className="text-sm text-[var(--text-muted)]">
+                متوسط وقت المراجعة: <span className="font-bold text-[var(--ink)]">{REVIEW_ETA_AR}</span>
               </p>
             </div>
 
-            <div className="mx-auto max-w-md rounded-2xl border border-sky-400/20 bg-[#0A0E1A]/85 p-5 space-y-3">
-              <span className="text-xs text-slate-400 block">الرقم المرجعي للطلب</span>
+            <div className="mx-auto max-w-md rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-5 space-y-3">
+              <span className="text-xs text-[var(--text-muted)] block">الرقم المرجعي للطلب</span>
               <div className="flex items-center justify-center gap-3">
                 <span
                   dir="ltr"
-                  className="text-2xl font-extrabold font-mono text-cyan-300 tracking-wider"
+                  className="text-2xl font-extrabold font-mono text-[var(--link-and-active)] tracking-wider"
                 >
                   {createdOrder.ref}
                 </span>
                 <CopyButton value={createdOrder.ref} label="نسخ" />
               </div>
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-[var(--text-muted)]">
                 الحالة الحالية:{' '}
-                <span className="font-bold text-amber-300">{currentStatusLabel}</span>
+                <span className="font-bold text-[var(--warning)]">{currentStatusLabel}</span>
               </div>
             </div>
 
             {pollTimedOut && (
-              <div className="mx-auto max-w-lg rounded-2xl border border-amber-400/30 bg-amber-500/10 p-4 text-sm text-amber-100 leading-7">
+              <div className="mx-auto max-w-lg rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 text-sm text-[var(--warning)] leading-7">
                 طلبك محفوظ برقم{' '}
                 <strong className="font-mono" dir="ltr">
                   {createdOrder.ref}
@@ -1048,13 +1048,13 @@ export function GuestOrderCheckout({
             )}
 
             {popupBlocked && waOpenedUrl && (
-              <div className="mx-auto max-w-lg rounded-2xl border border-emerald-400/30 bg-emerald-500/10 p-4 text-xs sm:text-sm text-emerald-100 space-y-2">
+              <div className="mx-auto max-w-lg rounded-2xl border border-[var(--success-border)] bg-[var(--success-bg)] p-4 text-xs sm:text-sm text-[var(--success)] space-y-2">
                 <p>اضغط الزر التالي لفتح محادثة واتساب وإرسال ملخص التحويل:</p>
                 <a
                   href={waOpenedUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-emerald-400"
+                  className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
                 >
                   <MessageCircle className="h-4 w-4" />
                   <span>إرسال ملخص الطلب على واتساب</span>
@@ -1067,7 +1067,7 @@ export function GuestOrderCheckout({
                 type="button"
                 onClick={handleManualStatusRefresh}
                 disabled={refreshingStatus}
-                className="cursor-pointer inline-flex min-h-[46px] items-center justify-center gap-2 rounded-2xl border border-[#1e293b] bg-[#0A0E1A] px-5 py-2.5 text-sm font-bold text-white hover:border-cyan-400 transition-colors"
+                className="cursor-pointer inline-flex min-h-[46px] items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-5 py-2.5 text-sm font-bold text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
               >
                 <RefreshCw className={`h-4 w-4 ${refreshingStatus ? 'animate-spin' : ''}`} />
                 <span>تحديث الحالة</span>
@@ -1078,7 +1078,7 @@ export function GuestOrderCheckout({
                   href={waOpenedUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-400 transition-colors"
+                  className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-2xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
                 >
                   <MessageCircle className="h-4 w-4" />
                   <span>فتح واتساب</span>
@@ -1092,7 +1092,7 @@ export function GuestOrderCheckout({
                   setStep(4);
                   scrollToCheckoutTop();
                 }}
-                className="cursor-pointer inline-flex min-h-[46px] items-center justify-center gap-2 rounded-2xl bg-[#2F6BFF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#2459DF] transition-colors"
+                className="cursor-pointer inline-flex min-h-[46px] items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-2.5 text-sm font-bold text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
               >
                 <span>متابعة لصفحة الاستلام</span>
               </button>
@@ -1104,7 +1104,7 @@ export function GuestOrderCheckout({
         {step === 4 && createdOrder && (
           <div className="space-y-6 py-2">
             <div className="text-center space-y-3">
-              <div className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-300">
+              <div className="mx-auto inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--info-bg)] border border-[var(--info-border)] text-[var(--link-and-active)]">
                 <CheckCircle2 className="h-8 w-8" />
               </div>
 
@@ -1114,22 +1114,22 @@ export function GuestOrderCheckout({
                     currentStatus === 'paid_confirmed' ||
                     currentStatus === 'contacted' ||
                     currentStatus === 'delivered'
-                      ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200'
+                      ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success)]'
                       : currentStatus === 'rejected' || currentStatus === 'expired'
-                        ? 'border-rose-400/40 bg-rose-500/15 text-rose-200'
-                        : 'border-amber-400/30 bg-amber-500/10 text-amber-200'
+                        ? 'border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger)]'
+                        : 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]'
                   }`}
                 >
                   {currentStatusLabel}
                 </span>
               </div>
 
-              <h3 className="text-2xl font-extrabold text-white">تم استلام طلبك</h3>
+              <h3 className="text-2xl font-extrabold text-[var(--ink)]">تم استلام طلبك</h3>
 
-              <div className="inline-flex items-center justify-center gap-3 rounded-2xl border border-sky-400/20 bg-[#0A0E1A]/90 px-5 py-3">
+              <div className="inline-flex items-center justify-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-5 py-3">
                 <span
                   dir="ltr"
-                  className="text-2xl font-extrabold font-mono text-cyan-300 tracking-wider"
+                  className="text-2xl font-extrabold font-mono text-[var(--link-and-active)] tracking-wider"
                 >
                   {createdOrder.ref}
                 </span>
@@ -1137,40 +1137,40 @@ export function GuestOrderCheckout({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-sky-400/20 bg-[#0A0E1A]/80 p-5 space-y-3 text-sm">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-5 space-y-3 text-sm">
               <div className="flex justify-between gap-4">
-                <span className="text-slate-400">الخدمة:</span>
-                <span className="font-bold text-white text-left" dir="auto">
+                <span className="text-[var(--text-muted)]">الخدمة:</span>
+                <span className="font-bold text-[var(--ink)] text-left" dir="auto">
                   {polledOrder?.serviceTitle || createdOrder.serviceTitle}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-slate-400">الكمية:</span>
-                <span className="font-mono font-bold text-white">
+                <span className="text-[var(--text-muted)]">الكمية:</span>
+                <span className="font-mono font-bold text-[var(--ink)]">
                   {polledOrder?.qty || createdOrder.qty}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-slate-400">الإجمالي:</span>
-                <span className="font-extrabold font-mono tabular-nums text-cyan-300">
+                <span className="text-[var(--text-muted)]">الإجمالي:</span>
+                <span className="font-extrabold font-mono tabular-nums text-[var(--link-and-active)]">
                   {(polledOrder?.total || createdOrder.total).toLocaleString('en-US')} ج.م
                 </span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-slate-400">وسيلة الدفع:</span>
-                <span className="font-semibold text-white">
+                <span className="text-[var(--text-muted)]">وسيلة الدفع:</span>
+                <span className="font-semibold text-[var(--ink)]">
                   {PAYMENT_CONFIG[createdOrder.method]?.label || createdOrder.method}
                 </span>
               </div>
               <div className="flex justify-between gap-4">
-                <span className="text-slate-400">رقم الواتساب:</span>
-                <span dir="ltr" className="font-mono text-slate-200">
+                <span className="text-[var(--text-muted)]">رقم الواتساب:</span>
+                <span dir="ltr" className="font-mono text-[var(--ink)]">
                   {polledOrder?.whatsappMasked || createdOrder.whatsappMasked}
                 </span>
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-800 bg-[#0A0E1A]/60 p-4 text-center text-sm text-slate-300 leading-7">
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4 text-center text-sm text-[var(--text-muted)] leading-7">
               هنراجع التحويل ونتواصل معاك على واتساب على الرقم اللي كتبته
             </div>
 
@@ -1184,7 +1184,7 @@ export function GuestOrderCheckout({
                 }
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-400 transition-colors"
+                className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--brand)] px-5 py-3 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
                 <MessageCircle className="h-5 w-5" />
                 <span>كلمنا على واتساب</span>
@@ -1193,7 +1193,7 @@ export function GuestOrderCheckout({
               <button
                 type="button"
                 onClick={() => onNavigate('/track')}
-                className="cursor-pointer flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl bg-[#2F6BFF] px-5 py-3 text-sm font-bold text-white hover:bg-[#2459DF] transition-colors"
+                className="cursor-pointer flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-3 text-sm font-bold text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
               >
                 <Search className="h-4 w-4" />
                 <span>تتبع الطلب</span>
@@ -1202,7 +1202,7 @@ export function GuestOrderCheckout({
               <button
                 type="button"
                 onClick={onBack}
-                className="cursor-pointer flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#1e293b] bg-[#0A0E1A] px-5 py-3 text-sm font-bold text-slate-200 hover:border-slate-500 hover:text-white transition-colors"
+                className="cursor-pointer flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-5 py-3 text-sm font-bold text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
               >
                 العودة للخدمات
               </button>

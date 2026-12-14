@@ -3,11 +3,14 @@ import {
   ChevronDown,
   LogOut,
   Menu,
+  Moon,
   Search,
+  Sun,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { resolveApiUrl } from '../lib/api';
 import { loadServicesCatalog } from '../lib/servicesCatalog';
 import { BrandLogo } from './BrandLogo';
@@ -41,6 +44,7 @@ interface UnifiedSearchResult {
 export function Navbar({ currentPath, onNavigate }: NavbarProps) {
   const { user, dbUser, firebaseUser, hasPermission, hasAnyPermission, logout } =
     useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
@@ -279,30 +283,30 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
   const servicesActive = currentPath.startsWith('/services');
 
   return (
-    <header className="sticky top-0 z-50 border-b border-sky-400/15 bg-[#0A0E1A]/85 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 lg:gap-6 px-4 sm:px-6 lg:px-8">
-        {/* Zone 1: Single-line Brand Wordmark */}
+    <header className="se-theme-transition sticky top-0 z-50 border-b border-[var(--divider)] bg-[var(--bg)]">
+      <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-3 lg:gap-6 px-4 sm:px-6 lg:px-8">
+        {/* Brand Logo Mark */}
         <button
           type="button"
           onClick={() => handleGo('/')}
           aria-label="Soft Empire (إمبراطورية السوفت) - الصفحة الرئيسية"
-          className="cursor-pointer whitespace-nowrap shrink-0 hover:opacity-95 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF] rounded-lg px-1 py-1"
+          className="cursor-pointer whitespace-nowrap shrink-0 rounded-xl px-1 py-1 hover:opacity-95 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
         >
           <BrandLogo responsiveCompact size="navbar" />
         </button>
 
-        {/* Zone 2: Clean single-line nav links + Services Mega-Menu */}
+        {/* Desktop Nav Links + Services Mega-Menu */}
         <nav
           aria-label="التنقل الرئيسي"
-          className="hidden md:flex items-center gap-3 lg:gap-5 text-xs lg:text-sm font-medium"
+          className="hidden lg:flex items-center gap-4 xl:gap-5 text-xs xl:text-sm font-semibold"
         >
           <button
             type="button"
             onClick={() => handleGo('/')}
-            className={`cursor-pointer whitespace-nowrap shrink-0 py-1 transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF] rounded-t ${
+            className={`cursor-pointer whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-t ${
               isActive('/')
-                ? 'border-[#2F6BFF] text-white font-semibold'
-                : 'border-transparent text-slate-300 hover:text-white hover:border-sky-400/40'
+                ? 'border-[var(--brand)] text-[var(--link-and-active)] font-bold'
+                : 'border-transparent text-[var(--text-muted)] hover:text-[var(--ink)] hover:border-[var(--border)]'
             }`}
           >
             الرئيسية
@@ -319,36 +323,36 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
               type="button"
               onClick={() => setMegaOpen((prev) => !prev)}
               aria-expanded={megaOpen}
-              className={`cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 py-1 transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF] rounded-t ${
+              className={`cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-t ${
                 servicesActive
-                  ? 'border-[#2F6BFF] text-white font-semibold'
-                  : 'border-transparent text-slate-300 hover:text-white hover:border-sky-400/40'
+                  ? 'border-[var(--brand)] text-[var(--link-and-active)] font-bold'
+                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--ink)] hover:border-[var(--border)]'
               }`}
             >
               <span>الخدمات</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                  megaOpen ? 'rotate-180 text-cyan-300' : ''
+                  megaOpen ? 'rotate-180 text-[var(--link-and-active)]' : ''
                 }`}
               />
             </button>
 
             {megaOpen && (
               <div className="absolute right-0 top-full pt-2 w-[620px] z-50">
-                <div className="glass-card rounded-2xl p-5 shadow-2xl border border-sky-400/25">
-                  <div className="flex items-center justify-between border-b border-slate-800/80 pb-3 mb-4">
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow)]">
+                  <div className="flex items-center justify-between border-b border-[var(--divider)] pb-3 mb-4">
                     <div>
-                      <p className="text-xs font-semibold text-cyan-300">
+                      <p className="text-xs font-semibold text-[var(--link-and-active)]">
                         متجر الخدمات الرقمية
                       </p>
-                      <p className="text-sm font-bold text-white">
+                      <p className="text-sm font-bold text-[var(--ink)]">
                         اختر القسم المطلوب للطلب والتفعيل الفوري
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleGo('/services')}
-                      className="cursor-pointer whitespace-nowrap text-xs font-bold text-sky-300 hover:text-white"
+                      className="cursor-pointer whitespace-nowrap text-xs font-bold text-[var(--link-and-active)] hover:text-[var(--brand-hover)]"
                     >
                       عرض جميع الخدمات
                     </button>
@@ -360,20 +364,19 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                         key={sec.slug}
                         type="button"
                         onClick={() => handleGo(`/services/${sec.slug}`)}
-                        className="cursor-pointer flex items-start gap-3 rounded-xl border border-transparent bg-slate-900/50 p-3 text-right hover:border-[#2F6BFF]/40 hover:bg-[#2F6BFF]/10 transition-colors"
+                        className="cursor-pointer flex items-start gap-3 rounded-xl border border-transparent bg-[var(--bg)] p-3 text-right hover:border-[var(--brand)] hover:bg-[var(--surface-muted)] transition-colors"
                       >
-                        <div className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#0A0E1A]/90 border border-sky-400/20">
+                        <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-muted)] text-[var(--link-and-active)]">
                           <ServiceCategoryIcon
                             name={sec.iconName}
-                            color={sec.accentColor}
                             className="h-4 w-4"
                           />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-bold text-white">
+                          <div className="text-sm font-bold text-[var(--ink)]">
                             {sec.name}
                           </div>
-                          <p className="text-xs text-slate-400 line-clamp-1 mt-0.5">
+                          <p className="text-xs text-[var(--text-muted)] line-clamp-1 mt-0.5">
                             {sec.description}
                           </p>
                         </div>
@@ -392,10 +395,10 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                 key={link.path}
                 type="button"
                 onClick={() => handleGo(link.path)}
-                className={`cursor-pointer whitespace-nowrap shrink-0 py-1 transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF] rounded-t ${
+                className={`cursor-pointer whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-t ${
                   active
-                    ? 'border-[#2F6BFF] text-white font-semibold'
-                    : 'border-transparent text-slate-300 hover:text-white hover:border-sky-400/40'
+                    ? 'border-[var(--brand)] text-[var(--link-and-active)] font-bold'
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--ink)] hover:border-[var(--border)]'
                 }`}
               >
                 {link.label}
@@ -404,44 +407,59 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
           })}
         </nav>
 
-        {/* Zone 3: Unified Search + Account menu / Login button + mobile toggle */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Actions: Search + Theme Toggle + User Menu / Login + Mobile Hamburger */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
             aria-label="البحث الموحّد في المنصة"
             title="البحث الموحّد"
-            className="cursor-pointer inline-flex h-10 w-10 items-center justify-center rounded-xl border border-sky-400/20 bg-[#0D1324] text-slate-300 hover:border-cyan-400/50 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="cursor-pointer inline-flex h-11 w-11 items-center justify-center rounded-[14px] border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--link-and-active)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
           >
-            <Search className="h-4 w-4" />
+            <Search className="h-[18px] w-[18px]" strokeWidth={1.8} />
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن'}
+            aria-pressed={isDark}
+            title={isDark ? 'التبديل إلى الوضع الفاتح' : 'التبديل إلى الوضع الداكن'}
+            className="cursor-pointer inline-flex h-11 w-11 items-center justify-center rounded-[14px] border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--link-and-active)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+          >
+            {isDark ? (
+              <Sun className="h-[18px] w-[18px]" strokeWidth={1.8} />
+            ) : (
+              <Moon className="h-[18px] w-[18px]" strokeWidth={1.8} />
+            )}
           </button>
 
           {isSignedIn ? (
-            <div ref={userMenuRef} className="relative hidden md:block">
+            <div ref={userMenuRef} className="relative hidden lg:block">
               <button
                 type="button"
                 onClick={() => setUserMenuOpen((prev) => !prev)}
                 aria-expanded={userMenuOpen}
-                className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-sm font-semibold text-white hover:border-[#2F6BFF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                className="cursor-pointer inline-flex h-11 items-center gap-2 whitespace-nowrap shrink-0 rounded-[14px] border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm font-semibold text-[var(--ink)] hover:border-[var(--brand)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
               >
-                <UserIcon className="h-4 w-4 text-cyan-300 shrink-0" />
-                <span className="max-w-[140px] truncate">{displayName}</span>
+                <UserIcon className="h-4 w-4 text-[var(--link-and-active)] shrink-0" />
+                <span className="max-w-[130px] truncate">{displayName}</span>
                 <ChevronDown
-                  className={`h-3.5 w-3.5 text-slate-400 transition-transform ${
-                    userMenuOpen ? 'rotate-180 text-cyan-300' : ''
+                  className={`h-3.5 w-3.5 text-[var(--text-muted)] transition-transform ${
+                    userMenuOpen ? 'rotate-180 text-[var(--link-and-active)]' : ''
                   }`}
                 />
               </button>
 
               {userMenuOpen && (
                 <div className="absolute left-0 top-full pt-2 w-56 z-50">
-                  <div className="glass-card rounded-2xl p-2 shadow-2xl border border-sky-400/25 space-y-1">
+                  <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[var(--shadow)] space-y-1">
                     {user && (
-                      <div className="px-3 py-2 border-b border-slate-800/80 mb-1">
-                        <div className="text-xs font-bold text-white truncate">
+                      <div className="px-3 py-2 border-b border-[var(--divider)] mb-1">
+                        <div className="text-xs font-bold text-[var(--ink)] truncate">
                           {displayName}
                         </div>
-                        <div className="text-[11px] text-slate-400 truncate" dir="ltr">
+                        <div className="text-[11px] text-[var(--text-muted)] truncate" dir="ltr">
                           {user.email}
                         </div>
                       </div>
@@ -453,8 +471,8 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                         onClick={() => handleGo(item.path)}
                         className={`cursor-pointer block w-full text-right rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
                           currentPath === item.path
-                            ? 'bg-[#2F6BFF]/25 text-white'
-                            : 'text-slate-200 hover:bg-slate-800/70 hover:text-white'
+                            ? 'bg-[var(--surface-muted)] text-[var(--link-and-active)] font-bold'
+                            : 'text-[var(--ink)] hover:bg-[var(--surface-muted)]'
                         }`}
                       >
                         {item.label}
@@ -467,7 +485,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                         await logout();
                         handleGo('/');
                       }}
-                      className="cursor-pointer flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/15 transition-colors border-t border-slate-800/80 mt-1 pt-2"
+                      className="cursor-pointer flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-[var(--danger-bg)] transition-colors border-t border-[var(--divider)] mt-1 pt-2"
                     >
                       <LogOut className="h-3.5 w-3.5" />
                       <span>تسجيل الخروج</span>
@@ -480,7 +498,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
             <button
               type="button"
               onClick={() => handleGo('/login')}
-              className="hidden md:inline-flex cursor-pointer items-center justify-center whitespace-nowrap shrink-0 rounded-xl bg-[#2F6BFF] px-4 py-2 text-sm font-semibold text-white shadow-[0_0_20px_-4px_rgba(47,107,255,0.7)] hover:bg-[#2558DB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              className="hidden lg:inline-flex cursor-pointer h-11 items-center justify-center whitespace-nowrap shrink-0 rounded-[14px] bg-[var(--brand)] px-4 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
             >
               تسجيل الدخول
             </button>
@@ -491,56 +509,59 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-label={mobileOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
             aria-expanded={mobileOpen}
-            className="md:hidden inline-flex h-11 w-11 items-center justify-center rounded-xl border border-sky-400/20 bg-slate-900/70 text-slate-200 hover:text-white"
+            className="lg:hidden cursor-pointer inline-flex h-11 w-11 items-center justify-center rounded-[14px] border border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--brand)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? (
+              <X className="h-5 w-5" strokeWidth={1.8} />
+            ) : (
+              <Menu className="h-5 w-5" strokeWidth={1.8} />
+            )}
           </button>
         </div>
       </div>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-sky-400/15 bg-[#0B1020]/95 px-4 py-4 space-y-2 max-h-[82vh] overflow-y-auto">
+        <div className="lg:hidden border-t border-[var(--divider)] bg-[var(--surface)] px-4 py-4 space-y-2 max-h-[82vh] overflow-y-auto">
           <button
             type="button"
             onClick={() => handleGo('/')}
             className={`block w-full text-right rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${
               isActive('/')
-                ? 'bg-[#2F6BFF]/20 text-white border border-[#2F6BFF]/40'
-                : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                ? 'bg-[var(--surface-muted)] text-[var(--link-and-active)] border border-[var(--border)] font-bold'
+                : 'text-[var(--ink)] hover:bg-[var(--surface-muted)]'
             }`}
           >
             الرئيسية
           </button>
 
           {/* Mobile Accordion for Services */}
-          <div className="rounded-xl border border-sky-400/15 bg-slate-900/40 overflow-hidden">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] overflow-hidden">
             <button
               type="button"
               onClick={() => setMobileServicesOpen((p) => !p)}
               aria-expanded={mobileServicesOpen}
-              className="flex w-full items-center justify-between px-4 py-3 text-sm font-semibold text-white"
+              className="flex w-full items-center justify-between px-4 py-3 text-sm font-bold text-[var(--ink)]"
             >
               <span>الخدمات (متجر الخدمات الرقمية)</span>
               <ChevronDown
-                className={`h-4 w-4 text-cyan-300 transition-transform ${
+                className={`h-4 w-4 text-[var(--link-and-active)] transition-transform ${
                   mobileServicesOpen ? 'rotate-180' : ''
                 }`}
               />
             </button>
             {mobileServicesOpen && (
-              <div className="border-t border-slate-800/80 px-3 py-2 space-y-1">
+              <div className="border-t border-[var(--divider)] px-3 py-2 space-y-1">
                 {STORE_SECTION_CARDS.map((sec) => (
                   <button
                     key={sec.slug}
                     type="button"
                     onClick={() => handleGo(`/services/${sec.slug}`)}
-                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-right text-sm text-slate-200 hover:bg-[#2F6BFF]/15"
+                    className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-right text-sm text-[var(--ink)] hover:bg-[var(--surface-muted)]"
                   >
                     <ServiceCategoryIcon
                       name={sec.iconName}
-                      color={sec.accentColor}
-                      className="h-4 w-4 shrink-0"
+                      className="h-4 w-4 shrink-0 text-[var(--link-and-active)]"
                     />
                     <span>{sec.name}</span>
                   </button>
@@ -548,7 +569,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                 <button
                   type="button"
                   onClick={() => handleGo('/services')}
-                  className="block w-full rounded-lg px-3 py-2 text-right text-xs font-bold text-cyan-300"
+                  className="block w-full rounded-lg px-3 py-2 text-right text-xs font-bold text-[var(--link-and-active)]"
                 >
                   عرض جميع أقسام المتجر
                 </button>
@@ -565,8 +586,8 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                 onClick={() => handleGo(link.path)}
                 className={`block w-full text-right rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${
                   active
-                    ? 'bg-[#2F6BFF]/20 text-white border border-[#2F6BFF]/40'
-                    : 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
+                    ? 'bg-[var(--surface-muted)] text-[var(--link-and-active)] border border-[var(--border)] font-bold'
+                    : 'text-[var(--ink)] hover:bg-[var(--surface-muted)]'
                 }`}
               >
                 {link.label}
@@ -574,10 +595,10 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
             );
           })}
 
-          <div className="pt-2 border-t border-slate-800/80 space-y-2">
+          <div className="pt-2 border-t border-[var(--divider)] space-y-2">
             {isSignedIn ? (
               <>
-                <div className="px-2 py-1 text-xs font-bold text-cyan-300">
+                <div className="px-2 py-1 text-xs font-bold text-[var(--link-and-active)]">
                   {displayName}
                 </div>
                 {permittedLinks.map((item) => (
@@ -585,7 +606,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                     key={item.path}
                     type="button"
                     onClick={() => handleGo(item.path)}
-                    className="block w-full rounded-xl border border-sky-400/20 bg-[#0D1324] px-4 py-2.5 text-center text-sm font-semibold text-white hover:border-[#2F6BFF]"
+                    className="block w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-center text-sm font-semibold text-[var(--ink)] hover:border-[var(--brand)]"
                   >
                     {item.label}
                   </button>
@@ -596,7 +617,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                     await logout();
                     handleGo('/');
                   }}
-                  className="block w-full rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-center text-sm font-semibold text-rose-200"
+                  className="block w-full rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-2.5 text-center text-sm font-semibold text-[var(--danger)]"
                 >
                   تسجيل الخروج
                 </button>
@@ -605,7 +626,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
               <button
                 type="button"
                 onClick={() => handleGo('/login')}
-                className="block w-full rounded-xl bg-[#2F6BFF] px-4 py-3 text-center text-sm font-semibold text-white"
+                className="block w-full rounded-xl bg-[var(--brand)] px-4 py-3 text-center text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
               >
                 تسجيل الدخول
               </button>
@@ -613,20 +634,21 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
           </div>
         </div>
       )}
+
       {/* Unified Search Modal */}
       {searchOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="البحث الموحّد في المنصة"
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/75 p-4 pt-16 sm:pt-24 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/65 p-4 pt-16 sm:pt-24"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSearchOpen(false);
           }}
         >
-          <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-sky-400/25 bg-[#0D1324] shadow-2xl">
-            <div className="flex items-center gap-2 border-b border-slate-800/80 px-4 py-3">
-              <Search className="h-5 w-5 shrink-0 text-cyan-300" />
+          <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)]">
+            <div className="flex items-center gap-2 border-b border-[var(--divider)] px-4 py-3">
+              <Search className="h-5 w-5 shrink-0 text-[var(--link-and-active)]" />
               <input
                 ref={searchInputRef}
                 type="search"
@@ -634,13 +656,13 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="ابحث في أعطال الصيانة، الثغرات، الخدمات، والكورسات..."
                 aria-label="ابحث في أعطال الصيانة، الثغرات، الخدمات، والكورسات"
-                className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-slate-400 focus:outline-none"
+                className="flex-1 bg-transparent text-sm sm:text-base text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setSearchOpen(false)}
                 aria-label="إغلاق البحث"
-                className="cursor-pointer inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white"
+                className="cursor-pointer inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -649,50 +671,50 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
             <div className="max-h-[65vh] overflow-y-auto p-3">
               {searchQuery.trim().length < 2 ? (
                 <div className="space-y-3 p-3">
-                  <p className="text-xs font-bold text-slate-400">
+                  <p className="text-xs font-bold text-[var(--text-muted)]">
                     أقسام البحث السريع:
                   </p>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <button
                       type="button"
                       onClick={() => handleGo('/maintenance')}
-                      className="cursor-pointer rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2.5 text-xs font-bold text-amber-200 hover:bg-amber-500/20"
+                      className="cursor-pointer rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2.5 text-xs font-bold text-[var(--warning)] hover:opacity-90"
                     >
                       أعطال الصيانة
                     </button>
                     <button
                       type="button"
                       onClick={() => handleGo('/vulnerabilities')}
-                      className="cursor-pointer rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3 py-2.5 text-xs font-bold text-cyan-200 hover:bg-cyan-500/20"
+                      className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-xs font-bold text-[var(--link-and-active)] hover:border-[var(--brand)]"
                     >
                       مكتبة الثغرات
                     </button>
                     <button
                       type="button"
                       onClick={() => handleGo('/services')}
-                      className="cursor-pointer rounded-xl border border-sky-400/30 bg-[#2F6BFF]/15 px-3 py-2.5 text-xs font-bold text-sky-200 hover:bg-[#2F6BFF]/25"
+                      className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-xs font-bold text-[var(--link-and-active)] hover:border-[var(--brand)]"
                     >
                       خدمات المتجر
                     </button>
                     <button
                       type="button"
                       onClick={() => handleGo('/courses')}
-                      className="cursor-pointer rounded-xl border border-slate-700 bg-slate-900/70 px-3 py-2.5 text-xs font-bold text-slate-200 hover:border-sky-400/40"
+                      className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
                     >
                       الكورسات
                     </button>
                   </div>
                 </div>
               ) : searchLoading ? (
-                <div className="py-8 text-center text-sm text-slate-400">
+                <div className="py-8 text-center text-sm text-[var(--text-muted)]">
                   جاري البحث في أقسام المنصة...
                 </div>
               ) : searchResults.length === 0 ? (
                 <div className="py-8 text-center space-y-2">
-                  <p className="text-sm font-bold text-white">
+                  <p className="text-sm font-bold text-[var(--ink)]">
                     مفيش نتائج مطابقة لـ «{searchQuery.trim()}»
                   </p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[var(--text-muted)]">
                     جرّب كلمة أو ماركة مختلفة مثل Samsung أو iPhone أو شحن.
                   </p>
                 </div>
@@ -703,25 +725,23 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
                       key={res.id}
                       type="button"
                       onClick={() => handleGo(res.path)}
-                      className="cursor-pointer flex w-full items-center justify-between gap-3 rounded-xl border border-transparent bg-[#0A0E1A]/70 px-3.5 py-2.5 text-right hover:border-sky-400/30 hover:bg-slate-900/90 transition-colors"
+                      className="cursor-pointer flex w-full items-center justify-between gap-3 rounded-xl border border-transparent bg-[var(--bg)] px-3.5 py-2.5 text-right hover:border-[var(--border)] hover:bg-[var(--surface-muted)] transition-colors"
                     >
                       <div className="min-w-0 space-y-0.5">
-                        <div className="text-sm font-bold text-white truncate" dir="auto">
+                        <div className="text-sm font-bold text-[var(--ink)] truncate" dir="auto">
                           {res.title}
                         </div>
                         {res.subtitle && (
-                          <div className="text-xs text-slate-400 truncate" dir="auto">
+                          <div className="text-xs text-[var(--text-muted)] truncate" dir="auto">
                             {res.subtitle}
                           </div>
                         )}
                       </div>
                       <span
-                        className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                        className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold border ${
                           res.accent === 'amber'
-                            ? 'border border-amber-400/35 bg-amber-500/15 text-amber-200'
-                            : res.accent === 'cyan'
-                              ? 'border border-cyan-400/35 bg-cyan-500/15 text-cyan-200'
-                              : 'border border-sky-400/30 bg-[#2F6BFF]/15 text-sky-200'
+                            ? 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]'
+                            : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
                         }`}
                       >
                         {res.section}

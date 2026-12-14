@@ -247,7 +247,7 @@ export function DashboardPage({
     const label = ORDER_STATUS_LABELS[status] || status;
     if (status === 'completed') {
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--success)]">
           <CheckCircle2 className="h-4 w-4" />
           <span>{label}</span>
         </span>
@@ -255,7 +255,7 @@ export function DashboardPage({
     }
     if (status === 'in_progress') {
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-300">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--info)]">
           <RefreshCw className="h-4 w-4" />
           <span>{label}</span>
         </span>
@@ -263,14 +263,14 @@ export function DashboardPage({
     }
     if (status === 'rejected') {
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-300">
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--danger)]">
           <XCircle className="h-4 w-4" />
           <span>{label}</span>
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
+      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--warning)]">
         <Clock className="h-4 w-4" />
         <span>{label}</span>
       </span>
@@ -433,16 +433,16 @@ export function DashboardPage({
         <FadeSlideUp>
           <div className="glass-card rounded-3xl p-7 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="space-y-2">
-              <p className="text-sm font-semibold text-cyan-300">
+              <p className="text-sm font-semibold text-[var(--link-and-active)]">
                 {user.role === 'admin' ? 'لوحة تحكم المدير' : 'لوحة عمل الموظف'}
               </p>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
                 أهلاً بك، {user.name || user.email}
               </h1>
-              <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-400">
+              <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-[var(--text-muted)]">
                 <span dir="ltr">{user.email}</span>
                 <span aria-hidden="true">·</span>
-                <span className="text-cyan-300 font-bold">
+                <span className="text-[var(--link-and-active)] font-bold">
                   {permissions.length} صلاحية مفعلة
                 </span>
               </div>
@@ -453,7 +453,7 @@ export function DashboardPage({
                 <button
                   type="button"
                   onClick={() => onNavigate('/admin')}
-                  className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2.5 text-sm font-bold text-cyan-200 hover:bg-cyan-500/25 transition-colors"
+                  className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-[var(--info-border)] bg-[var(--info-bg)] px-4 py-2.5 text-sm font-bold text-[var(--info)] hover:border-[var(--brand)] transition-colors"
                 >
                   <Settings className="h-4 w-4" />
                   <span>{user.role === 'admin' ? 'لوحة الإدارة الكاملة' : 'لوحة الإدارة'}</span>
@@ -465,7 +465,7 @@ export function DashboardPage({
                   await logout();
                   onNavigate('/');
                 }}
-                className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:text-white transition-colors"
+                className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
               >
                 <LogOut className="h-4 w-4" />
                 <span>تسجيل الخروج</span>
@@ -476,10 +476,10 @@ export function DashboardPage({
 
         {staffCards.length === 0 ? (
           <div className="glass-card rounded-3xl p-10 text-center space-y-3">
-            <h2 className="text-lg font-extrabold text-white">
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">
               لا توجد صلاحيات مفعلة لحسابك حالياً
             </h2>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-[var(--text-muted)]">
               تواصل مع مدير النظام لتفعيل الصلاحيات المطلوبة لحسابك.
             </p>
           </div>
@@ -493,11 +493,11 @@ export function DashboardPage({
                   className="glass-card rounded-2xl p-6 flex flex-col justify-between gap-5"
                 >
                   <div className="space-y-2.5">
-                    <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#2F6BFF]/15 text-cyan-300">
+                    <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--link-and-active)]">
                       <Icon className="h-5 w-5" />
                     </div>
-                    <h2 className="text-lg font-extrabold text-white">{card.title}</h2>
-                    <p className="text-sm text-slate-400 leading-relaxed">
+                    <h2 className="text-lg font-extrabold text-[var(--ink)]">{card.title}</h2>
+                    <p className="text-sm text-[var(--text-muted)] leading-relaxed">
                       {card.description}
                     </p>
                   </div>
@@ -506,13 +506,13 @@ export function DashboardPage({
                     <button
                       type="button"
                       onClick={() => onNavigate(card.path!)}
-                      className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#2459DF] transition-colors"
+                      className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
                     >
                       <span>{card.actionLabel}</span>
                       <ArrowLeft className="h-4 w-4" />
                     </button>
                   ) : (
-                    <div className="inline-flex items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-2 text-xs font-bold text-emerald-300">
+                    <div className="inline-flex items-center justify-center rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] px-4 py-2 text-xs font-bold text-[var(--success)]">
                       {card.actionLabel}
                     </div>
                   )}
@@ -535,14 +535,14 @@ export function DashboardPage({
       <FadeSlideUp>
         <div className="glass-card rounded-3xl p-7 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div className="space-y-2">
-            <p className="text-sm font-semibold text-cyan-300">لوحة الطالب والعميل</p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+            <p className="text-sm font-semibold text-[var(--link-and-active)]">لوحة الطالب والعميل</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
               أهلاً بك في Soft Empire، {dbUser?.displayName || firebaseUser.email}
             </h1>
-            <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-400">
+            <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-[var(--text-muted)]">
               <span dir="ltr">{dbUser?.email || firebaseUser.email}</span>
               <span aria-hidden="true">·</span>
-              <span className="text-cyan-300 font-bold font-mono tabular-nums">
+              <span className="text-[var(--link-and-active)] font-bold font-mono tabular-nums">
                 رصيد المحفظة: {(wallet?.balanceEgp ?? 0).toLocaleString('en-US')} ج.م
               </span>
             </div>
@@ -553,7 +553,7 @@ export function DashboardPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/admin')}
-                className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 py-2.5 text-sm font-bold text-cyan-200 hover:bg-cyan-500/25 transition-colors"
+                className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-[var(--info-border)] bg-[var(--info-bg)] px-4 py-2.5 text-sm font-bold text-[var(--info)] hover:border-[var(--brand)] transition-colors"
               >
                 <Settings className="h-4 w-4" />
                 <span>لوحة الإدارة</span>
@@ -565,7 +565,7 @@ export function DashboardPage({
                 await logout();
                 onNavigate('/');
               }}
-              className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:text-white transition-colors"
+              className="cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
             >
               <LogOut className="h-4 w-4" />
               <span>تسجيل الخروج</span>
@@ -593,10 +593,10 @@ export function DashboardPage({
               role="tab"
               aria-selected={active}
               onClick={() => setActiveTab(t.id)}
-              className={`cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl px-5 py-2.5 text-sm font-bold transition-colors ${
+              className={`cursor-pointer inline-flex items-center gap-2 whitespace-nowrap rounded-xl border px-5 py-2.5 text-sm font-bold transition-colors ${
                 active
-                  ? 'bg-[#2F6BFF] text-white shadow-[0_0_20px_-4px_rgba(47,107,255,0.7)]'
-                  : 'bg-slate-900/70 text-slate-300 hover:bg-slate-800 hover:text-white'
+                  ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -607,7 +607,7 @@ export function DashboardPage({
       </div>
 
       {error && (
-        <div className="glass-card rounded-2xl p-6 text-rose-300">{error}</div>
+        <div className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-6 text-[var(--danger)]">{error}</div>
       )}
 
       {/* TAB 1: COURSES + PROFILE */}
@@ -615,11 +615,11 @@ export function DashboardPage({
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <section className="lg:col-span-8 space-y-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-extrabold text-white">كورساتي المسجلة</h2>
+              <h2 className="text-xl font-extrabold text-[var(--ink)]">كورساتي المسجلة</h2>
               <button
                 type="button"
                 onClick={() => onNavigate('/courses')}
-                className="cursor-pointer text-sm font-semibold text-cyan-300 hover:text-white"
+                className="cursor-pointer text-sm font-semibold text-[var(--link-and-active)] hover:underline"
               >
                 تصفح المزيد
               </button>
@@ -627,19 +627,19 @@ export function DashboardPage({
 
             {courses.length === 0 ? (
               <div className="glass-card rounded-2xl p-10 text-center space-y-4">
-                <BookOpen className="mx-auto h-10 w-10 text-[#2F6BFF]" />
+                <BookOpen className="mx-auto h-10 w-10 text-[var(--brand)]" />
                 <div className="space-y-1">
-                  <h3 className="text-lg font-bold text-white">
+                  <h3 className="text-lg font-bold text-[var(--ink)]">
                     لم تسجل في أي كورس بعد
                   </h3>
-                  <p className="text-sm text-slate-400">
+                  <p className="text-sm text-[var(--text-muted)]">
                     اختر مسارك الأول في السوفت وير أو الهارد وير أو السيرفرات وابدأ التعلم فوراً.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => onNavigate('/courses')}
-                  className="cursor-pointer rounded-xl bg-[#2F6BFF] px-6 py-2.5 text-sm font-bold text-white"
+                  className="cursor-pointer rounded-xl bg-[var(--brand)] px-6 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
                 >
                   استكشاف الكورسات
                 </button>
@@ -660,24 +660,24 @@ export function DashboardPage({
                     </div>
                     <div className="flex flex-1 flex-col justify-between p-5 space-y-4">
                       <div className="space-y-2">
-                        <h3 className="text-lg font-extrabold text-white">
+                        <h3 className="text-lg font-extrabold text-[var(--ink)]">
                           {item.course.title}
                         </h3>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-[var(--text-muted)]">
                           المحاضر: {item.course.instructorName} · {item.course.duration}
                         </p>
                       </div>
 
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between text-xs text-slate-300">
+                        <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
                           <span>نسبة الإنجاز</span>
-                          <span className="font-mono tabular-nums text-cyan-300 font-bold">
+                          <span className="font-mono tabular-nums text-[var(--link-and-active)] font-bold">
                             {item.completedLessons} / {item.totalLessons} ({item.progressPercent}%)
                           </span>
                         </div>
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
                           <div
-                            className="h-full rounded-full bg-gradient-to-l from-cyan-400 to-[#2F6BFF]"
+                            className="h-full rounded-full bg-[var(--brand)]"
                             style={{ width: `${item.progressPercent}%` }}
                           />
                         </div>
@@ -687,7 +687,7 @@ export function DashboardPage({
                         <button
                           type="button"
                           onClick={() => onNavigate(`/player/${item.course.slug}`)}
-                          className="cursor-pointer inline-flex items-center gap-2 rounded-xl bg-[#2F6BFF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#2459DF]"
+                          className="cursor-pointer inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
                         >
                           <PlayCircle className="h-4 w-4" />
                           <span>متابعة المشاهدة</span>
@@ -705,10 +705,10 @@ export function DashboardPage({
               onSubmit={handleSaveProfile}
               className="glass-card rounded-2xl p-6 space-y-5"
             >
-              <h2 className="text-lg font-extrabold text-white">بيانات المتدرب</h2>
+              <h2 className="text-lg font-extrabold text-[var(--ink)]">بيانات المتدرب</h2>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-300">
+                <label className="block text-xs font-semibold text-[var(--text-muted)]">
                   الاسم الكامل (للشهادة)
                 </label>
                 <input
@@ -716,12 +716,12 @@ export function DashboardPage({
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   required
-                  className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white focus:border-[#2F6BFF] focus:outline-none"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-300">
+                <label className="block text-xs font-semibold text-[var(--text-muted)]">
                   رقم الهاتف / الواتساب
                 </label>
                 <input
@@ -730,14 +730,14 @@ export function DashboardPage({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+20 10..."
-                  className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-[#2F6BFF] focus:outline-none"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="cursor-pointer flex w-full items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#2459DF] disabled:opacity-60"
+                className="cursor-pointer flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] disabled:opacity-60"
               >
                 <Save className="h-4 w-4" />
                 <span>{savingProfile ? 'جاري الحفظ...' : 'حفظ التعديلات'}</span>
@@ -751,13 +751,13 @@ export function DashboardPage({
       {activeTab === 'orders' && (
         <section className="space-y-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-extrabold text-white">
+            <h2 className="text-xl font-extrabold text-[var(--ink)]">
               طلباتي في متجر الخدمات
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('/services')}
-              className="cursor-pointer text-sm font-semibold text-cyan-300 hover:text-white"
+              className="cursor-pointer text-sm font-semibold text-[var(--link-and-active)] hover:underline"
             >
               طلب خدمة جديدة
             </button>
@@ -765,17 +765,17 @@ export function DashboardPage({
 
           {orders.length === 0 ? (
             <div className="glass-card rounded-2xl p-12 text-center space-y-4">
-              <ShoppingBag className="mx-auto h-10 w-10 text-[#2F6BFF]" />
+              <ShoppingBag className="mx-auto h-10 w-10 text-[var(--brand)]" />
               <div className="space-y-1">
-                <h3 className="text-lg font-bold text-white">لا توجد طلبات حتى الآن</h3>
-                <p className="text-sm text-slate-400">
+                <h3 className="text-lg font-bold text-[var(--ink)]">لا توجد طلبات حتى الآن</h3>
+                <p className="text-sm text-[var(--text-muted)]">
                   تصفح خدمات FRP و iCloud وفك الشفرة وتفعيلات الأدوات وشحن الألعاب لبدء طلبك الأول.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('/services')}
-                className="cursor-pointer rounded-xl bg-[#2F6BFF] px-6 py-2.5 text-sm font-bold text-white"
+                className="cursor-pointer rounded-xl bg-[var(--brand)] px-6 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
               >
                 تصفح متجر الخدمات
               </button>
@@ -794,10 +794,10 @@ export function DashboardPage({
                     key={order.id}
                     className="glass-card rounded-2xl p-6 space-y-4"
                   >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--divider)] pb-4">
                       <div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                          <span className="font-mono text-cyan-300 font-bold" dir="ltr">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                          <span className="font-mono text-[var(--link-and-active)] font-bold" dir="ltr">
                             {order.orderCode}
                           </span>
                           <span aria-hidden="true">·</span>
@@ -810,14 +810,14 @@ export function DashboardPage({
                               order.paymentMethod}
                           </span>
                         </div>
-                        <h3 className="mt-1 text-base sm:text-lg font-extrabold text-white" dir="auto">
+                        <h3 className="mt-1 text-base sm:text-lg font-extrabold text-[var(--ink)]" dir="auto">
                           {order.serviceName}
                         </h3>
                       </div>
 
                       <div className="flex items-center gap-4 shrink-0">
                         {renderOrderStatus(order.status)}
-                        <span className="text-base font-extrabold text-white font-mono tabular-nums">
+                        <span className="text-base font-extrabold text-[var(--ink)] font-mono tabular-nums">
                           {order.currency === 'USD'
                             ? `$${order.amountUsd}`
                             : `${order.amountEgp.toLocaleString('en-US')} ج.م`}
@@ -825,14 +825,14 @@ export function DashboardPage({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-slate-300">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[var(--text-muted)]">
                       {Object.entries(inputs).map(([k, v]) => (
                         <div
                           key={k}
-                          className="rounded-xl bg-slate-900/60 px-3.5 py-2 flex justify-between gap-2"
+                          className="rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 flex justify-between gap-2"
                         >
-                          <span className="text-slate-400 uppercase font-mono">{k}:</span>
-                          <span className="font-mono text-white truncate" dir="ltr">
+                          <span className="text-[var(--text-muted)] uppercase font-mono">{k}:</span>
+                          <span className="font-mono text-[var(--ink)] truncate" dir="ltr">
                             {v}
                           </span>
                         </div>
@@ -840,18 +840,18 @@ export function DashboardPage({
                     </div>
 
                     {(order.resultOutput || order.adminNotes) && (
-                      <div className="rounded-xl border border-cyan-400/25 bg-cyan-500/10 p-4 space-y-1 text-xs">
+                      <div className="rounded-xl border border-[var(--info-border)] bg-[var(--info-bg)] p-4 space-y-1 text-xs">
                         {order.resultOutput && (
                           <div>
-                            <span className="font-bold text-cyan-200">نتيجة التنفيذ / الكود: </span>
-                            <span className="font-mono text-white" dir="auto">
+                            <span className="font-bold text-[var(--info)]">نتيجة التنفيذ / الكود: </span>
+                            <span className="font-mono text-[var(--ink)]" dir="auto">
                               {order.resultOutput}
                             </span>
                           </div>
                         )}
                         {order.adminNotes && (
-                          <div className="text-slate-300">
-                            <span className="font-bold text-white">ملاحظات الإدارة: </span>
+                          <div className="text-[var(--text-muted)]">
+                            <span className="font-bold text-[var(--ink)]">ملاحظات الإدارة: </span>
                             {order.adminNotes}
                           </div>
                         )}
@@ -862,7 +862,7 @@ export function DashboardPage({
                       <button
                         type="button"
                         onClick={() => handleReorder(order)}
-                        className="cursor-pointer inline-flex items-center gap-2 rounded-xl border border-sky-400/25 bg-slate-900/70 px-4 py-2 text-xs font-bold text-sky-300 hover:border-cyan-400 hover:text-white transition-colors"
+                        className="cursor-pointer inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--link-and-active)] hover:border-[var(--brand)] transition-colors"
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
                         <span>إعادة الطلب</span>
@@ -881,11 +881,11 @@ export function DashboardPage({
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <div className="lg:col-span-5 space-y-5">
             <div className="glass-card rounded-3xl p-7 space-y-3">
-              <p className="text-xs font-semibold text-cyan-300">الرصيد المتاح</p>
-              <div className="text-4xl font-extrabold text-white font-mono tabular-nums">
+              <p className="text-xs font-semibold text-[var(--link-and-active)]">الرصيد المتاح</p>
+              <div className="text-4xl font-extrabold text-[var(--ink)] font-mono tabular-nums">
                 {(wallet?.balanceEgp ?? 0).toLocaleString('en-US')} ج.م
               </div>
-              <p className="text-xs leading-6 text-slate-400">
+              <p className="text-xs leading-6 text-[var(--text-muted)]">
                 استخدم رصيد محفظتك للدفع الفوري في جميع أقسام المتجر دون انتظار مراجعة التحويل.
               </p>
             </div>
@@ -894,9 +894,9 @@ export function DashboardPage({
               onSubmit={handleTopUp}
               className="glass-card rounded-3xl p-6 space-y-4"
             >
-              <h2 className="text-lg font-extrabold text-white">شحن رصيد المحفظة</h2>
+              <h2 className="text-lg font-extrabold text-[var(--ink)]">شحن رصيد المحفظة</h2>
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-300">
+                <label className="block text-xs font-semibold text-[var(--text-muted)]">
                   المبلغ بالجنيه المصري (ج.م)
                 </label>
                 <input
@@ -906,7 +906,7 @@ export function DashboardPage({
                   required
                   value={topupAmount}
                   onChange={(e) => setTopupAmount(Number(e.target.value))}
-                  className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm font-mono text-white"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
 
@@ -916,7 +916,7 @@ export function DashboardPage({
                     key={preset}
                     type="button"
                     onClick={() => setTopupAmount(preset)}
-                    className="cursor-pointer rounded-lg border border-sky-400/20 bg-slate-900/70 px-3 py-1.5 text-xs font-mono text-slate-200 hover:border-cyan-400"
+                    className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-mono font-bold text-[var(--ink)] hover:border-[var(--brand)]"
                   >
                     {preset} ج.م
                   </button>
@@ -924,13 +924,13 @@ export function DashboardPage({
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-300">
+                <label className="block text-xs font-semibold text-[var(--text-muted)]">
                   وسيلة الشحن
                 </label>
                 <select
                   value={topupMethod}
                   onChange={(e) => setTopupMethod(e.target.value)}
-                  className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 >
                   <option value="فودافون كاش">فودافون كاش</option>
                   <option value="إنستا باي (InstaPay)">إنستا باي (InstaPay)</option>
@@ -942,7 +942,7 @@ export function DashboardPage({
               <button
                 type="submit"
                 disabled={toppingUp}
-                className="cursor-pointer w-full rounded-xl bg-[#2F6BFF] px-5 py-3 text-sm font-bold text-white hover:bg-[#2459DF] disabled:opacity-60"
+                className="cursor-pointer w-full rounded-xl bg-[var(--brand)] px-5 py-3 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] disabled:opacity-60"
               >
                 {toppingUp ? 'جاري الشحن...' : 'شحن الرصيد الآن'}
               </button>
@@ -950,9 +950,9 @@ export function DashboardPage({
           </div>
 
           <div className="lg:col-span-7 glass-card rounded-3xl p-6 space-y-4">
-            <h2 className="text-lg font-extrabold text-white">سجل المعاملات المالية</h2>
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">سجل المعاملات المالية</h2>
             {transactions.length === 0 ? (
-              <p className="text-sm text-slate-400 py-8 text-center">
+              <p className="text-sm text-[var(--text-muted)] py-8 text-center">
                 لا توجد معاملات مسجلة في محفظتك بعد.
               </p>
             ) : (
@@ -962,14 +962,14 @@ export function DashboardPage({
                   return (
                     <div
                       key={tx.id}
-                      className="flex items-center justify-between gap-4 rounded-2xl border border-slate-800/80 bg-[#0A0E1A]/60 px-4 py-3.5"
+                      className="flex items-center justify-between gap-4 rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3.5"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div
                           className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                             isCredit
-                              ? 'bg-emerald-500/15 text-emerald-300'
-                              : 'bg-rose-500/15 text-rose-300'
+                              ? 'bg-[var(--success-bg)] text-[var(--success)]'
+                              : 'bg-[var(--danger-bg)] text-[var(--danger)]'
                           }`}
                         >
                           {isCredit ? (
@@ -979,10 +979,10 @@ export function DashboardPage({
                           )}
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-bold text-white truncate">
+                          <div className="text-sm font-bold text-[var(--ink)] truncate">
                             {tx.description}
                           </div>
-                          <div className="text-xs text-slate-400">
+                          <div className="text-xs text-[var(--text-muted)]">
                             {tx.paymentMethod} ·{' '}
                             {new Date(tx.createdAt).toLocaleDateString('ar-EG')}
                           </div>
@@ -991,7 +991,7 @@ export function DashboardPage({
                       <span
                         dir="ltr"
                         className={`text-sm font-extrabold font-mono tabular-nums shrink-0 ${
-                          isCredit ? 'text-emerald-300' : 'text-rose-300'
+                          isCredit ? 'text-[var(--success)]' : 'text-[var(--danger)]'
                         }`}
                       >
                         {isCredit ? `+${tx.amountEgp}` : tx.amountEgp} ج.م
@@ -1011,20 +1011,20 @@ export function DashboardPage({
           {/* Top KPI Summary Grid */}
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
             {/* Active Plan Card */}
-            <div className="glass-card rounded-3xl p-6 flex flex-col justify-between gap-4 border border-[#2F6BFF]/30">
+            <div className="glass-card rounded-3xl p-6 flex flex-col justify-between gap-4 border-[var(--brand)]">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#22D3EE]">
+                  <span className="text-xs font-bold text-[var(--link-and-active)]">
                     اشتراك المخططات الحالي
                   </span>
-                  <Crown className="h-5 w-5 text-amber-300" />
+                  <Crown className="h-5 w-5 text-[var(--accent)]" />
                 </div>
                 {bvDashboard?.accessStatus.activeSubscription ? (
                   <>
-                    <h2 className="text-lg font-extrabold text-white">
+                    <h2 className="text-lg font-extrabold text-[var(--ink)]">
                       {bvDashboard.accessStatus.activeSubscription.planName}
                     </h2>
-                    <p className="text-xs text-emerald-300 font-semibold">
+                    <p className="text-xs text-[var(--success)] font-semibold">
                       نشط · متبقي{' '}
                       <span className="font-mono font-bold">
                         {bvDashboard.accessStatus.activeSubscription.daysRemaining}
@@ -1038,10 +1038,10 @@ export function DashboardPage({
                   </>
                 ) : (
                   <>
-                    <h2 className="text-lg font-extrabold text-white">
+                    <h2 className="text-lg font-extrabold text-[var(--ink)]">
                       الباقة المجانية
                     </h2>
-                    <p className="text-xs text-slate-400">
+                    <p className="text-xs text-[var(--text-muted)]">
                       تتيح لك مشاهدة {bvDashboard?.accessStatus.dailyLimit ?? 5} مخططات
                       مجانية يومياً + 3 لوحات تجريبية.
                     </p>
@@ -1052,7 +1052,7 @@ export function DashboardPage({
               <button
                 type="button"
                 onClick={() => setPaywallOpen(true)}
-                className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-xs font-extrabold text-white hover:bg-[#2459DF]"
+                className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-xs font-extrabold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
               >
                 <Sparkles className="h-4 w-4" />
                 <span>
@@ -1067,20 +1067,20 @@ export function DashboardPage({
             <div className="glass-card rounded-3xl p-6 flex flex-col justify-between gap-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-cyan-300">
+                  <span className="text-xs font-bold text-[var(--link-and-active)]">
                     رصيد فتح الموديلات
                   </span>
-                  <Coins className="h-5 w-5 text-emerald-300" />
+                  <Coins className="h-5 w-5 text-[var(--success)]" />
                 </div>
                 <div className="flex items-baseline gap-2">
-                  <span className="font-mono text-3xl font-extrabold text-white tabular-nums">
+                  <span className="font-mono text-3xl font-extrabold text-[var(--ink)] tabular-nums">
                     {bvDashboard?.accessStatus.creditsBalance ?? 0}
                   </span>
-                  <span className="text-xs font-semibold text-slate-400">
+                  <span className="text-xs font-semibold text-[var(--text-muted)]">
                     رصيد موديل متاح
                   </span>
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-[var(--text-muted)]">
                   كل 1 رصيد يفتح جميع لوحات أي موديل مدفوع بشكل دائم.
                 </p>
               </div>
@@ -1088,7 +1088,7 @@ export function DashboardPage({
               <button
                 type="button"
                 onClick={() => setPaywallOpen(true)}
-                className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl border border-cyan-400/35 bg-cyan-500/10 px-4 py-2.5 text-xs font-extrabold text-cyan-200 hover:bg-cyan-500/20"
+                className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--info-border)] bg-[var(--info-bg)] px-4 py-2.5 text-xs font-extrabold text-[var(--info)] hover:border-[var(--brand)]"
               >
                 <Coins className="h-4 w-4" />
                 <span>شراء باقة رصيد موديلات</span>
@@ -1099,27 +1099,27 @@ export function DashboardPage({
             <div className="glass-card rounded-3xl p-6 flex flex-col justify-between gap-4">
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-300">
+                  <span className="text-xs font-bold text-[var(--text-muted)]">
                     الاستهلاك اليومي والكاش الأوفلاين
                   </span>
-                  <Cpu className="h-5 w-5 text-[#2F6BFF]" />
+                  <Cpu className="h-5 w-5 text-[var(--brand)]" />
                 </div>
                 {bvDashboard?.accessStatus.hasUnlimitedDaily ? (
-                  <div className="text-sm font-extrabold text-emerald-300">
+                  <div className="text-sm font-extrabold text-[var(--success)]">
                     مشاهدة يومية غير محدودة
                   </div>
                 ) : (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-300">المخططات المفتوحة اليوم</span>
-                      <span className="font-mono font-bold text-cyan-300" dir="ltr">
+                      <span className="text-[var(--text-muted)]">المخططات المفتوحة اليوم</span>
+                      <span className="font-mono font-bold text-[var(--link-and-active)]" dir="ltr">
                         {bvDashboard?.accessStatus.usedToday ?? 0} /{' '}
                         {bvDashboard?.accessStatus.dailyLimit ?? 5}
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--surface-muted)]">
                       <div
-                        className="h-full rounded-full bg-gradient-to-l from-cyan-400 to-[#2F6BFF]"
+                        className="h-full rounded-full bg-[var(--brand)]"
                         style={{
                           width: `${Math.min(
                             100,
@@ -1133,12 +1133,12 @@ export function DashboardPage({
                   </div>
                 )}
 
-                <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-slate-900/60 px-3 py-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-slate-300">
-                    <WifiOff className="h-3.5 w-3.5 text-amber-300" />
+                <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
+                    <WifiOff className="h-3.5 w-3.5 text-[var(--warning)]" />
                     <span>مخططات محفوظة أوفلاين</span>
                   </span>
-                  <span className="font-mono font-bold text-white">
+                  <span className="font-mono font-bold text-[var(--ink)]">
                     {offlineCached.length}
                   </span>
                 </div>
@@ -1147,7 +1147,7 @@ export function DashboardPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/boardviews')}
-                className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-slate-200 hover:text-white"
+                className="cursor-pointer inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
               >
                 <span>تصفح مكتبة المخططات</span>
                 <ArrowLeft className="h-3.5 w-3.5" />
@@ -1158,8 +1158,8 @@ export function DashboardPage({
           {/* Unlocked Models with Credits */}
           {(bvDashboard?.unlockedModels.length ?? 0) > 0 && (
             <div className="space-y-3">
-              <div className="flex items-center gap-2 text-base font-extrabold text-white">
-                <Unlock className="h-5 w-5 text-emerald-300" />
+              <div className="flex items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+                <Unlock className="h-5 w-5 text-[var(--success)]" />
                 <span>الموديلات المفتوحة بالرصيد ({bvDashboard?.unlockedModels.length})</span>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -1170,18 +1170,18 @@ export function DashboardPage({
                     onClick={() =>
                       onNavigate(`/boardviews/${item.brandSlug}/${item.modelSlug}`)
                     }
-                    className="glass-card rounded-2xl p-4 text-right transition hover:border-emerald-400/45 flex items-center gap-3"
+                    className="glass-card glass-card-hover rounded-2xl p-4 text-right flex items-center gap-3"
                   >
                     <ResilientImage
                       src={item.imageUrl}
                       alt={item.modelName}
-                      className="h-12 w-16 shrink-0 rounded-xl object-cover bg-slate-900"
+                      className="h-12 w-16 shrink-0 rounded-xl object-cover bg-[var(--surface-muted)] border border-[var(--border)]"
                     />
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-extrabold text-white" dir="ltr">
+                      <div className="truncate text-sm font-extrabold text-[var(--ink)]" dir="ltr">
                         {item.modelName}
                       </div>
-                      <div className="text-xs text-slate-400">
+                      <div className="text-xs text-[var(--text-muted)]">
                         {item.brandNameAr} · {item.year}
                       </div>
                     </div>
@@ -1196,13 +1196,13 @@ export function DashboardPage({
             {/* Favorites */}
             <div className="glass-card rounded-3xl p-6 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="inline-flex items-center gap-2 text-base font-extrabold text-white">
-                  <Heart className="h-5 w-5 text-rose-400 fill-rose-400" />
+                <h3 className="inline-flex items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+                  <Heart className="h-5 w-5 text-[var(--danger)] fill-[var(--danger)]" />
                   <span>الموديلات المفضلة ({bvDashboard?.favorites.length ?? 0})</span>
                 </h3>
               </div>
               {(bvDashboard?.favorites.length ?? 0) === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-400">
+                <p className="py-6 text-center text-xs text-[var(--text-muted)]">
                   لم تضف أي موديلات للمفضلة بعد. اضغط أيقونة القلب على أي موديل لحفظه هنا.
                 </p>
               ) : (
@@ -1216,17 +1216,17 @@ export function DashboardPage({
                         fav.model &&
                         onNavigate(`/boardviews/${fav.brand.slug}/${fav.model.slug}`)
                       }
-                      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-slate-900/60 p-3 text-right transition hover:border-[#2F6BFF]/45"
+                      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3 text-right transition hover:border-[var(--brand)]"
                     >
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-bold text-white" dir="ltr">
+                        <div className="truncate text-sm font-bold text-[var(--ink)]" dir="ltr">
                           {fav.model?.name}
                         </div>
-                        <div className="text-xs text-slate-400">
+                        <div className="text-xs text-[var(--text-muted)]">
                           {fav.brand?.nameAr} · {fav.model?.chipset}
                         </div>
                       </div>
-                      <ArrowLeft className="h-4 w-4 shrink-0 text-[#22D3EE]" />
+                      <ArrowLeft className="h-4 w-4 shrink-0 text-[var(--link-and-active)]" />
                     </button>
                   ))}
                 </div>
@@ -1235,12 +1235,12 @@ export function DashboardPage({
 
             {/* Recently Opened */}
             <div className="glass-card rounded-3xl p-6 space-y-4">
-              <h3 className="inline-flex items-center gap-2 text-base font-extrabold text-white">
-                <History className="h-5 w-5 text-[#22D3EE]" />
+              <h3 className="inline-flex items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+                <History className="h-5 w-5 text-[var(--link-and-active)]" />
                 <span>المخططات المفتوحة مؤخراً ({bvDashboard?.recentViews.length ?? 0})</span>
               </h3>
               {(bvDashboard?.recentViews.length ?? 0) === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-400">
+                <p className="py-6 text-center text-xs text-[var(--text-muted)]">
                   سيظهر هنا سجل آخر الموديلات التي استعرضت مخططاتها.
                 </p>
               ) : (
@@ -1254,18 +1254,18 @@ export function DashboardPage({
                         rv.model &&
                         onNavigate(`/boardviews/${rv.brand.slug}/${rv.model.slug}`)
                       }
-                      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-slate-900/60 p-3 text-right transition hover:border-[#22D3EE]/45"
+                      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3 text-right transition hover:border-[var(--brand)]"
                     >
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-bold text-white" dir="ltr">
+                        <div className="truncate text-sm font-bold text-[var(--ink)]" dir="ltr">
                           {rv.model?.name}
                         </div>
-                        <div className="text-xs text-slate-400">
+                        <div className="text-xs text-[var(--text-muted)]">
                           {rv.brand?.nameAr} ·{' '}
                           {new Date(rv.viewedAt).toLocaleDateString('ar-EG')}
                         </div>
                       </div>
-                      <ArrowLeft className="h-4 w-4 shrink-0 text-[#22D3EE]" />
+                      <ArrowLeft className="h-4 w-4 shrink-0 text-[var(--link-and-active)]" />
                     </button>
                   ))}
                 </div>
@@ -1277,12 +1277,12 @@ export function DashboardPage({
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {/* Saved Notes */}
             <div className="glass-card rounded-3xl p-6 space-y-4">
-              <h3 className="inline-flex items-center gap-2 text-base font-extrabold text-white">
-                <MessageSquare className="h-5 w-5 text-[#2F6BFF]" />
+              <h3 className="inline-flex items-center gap-2 text-base font-extrabold text-[var(--ink)]">
+                <MessageSquare className="h-5 w-5 text-[var(--brand)]" />
                 <span>ملاحظاتي الفنية المحفوظة ({bvDashboard?.savedNotes.length ?? 0})</span>
               </h3>
               {(bvDashboard?.savedNotes.length ?? 0) === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-400">
+                <p className="py-6 text-center text-xs text-[var(--text-muted)]">
                   لم تحفظ ملاحظات فنية بعد. يمكنك إضافة ملاحظات الأعطال والقياسات من صفحة أي موديل.
                 </p>
               ) : (
@@ -1294,16 +1294,16 @@ export function DashboardPage({
                       onClick={() =>
                         onNavigate(`/boardviews/${note.brandSlug}/${note.modelSlug}`)
                       }
-                      className="block w-full rounded-2xl border border-white/[0.07] bg-slate-900/60 p-3.5 text-right transition hover:border-[#2F6BFF]/45"
+                      className="block w-full rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-right transition hover:border-[var(--brand)]"
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-bold text-[#22D3EE]">{note.pinTag}</span>
-                        <span className="font-mono text-slate-400" dir="ltr">
+                        <span className="font-bold text-[var(--link-and-active)]">{note.pinTag}</span>
+                        <span className="font-mono text-[var(--text-muted)]" dir="ltr">
                           {note.modelName}
                         </span>
                       </div>
-                      <div className="mt-1 text-sm font-bold text-white">{note.title}</div>
-                      <p className="mt-0.5 line-clamp-2 text-xs text-slate-300">
+                      <div className="mt-1 text-sm font-bold text-[var(--ink)]">{note.title}</div>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-[var(--text-muted)]">
                         {note.content}
                       </p>
                     </button>
@@ -1314,12 +1314,12 @@ export function DashboardPage({
 
             {/* Subscription & Credit Purchase History */}
             <div className="glass-card rounded-3xl p-6 space-y-4">
-              <h3 className="text-base font-extrabold text-white">
+              <h3 className="text-base font-extrabold text-[var(--ink)]">
                 سجل الاشتراكات وعمليات الدفع
               </h3>
               {(bvDashboard?.subscriptionHistory.length ?? 0) === 0 &&
               (bvDashboard?.creditPurchases.length ?? 0) === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-400">
+                <p className="py-6 text-center text-xs text-[var(--text-muted)]">
                   لا توجد اشتراكات أو عمليات شراء رصيد مسجلة بعد.
                 </p>
               ) : (
@@ -1327,11 +1327,11 @@ export function DashboardPage({
                   {bvDashboard?.subscriptionHistory.map((sub) => (
                     <div
                       key={`sub-${sub.id}`}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-slate-900/60 p-3.5 text-xs"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-xs"
                     >
                       <div>
-                        <div className="font-bold text-white">{sub.planName}</div>
-                        <div className="mt-0.5 text-slate-400">
+                        <div className="font-bold text-[var(--ink)]">{sub.planName}</div>
+                        <div className="mt-0.5 text-[var(--text-muted)]">
                           {BOARDVIEW_PAYMENT_LABELS[
                             sub.paymentMethod as BoardviewPaymentMethod
                           ] || sub.paymentMethod}{' '}
@@ -1339,10 +1339,10 @@ export function DashboardPage({
                         </div>
                       </div>
                       <div className="text-left shrink-0">
-                        <div className="font-mono font-bold text-emerald-300">
+                        <div className="font-mono font-bold text-[var(--success)]">
                           {sub.priceEgp} ج.م
                         </div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[11px] text-[var(--text-muted)]">
                           {sub.status === 'active' ? 'نشط' : 'منتهي / مستبدل'}
                         </div>
                       </div>
@@ -1351,20 +1351,20 @@ export function DashboardPage({
                   {bvDashboard?.creditPurchases.map((cp) => (
                     <div
                       key={`cp-${cp.id}`}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-slate-900/60 p-3.5 text-xs"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-xs"
                     >
                       <div>
-                        <div className="font-bold text-cyan-200">
+                        <div className="font-bold text-[var(--link-and-active)]">
                           شحن {cp.creditsAdded} رصيد موديلات
                         </div>
-                        <div className="mt-0.5 text-slate-400">
+                        <div className="mt-0.5 text-[var(--text-muted)]">
                           {BOARDVIEW_PAYMENT_LABELS[
                             cp.paymentMethod as BoardviewPaymentMethod
                           ] || cp.paymentMethod}{' '}
                           · {new Date(cp.createdAt).toLocaleDateString('ar-EG')}
                         </div>
                       </div>
-                      <div className="font-mono font-bold text-white shrink-0">
+                      <div className="font-mono font-bold text-[var(--ink)] shrink-0">
                         {cp.priceEgp} ج.م
                       </div>
                     </div>

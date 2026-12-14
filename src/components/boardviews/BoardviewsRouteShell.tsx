@@ -200,7 +200,7 @@ export function BoardviewsRouteShell({
       : `عارض المخطط · ${state.activeBoard?.boardVersion ?? route.boardId}`;
 
   return (
-    <section className="relative min-h-[70vh] overflow-hidden bg-[#0A0E1A] py-12 sm:py-16">
+    <section className="relative min-h-[70vh] overflow-hidden bg-[var(--bg)] py-12 sm:py-16">
       <CircuitBackdrop />
       <div className="relative mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <BoardviewFadeUp className="space-y-6">
@@ -208,14 +208,14 @@ export function BoardviewsRouteShell({
 
           <SectionHeader
             eyebrow="البنية التحتية لقسم المخططات"
-            icon={<Cpu className="h-4 w-4 text-[#22D3EE]" />}
+            icon={<Cpu className="h-4 w-4 text-[var(--link-and-active)]" />}
             title={routeTitle}
-            subtitle="تم تجهيز قاعدة البيانات، المسارات، ونظام التصميم الزجاجي لقسم مخططات الهواتف بنجاح تمهيداً لبناء الواجهات الكاملة في الخطوة القادمة."
+            subtitle="تم تجهيز قاعدة البيانات، المسارات، ونظام التصميم لقسم مخططات الهواتف بنجاح."
             action={
               <button
                 type="button"
                 onClick={() => onNavigate('/')}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:border-[#2F6BFF]/45 hover:text-white"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-semibold text-[var(--ink)] transition hover:border-[var(--brand)] hover:text-[var(--link-and-active)]"
               >
                 <ArrowRight className="h-4 w-4" />
                 <span>العودة للرئيسية</span>
@@ -240,37 +240,37 @@ export function BoardviewsRouteShell({
             <GlassCard hoverable padding="lg">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#22D3EE]/30 bg-[#2F6BFF]/15 text-[#22D3EE]">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--link-and-active)]">
                     <Layers className="h-6 w-6" />
                   </div>
                   <div>
-                    <h2 className="text-lg font-bold text-white">
+                    <h2 className="text-lg font-bold text-[var(--ink)]">
                       المسار جاهز ومتصل بقاعدة البيانات
                     </h2>
-                    <p className="text-sm text-slate-300">
-                      متوافق مع التوجيه، نظام التصميم الزجاجي، وتفضيلات تقليل الحركة.
+                    <p className="text-sm text-[var(--text-muted)]">
+                      متوافق مع التوجيه، نظام التصميم، وتفضيلات تقليل الحركة.
                     </p>
                   </div>
                 </div>
                 <Badge tone="cyan" label="البنية الأساسية جاهزة" />
               </div>
 
-              <div className="mt-6 grid grid-cols-1 gap-4 border-t border-white/[0.08] pt-6 sm:grid-cols-3">
-                <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                  <p className="text-xs text-slate-400">الماركات المسجلة</p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-white tabular-nums">
+              <div className="mt-6 grid grid-cols-1 gap-4 border-t border-[var(--divider)] pt-6 sm:grid-cols-3">
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+                  <p className="text-xs text-[var(--text-muted)]">الماركات المسجلة</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-[var(--ink)] tabular-nums">
                     {state.brandsCount}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                  <p className="text-xs text-slate-400">الموديلات المتاحة</p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-[#22D3EE] tabular-nums">
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+                  <p className="text-xs text-[var(--text-muted)]">الموديلات المتاحة</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-[var(--link-and-active)] tabular-nums">
                     {state.modelsCount}
                   </p>
                 </div>
-                <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4">
-                  <p className="text-xs text-slate-400">ملفات البورد</p>
-                  <p className="mt-1 font-mono text-2xl font-bold text-[#2F6BFF] tabular-nums">
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] p-4">
+                  <p className="text-xs text-[var(--text-muted)]">ملفات البورد</p>
+                  <p className="mt-1 font-mono text-2xl font-bold text-[var(--brand)] tabular-nums">
                     {state.boardsCount}
                   </p>
                 </div>

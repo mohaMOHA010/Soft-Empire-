@@ -26,7 +26,7 @@ export function GlassCard({
   const reduceMotion = useReducedMotion();
   const baseClass = `bv-glass-surface rounded-[20px] ${PADDING_MAP[padding]} ${
     hoverable
-      ? 'cursor-pointer transition-[border-color,box-shadow] duration-200 hover:border-[#2F6BFF]/45 hover:shadow-[0_20px_48px_-20px_rgba(47,107,255,0.32),0_0_24px_-8px_rgba(34,211,238,0.2)]'
+      ? 'cursor-pointer transition-[border-color,box-shadow] duration-200 hover:border-[var(--brand)]'
       : ''
   } ${className}`;
 

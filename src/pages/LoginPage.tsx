@@ -285,19 +285,19 @@ export function LoginPage({
   if (!status.dbConfigured) {
     return (
       <div className="mx-auto max-w-md px-4 py-16">
-        <div className="glass-card rounded-3xl p-8 text-center space-y-4 border border-amber-400/25">
-          <AlertCircle className="mx-auto h-11 w-11 text-amber-400" />
-          <h1 className="text-xl font-extrabold text-white">
+        <div className="glass-card rounded-3xl p-8 text-center space-y-4 border border-[var(--warning-border)]">
+          <AlertCircle className="mx-auto h-11 w-11 text-[var(--warning)]" />
+          <h1 className="text-xl font-extrabold text-[var(--ink)]">
             قاعدة البيانات مش مربوطة
           </h1>
-          <p className="text-sm leading-7 text-slate-300">
+          <p className="text-sm leading-7 text-[var(--text-muted)]">
             ربط قاعدة بيانات D1 غير متاح حالياً في هذه البيئة. باقي أقسام الموقع
             تعمل بشكل طبيعي.
           </p>
           <button
             type="button"
             onClick={() => onNavigate('/')}
-            className="cursor-pointer inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#2F6BFF] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#2558DB]"
+            className="cursor-pointer inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--brand)] px-6 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
           >
             العودة للرئيسية
           </button>
@@ -309,44 +309,44 @@ export function LoginPage({
   if (inviteToken) {
     return (
       <div className="mx-auto max-w-md px-4 py-12 sm:py-16">
-        <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-6 border border-sky-400/20">
+        <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
           <div className="text-center space-y-2">
-            <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2F6BFF]/15 text-cyan-300 border border-[#2F6BFF]/30">
+            <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-muted)] text-[var(--link-and-active)] border border-[var(--border)]">
               <UserCheck className="h-6 w-6" />
             </div>
-            <h1 className="text-2xl font-extrabold text-white">
+            <h1 className="text-2xl font-extrabold text-[var(--ink)]">
               تفعيل حساب الموظف
             </h1>
-            <p className="text-xs sm:text-sm text-slate-400">
+            <p className="text-xs sm:text-sm text-[var(--text-muted)]">
               أنشئ كلمة مرور قوية لإكمال تفعيل حسابك والدخول إلى لوحة العمل
             </p>
           </div>
 
           {inviteLoading ? (
-            <div className="py-8 text-center text-sm text-slate-300">
+            <div className="py-8 text-center text-sm text-[var(--text-muted)]">
               جاري التحقق من رابط الدعوة...
             </div>
           ) : !inviteInfo?.valid ? (
             <div className="space-y-4 text-center">
               <div
                 role="alert"
-                className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200"
+                className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-4 text-sm text-[var(--danger)]"
               >
                 {inviteInfo?.error || 'رابط الدعوة غير صالح أو منتهي الصلاحية.'}
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('/login')}
-                className="cursor-pointer w-full min-h-[44px] rounded-xl bg-[#2F6BFF] px-5 py-2.5 text-sm font-bold text-white"
+                className="cursor-pointer w-full min-h-[44px] rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
               >
                 الانتقال لصفحة تسجيل الدخول
               </button>
             </div>
           ) : (
             <form onSubmit={handleAcceptInvite} className="space-y-4" noValidate>
-              <div className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-3 text-xs space-y-1">
-                <div className="text-slate-400">البريد الإلكتروني المدعو</div>
-                <div className="font-mono text-sm font-bold text-cyan-300" dir="ltr">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-xs space-y-1">
+                <div className="text-[var(--text-muted)]">البريد الإلكتروني المدعو</div>
+                <div className="font-mono text-sm font-bold text-[var(--link-and-active)]" dir="ltr">
                   {inviteInfo.email}
                 </div>
               </div>
@@ -354,7 +354,7 @@ export function LoginPage({
               <div className="space-y-1.5">
                 <label
                   htmlFor="invite-name"
-                  className="block text-xs font-semibold text-slate-200"
+                  className="block text-xs font-semibold text-[var(--ink)]"
                 >
                   الاسم الكامل
                 </label>
@@ -364,14 +364,14 @@ export function LoginPage({
                   value={inviteName}
                   onChange={(e) => setInviteName(e.target.value)}
                   required
-                  className="w-full min-h-[44px] rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm text-white focus:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/25"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
                   htmlFor="invite-password"
-                  className="block text-xs font-semibold text-slate-200"
+                  className="block text-xs font-semibold text-[var(--ink)]"
                 >
                   كلمة المرور (10 حروف على الأقل)
                 </label>
@@ -384,14 +384,14 @@ export function LoginPage({
                   required
                   minLength={10}
                   maxLength={200}
-                  className="w-full min-h-[44px] rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm text-white focus:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/25"
                 />
               </div>
 
               <div className="space-y-1.5">
                 <label
                   htmlFor="invite-confirm-password"
-                  className="block text-xs font-semibold text-slate-200"
+                  className="block text-xs font-semibold text-[var(--ink)]"
                 >
                   تأكيد كلمة المرور
                 </label>
@@ -404,14 +404,14 @@ export function LoginPage({
                   required
                   minLength={10}
                   maxLength={200}
-                  className="w-full min-h-[44px] rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm text-white focus:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+                  className="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/25"
                 />
               </div>
 
               {inviteError && (
                 <div
                   role="alert"
-                  className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs font-semibold text-rose-200"
+                  className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger)]"
                 >
                   {inviteError}
                 </div>
@@ -420,7 +420,7 @@ export function LoginPage({
               <button
                 type="submit"
                 disabled={invitePending}
-                className="cursor-pointer flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-5 py-3 text-sm font-bold text-white shadow-[0_0_24px_-4px_rgba(47,107,255,0.7)] hover:bg-[#2558DB] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+                className="cursor-pointer flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-3 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
               >
                 <CheckCircle2 className="h-4 w-4" />
                 <span>{invitePending ? 'جاري التفعيل...' : 'تفعيل الحساب والدخول'}</span>
@@ -434,13 +434,13 @@ export function LoginPage({
 
   return (
     <div className="mx-auto max-w-md px-4 py-12 sm:py-16 space-y-6">
-      <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-6 border border-sky-400/20">
+      <div className="glass-card rounded-3xl p-6 sm:p-8 space-y-6">
         <div className="text-center space-y-2">
-          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#2F6BFF]/15 text-cyan-300 border border-[#2F6BFF]/30">
+          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-muted)] text-[var(--link-and-active)] border border-[var(--border)]">
             <Lock className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-extrabold text-white">تسجيل الدخول</h1>
-          <p className="text-xs sm:text-sm text-slate-400">
+          <h1 className="text-2xl font-extrabold text-[var(--ink)]">تسجيل الدخول</h1>
+          <p className="text-xs sm:text-sm text-[var(--text-muted)]">
             أدخل بريدك الإلكتروني وكلمة المرور للمتابعة إلى حسابك
           </p>
         </div>
@@ -448,7 +448,7 @@ export function LoginPage({
         {activationSuccess && (
           <div
             role="status"
-            className="rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3.5 py-3 text-xs font-semibold text-emerald-200"
+            className="rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] px-3.5 py-3 text-xs font-semibold text-[var(--success)]"
           >
             {activationSuccess}
           </div>
@@ -458,7 +458,7 @@ export function LoginPage({
           <div className="space-y-1.5">
             <label
               htmlFor="login-email"
-              className="block text-xs font-semibold text-slate-200"
+              className="block text-xs font-semibold text-[var(--ink)]"
             >
               البريد الإلكتروني
             </label>
@@ -471,14 +471,14 @@ export function LoginPage({
               onChange={(e) => setEmail(e.target.value)}
               placeholder="name@soft-empire.com"
               required
-              className="w-full min-h-[44px] rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/25"
             />
           </div>
 
           <div className="space-y-1.5">
             <label
               htmlFor="login-password"
-              className="block text-xs font-semibold text-slate-200"
+              className="block text-xs font-semibold text-[var(--ink)]"
             >
               كلمة المرور
             </label>
@@ -490,14 +490,14 @@ export function LoginPage({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full min-h-[44px] rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm text-white focus:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+              className="w-full min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/25"
             />
           </div>
 
           {loginError && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs font-semibold text-rose-200"
+              className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2.5 text-xs font-semibold text-[var(--danger)]"
             >
               {loginError}
             </div>
@@ -506,7 +506,7 @@ export function LoginPage({
           <button
             type="submit"
             disabled={loginPending}
-            className="cursor-pointer flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-5 py-3 text-sm font-bold text-white shadow-[0_0_24px_-4px_rgba(47,107,255,0.7)] hover:bg-[#2558DB] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            className="cursor-pointer flex w-full min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-3 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
           >
             <LogIn className="h-4 w-4" />
             <span>{loginPending ? 'جاري التحقق...' : 'تسجيل الدخول'}</span>
@@ -516,24 +516,24 @@ export function LoginPage({
 
       {/* First Admin Activation Block (shown only while admin row is still invited) */}
       {status.pendingAdminActivation && (
-        <div className="glass-card rounded-3xl p-5 sm:p-6 space-y-4 border border-cyan-400/25">
+        <div className="glass-card rounded-3xl p-5 sm:p-6 space-y-4">
           <button
             type="button"
             onClick={() => setActivationOpen((prev) => !prev)}
             aria-expanded={activationOpen}
             className="cursor-pointer flex w-full items-center justify-between text-right"
           >
-            <span className="inline-flex items-center gap-2 text-sm font-extrabold text-cyan-300">
+            <span className="inline-flex items-center gap-2 text-sm font-extrabold text-[var(--link-and-active)]">
               <ShieldCheck className="h-4 w-4" />
               <span>تفعيل حساب المدير الأول</span>
             </span>
-            <KeyRound className="h-4 w-4 text-slate-400" />
+            <KeyRound className="h-4 w-4 text-[var(--text-faint)]" />
           </button>
 
           {activationOpen && (
             <>
               {!status.setupTokenConfigured ? (
-                <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-3.5 text-xs leading-6 text-amber-200">
+                <div className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3.5 text-xs leading-6 text-[var(--warning)]">
                   متغير <span className="font-mono font-bold">ADMIN_SETUP_TOKEN</span> غير
                   مضبوط في إعدادات الخادم حالياً. أضف الرمز السري في إعدادات البيئة
                   لتتمكن من تفعيل حساب المدير الأول.
@@ -547,7 +547,7 @@ export function LoginPage({
                   <div className="space-y-1">
                     <label
                       htmlFor="admin-activate-email"
-                      className="block text-xs font-semibold text-slate-300"
+                      className="block text-xs font-semibold text-[var(--text-muted)]"
                     >
                       البريد الإلكتروني للمدير
                     </label>
@@ -558,14 +558,14 @@ export function LoginPage({
                       value={adminEmail}
                       onChange={(e) => setAdminEmail(e.target.value)}
                       required
-                      className="w-full min-h-[42px] rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2 text-xs text-white focus:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+                      className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/25"
                     />
                   </div>
 
                   <div className="space-y-1">
                     <label
                       htmlFor="admin-setup-token"
-                      className="block text-xs font-semibold text-slate-300"
+                      className="block text-xs font-semibold text-[var(--text-muted)]"
                     >
                       رمز التفعيل (ADMIN_SETUP_TOKEN)
                     </label>
@@ -576,14 +576,14 @@ export function LoginPage({
                       value={setupToken}
                       onChange={(e) => setSetupToken(e.target.value)}
                       required
-                      className="w-full min-h-[42px] rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2 text-xs text-white focus:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+                      className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/25"
                     />
                   </div>
 
                   <div className="space-y-1">
                     <label
                       htmlFor="admin-new-password"
-                      className="block text-xs font-semibold text-slate-300"
+                      className="block text-xs font-semibold text-[var(--text-muted)]"
                     >
                       كلمة المرور الجديدة (10 حروف على الأقل)
                     </label>
@@ -597,14 +597,14 @@ export function LoginPage({
                       required
                       minLength={10}
                       maxLength={200}
-                      className="w-full min-h-[42px] rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2 text-xs text-white focus:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+                      className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/25"
                     />
                   </div>
 
                   <div className="space-y-1">
                     <label
                       htmlFor="admin-confirm-password"
-                      className="block text-xs font-semibold text-slate-300"
+                      className="block text-xs font-semibold text-[var(--text-muted)]"
                     >
                       تأكيد كلمة المرور
                     </label>
@@ -618,14 +618,14 @@ export function LoginPage({
                       required
                       minLength={10}
                       maxLength={200}
-                      className="w-full min-h-[42px] rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2 text-xs text-white focus:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/40"
+                      className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/25"
                     />
                   </div>
 
                   {activationError && (
                     <div
                       role="alert"
-                      className="rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2 text-xs font-semibold text-rose-200"
+                      className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--danger)]"
                     >
                       {activationError}
                     </div>
@@ -634,7 +634,7 @@ export function LoginPage({
                   <button
                     type="submit"
                     disabled={activationPending}
-                    className="cursor-pointer w-full min-h-[42px] rounded-xl bg-cyan-600 px-4 py-2 text-xs font-bold text-white hover:bg-cyan-500 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+                    className="cursor-pointer w-full min-h-[42px] rounded-xl bg-[var(--brand)] px-4 py-2 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                   >
                     {activationPending ? 'جاري التفعيل...' : 'تفعيل حساب المدير الأول'}
                   </button>

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -141,12 +142,18 @@ function RouteLoadingFallback({ viewer = false }: { viewer?: boolean }) {
     <div
       className={
         viewer
-          ? 'fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#05070E] text-white'
-          : 'mx-auto flex min-h-[50vh] max-w-7xl flex-col items-center justify-center gap-3 px-4 py-16 text-white'
+          ? 'fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#07100E] text-white'
+          : 'mx-auto flex min-h-[50vh] max-w-7xl flex-col items-center justify-center gap-3 px-4 py-16 text-[var(--ink)]'
       }
     >
-      <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#2F6BFF]/30 border-t-[#22D3EE]" />
-      <p className="text-sm font-bold text-slate-300">
+      <div className="h-10 w-10 animate-spin rounded-full border-2 border-[var(--border)] border-t-[var(--brand)]" />
+      <p
+        className={
+          viewer
+            ? 'text-sm font-bold text-[#B9C9C4]'
+            : 'text-sm font-bold text-[var(--text-muted)]'
+        }
+      >
         {viewer ? 'جاري تحميل محرك عرض المخططات...' : 'جاري تحميل الصفحة...'}
       </p>
     </div>
@@ -500,32 +507,34 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <AuthProvider>
-        <ToastProvider>
-          <div className="min-h-screen flex flex-col bg-[#0A0E1A] text-slate-100">
-            {!isViewerRoute && (
-              <Navbar currentPath={pathname} onNavigate={navigate} />
-            )}
+      <ThemeProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <div className="se-theme-transition min-h-screen flex flex-col bg-[var(--bg)] text-[var(--ink)]">
+              {!isViewerRoute && (
+                <Navbar currentPath={pathname} onNavigate={navigate} />
+              )}
 
-            <main className="flex-1">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={pathname}
-                  initial={{ opacity: 0, y: isViewerRoute ? 0 : 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: isViewerRoute ? 0 : -6 }}
-                  transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  {renderPage()}
-                </motion.div>
-              </AnimatePresence>
-            </main>
+              <main className="flex-1">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={pathname}
+                    initial={{ opacity: 0, y: isViewerRoute ? 0 : 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: isViewerRoute ? 0 : -6 }}
+                    transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    {renderPage()}
+                  </motion.div>
+                </AnimatePresence>
+              </main>
 
-            {!isViewerRoute && <Footer onNavigate={navigate} />}
-            {!isViewerRoute && <FloatingWhatsApp />}
-          </div>
-        </ToastProvider>
-      </AuthProvider>
+              {!isViewerRoute && <Footer onNavigate={navigate} />}
+              {!isViewerRoute && <FloatingWhatsApp />}
+            </div>
+          </ToastProvider>
+        </AuthProvider>
+      </ThemeProvider>
     </MotionConfig>
   );
 }

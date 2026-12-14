@@ -739,8 +739,8 @@ export function AdminPage({
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold text-cyan-300">إدارة Soft Empire (إمبراطورية السوفت) والمتجر</p>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
+            <p className="text-sm font-semibold text-[var(--link-and-active)]">إدارة Soft Empire (إمبراطورية السوفت) والمتجر</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--ink)]">
               لوحة تحكم إدارة Soft Empire الشاملة
             </h1>
           </div>
@@ -750,7 +750,7 @@ export function AdminPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/admin/orders')}
-                className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
               >
                 طلبات الزوار
               </button>
@@ -765,7 +765,7 @@ export function AdminPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/admin/users')}
-                className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
               >
                 الموظفون والصلاحيات
               </button>
@@ -774,7 +774,7 @@ export function AdminPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/admin/audit')}
-                className="cursor-pointer rounded-xl border border-sky-400/25 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] transition-colors"
               >
                 سجل المراجعة
               </button>
@@ -790,8 +790,8 @@ export function AdminPage({
               onClick={() => handleSelectTab(item.id)}
               className={`cursor-pointer whitespace-nowrap rounded-xl px-4 py-2 text-xs sm:text-sm font-bold transition-colors ${
                 tab === item.id
-                  ? 'bg-[#2F6BFF] text-white'
-                  : 'bg-slate-900/70 text-slate-300 hover:bg-slate-800'
+                  ? 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+                  : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]'
               }`}
             >
               {item.label}
@@ -801,7 +801,7 @@ export function AdminPage({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-400/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200">
+        <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger)]">
           {error}
         </div>
       )}
@@ -825,7 +825,7 @@ export function AdminPage({
       {tab === 'store_orders' && canAccessTab('store_orders') && (
         <div className="space-y-4">
           {storeOrders.length === 0 ? (
-            <div className="glass-card rounded-2xl p-10 text-center text-slate-400">
+            <div className="glass-card rounded-2xl p-10 text-center text-[var(--text-muted)]">
               لا توجد طلبات مسجلة في متجر الخدمات حتى الآن.
             </div>
           ) : (
@@ -845,10 +845,10 @@ export function AdminPage({
 
               return (
                 <div key={ord.id} className="glass-card rounded-2xl p-6 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--divider)] pb-3">
                     <div>
-                      <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-cyan-300 font-bold" dir="ltr">
+                      <div className="text-xs text-[var(--text-muted)] flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[var(--link-and-active)] font-bold" dir="ltr">
                           {ord.orderCode}
                         </span>
                         <span>·</span>
@@ -858,18 +858,18 @@ export function AdminPage({
                           {ord.userPhone || ord.userEmail}
                         </span>
                       </div>
-                      <h2 className="mt-1 text-base font-extrabold text-white" dir="auto">
+                      <h2 className="mt-1 text-base font-extrabold text-[var(--ink)]" dir="auto">
                         {ord.serviceName}
                       </h2>
                     </div>
 
                     <div className="text-left">
-                      <div className="text-base font-extrabold text-white font-mono tabular-nums">
+                      <div className="text-base font-extrabold text-[var(--ink)] font-mono tabular-nums">
                         {ord.currency === 'USD'
                           ? `$${ord.amountUsd}`
                           : `${ord.amountEgp.toLocaleString('en-US')} ج.م`}
                       </div>
-                      <div className="text-xs text-cyan-300">
+                      <div className="text-xs font-bold text-[var(--link-and-active)]">
                         {ORDER_STATUS_LABELS[ord.status] || ord.status}
                       </div>
                     </div>
@@ -879,10 +879,10 @@ export function AdminPage({
                     {Object.entries(inputs).map(([k, v]) => (
                       <div
                         key={k}
-                        className="rounded-lg bg-slate-900/60 px-3 py-2 flex justify-between"
+                        className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 flex justify-between"
                       >
-                        <span className="text-slate-400 font-mono">{k}:</span>
-                        <span className="text-white font-mono truncate" dir="ltr">
+                        <span className="text-[var(--text-muted)] font-mono">{k}:</span>
+                        <span className="text-[var(--ink)] font-mono truncate" dir="ltr">
                           {v}
                         </span>
                       </div>
@@ -891,7 +891,7 @@ export function AdminPage({
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                     <div className="sm:col-span-3 space-y-1">
-                      <label className="block text-xs text-slate-400">الحالة</label>
+                      <label className="block text-xs text-[var(--text-muted)]">الحالة</label>
                       <select
                         value={edit.status}
                         onChange={(e) =>
@@ -900,7 +900,7 @@ export function AdminPage({
                             [ord.id]: { ...edit, status: e.target.value },
                           }))
                         }
-                        className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2 text-xs text-white"
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                       >
                         <option value="pending_review">قيد المراجعة</option>
                         <option value="in_progress">قيد التنفيذ</option>
@@ -910,7 +910,7 @@ export function AdminPage({
                     </div>
 
                     <div className="sm:col-span-4 space-y-1">
-                      <label className="block text-xs text-slate-400">
+                      <label className="block text-xs text-[var(--text-muted)]">
                         نتيجة التنفيذ / الكود المرسل للعميل
                       </label>
                       <input
@@ -923,12 +923,12 @@ export function AdminPage({
                           }))
                         }
                         placeholder="أدخل الكود أو رابط التقرير..."
-                        className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2 text-xs text-white"
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                       />
                     </div>
 
                     <div className="sm:col-span-3 space-y-1">
-                      <label className="block text-xs text-slate-400">ملاحظة الإدارة</label>
+                      <label className="block text-xs text-[var(--text-muted)]">ملاحظة الإدارة</label>
                       <input
                         type="text"
                         value={edit.adminNotes}
@@ -939,7 +939,7 @@ export function AdminPage({
                           }))
                         }
                         placeholder="ملاحظة للعميل..."
-                        className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2 text-xs text-white"
+                        className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                       />
                     </div>
 
@@ -947,7 +947,7 @@ export function AdminPage({
                       <button
                         type="button"
                         onClick={() => handleSaveOrder(ord.id)}
-                        className="cursor-pointer w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#2F6BFF] px-3 py-2 text-xs font-bold text-white hover:bg-[#2459DF]"
+                        className="cursor-pointer w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] px-3 py-2 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         <span>حفظ وإشعار</span>
@@ -956,7 +956,7 @@ export function AdminPage({
                   </div>
 
                   {edit.status === 'rejected' && ord.paymentMethod === 'wallet' && (
-                    <label className="flex items-center gap-2 text-xs text-amber-300">
+                    <label className="flex items-center gap-2 text-xs font-bold text-[var(--warning)]">
                       <input
                         type="checkbox"
                         checked={edit.refundWallet}
@@ -966,6 +966,7 @@ export function AdminPage({
                             [ord.id]: { ...edit, refundWallet: e.target.checked },
                           }))
                         }
+                        className="accent-[var(--brand)]"
                       />
                       <span>استرداد المبلغ تلقائياً لمحفظة العميل عند الرفض</span>
                     </label>
@@ -987,8 +988,8 @@ export function AdminPage({
               className="glass-card rounded-2xl p-6 space-y-4"
             >
               <div className="flex items-center gap-2">
-                <Percent className="h-5 w-5 text-cyan-300" />
-                <h2 className="text-base font-extrabold text-white">
+                <Percent className="h-5 w-5 text-[var(--link-and-active)]" />
+                <h2 className="text-base font-extrabold text-[var(--ink)]">
                   تحديث جماعي للأسعار (Bulk Price Update)
                 </h2>
               </div>
@@ -996,7 +997,7 @@ export function AdminPage({
                 <select
                   value={bulkCategoryId}
                   onChange={(e) => setBulkCategoryId(e.target.value)}
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2 text-xs text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 >
                   <option value="all">كل الأقسام</option>
                   {storeCategories.map((c) => (
@@ -1010,7 +1011,7 @@ export function AdminPage({
                   onChange={(e) =>
                     setBulkMode(e.target.value as 'percent' | 'fixed')
                   }
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2 text-xs text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 >
                   <option value="percent">نسبة مئوية (%)</option>
                   <option value="fixed">مبلغ ثابت (ج.م)</option>
@@ -1020,12 +1021,12 @@ export function AdminPage({
                   value={bulkAmount}
                   onChange={(e) => setBulkAmount(Number(e.target.value))}
                   placeholder="مثال: 10 أو -5"
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2 text-xs font-mono text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
-                className="cursor-pointer rounded-xl bg-[#2F6BFF] px-5 py-2.5 text-xs font-bold text-white"
+                className="cursor-pointer rounded-xl bg-[var(--brand)] px-5 py-2.5 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
                 تطبيق التحديث الجماعي
               </button>
@@ -1036,8 +1037,8 @@ export function AdminPage({
               className="glass-card rounded-2xl p-6 space-y-3"
             >
               <div className="flex items-center gap-2">
-                <FileSpreadsheet className="h-5 w-5 text-emerald-300" />
-                <h2 className="text-base font-extrabold text-white">
+                <FileSpreadsheet className="h-5 w-5 text-[var(--success)]" />
+                <h2 className="text-base font-extrabold text-[var(--ink)]">
                   استيراد خدمات من CSV
                 </h2>
               </div>
@@ -1046,11 +1047,11 @@ export function AdminPage({
                 dir="ltr"
                 value={csvText}
                 onChange={(e) => setCsvText(e.target.value)}
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 p-3 text-xs font-mono text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               />
               <button
                 type="submit"
-                className="cursor-pointer rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                className="cursor-pointer rounded-xl bg-[var(--success)] px-5 py-2 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:opacity-90"
               >
                 استيراد الصفوف الآن
               </button>
@@ -1062,7 +1063,7 @@ export function AdminPage({
               onSubmit={handleStoreServiceSubmit}
               className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-3.5 h-fit"
             >
-              <h2 className="text-lg font-extrabold text-white">
+              <h2 className="text-lg font-extrabold text-[var(--ink)]">
                 {editingStoreServiceId ? 'تعديل خدمة متجر' : 'إضافة خدمة متجر جديدة'}
               </h2>
               <select
@@ -1073,7 +1074,7 @@ export function AdminPage({
                     categoryId: Number(e.target.value),
                   }))
                 }
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               >
                 {storeCategories.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -1090,7 +1091,7 @@ export function AdminPage({
                     setStoreServiceForm((p) => ({ ...p, brandName: e.target.value }))
                   }
                   placeholder="الماركة / الأداة"
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2.5 text-sm text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
                 <input
                   type="text"
@@ -1100,7 +1101,7 @@ export function AdminPage({
                     setStoreServiceForm((p) => ({ ...p, serviceType: e.target.value }))
                   }
                   placeholder="نوع الخدمة"
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2.5 text-sm text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
               <input
@@ -1111,7 +1112,7 @@ export function AdminPage({
                   setStoreServiceForm((p) => ({ ...p, name: e.target.value }))
                 }
                 placeholder="اسم الخدمة"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
               <textarea
                 rows={2}
@@ -1120,7 +1121,7 @@ export function AdminPage({
                   setStoreServiceForm((p) => ({ ...p, shortDesc: e.target.value }))
                 }
                 placeholder="وصف مختصر"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
               <div className="grid grid-cols-3 gap-2">
                 <input
@@ -1135,7 +1136,7 @@ export function AdminPage({
                     }))
                   }
                   placeholder="ج.م"
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2.5 text-sm font-mono text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
                 <input
                   type="text"
@@ -1144,14 +1145,14 @@ export function AdminPage({
                     setStoreServiceForm((p) => ({ ...p, priceUsd: e.target.value }))
                   }
                   placeholder="USD"
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2.5 text-sm font-mono text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
                 <select
                   value={storeServiceForm.status}
                   onChange={(e) =>
                     setStoreServiceForm((p) => ({ ...p, status: e.target.value }))
                   }
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-2 py-2.5 text-xs text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-2.5 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 >
                   <option value="available">متاح</option>
                   <option value="coming_soon">قريبًا</option>
@@ -1165,12 +1166,12 @@ export function AdminPage({
                   setStoreServiceForm((p) => ({ ...p, deliveryTime: e.target.value }))
                 }
                 placeholder="زمن التنفيذ (مثال: فوري · 10 دقائق)"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
               <div className="flex gap-2">
                 <button
                   type="submit"
-                  className="cursor-pointer flex-1 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white"
+                  className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
                 >
                   {editingStoreServiceId ? 'حفظ التعديل' : 'إضافة الخدمة'}
                 </button>
@@ -1178,7 +1179,7 @@ export function AdminPage({
                   <button
                     type="button"
                     onClick={() => setEditingStoreServiceId(null)}
-                    className="cursor-pointer rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300"
+                    className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
                   >
                     إلغاء
                   </button>
@@ -1193,12 +1194,12 @@ export function AdminPage({
                   className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
                 >
                   <div className="min-w-0">
-                    <div className="font-bold text-white truncate" dir="auto">
+                    <div className="font-bold text-[var(--ink)] truncate" dir="auto">
                       {s.name}
                     </div>
-                    <div className="text-xs text-slate-400">
+                    <div className="text-xs text-[var(--text-muted)]">
                       {s.categoryName} · {s.brandName} ·{' '}
-                      <span className="font-mono text-cyan-300">
+                      <span className="font-mono font-bold text-[var(--link-and-active)]">
                         {s.priceEgp} ج.م
                       </span>{' '}
                       · {s.status}
@@ -1222,7 +1223,7 @@ export function AdminPage({
                           isPopular: s.isPopular,
                         });
                       }}
-                      className="cursor-pointer rounded-lg border border-sky-400/20 p-2 text-sky-300"
+                      className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-2 text-[var(--link-and-active)]"
                     >
                       <Edit3 className="h-4 w-4" />
                     </button>
@@ -1231,7 +1232,7 @@ export function AdminPage({
                       onClick={() =>
                         handleDelete(`/api/admin/store/services/${s.id}`)
                       }
-                      className="cursor-pointer rounded-lg border border-rose-400/20 p-2 text-rose-300"
+                      className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)]"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1250,7 +1251,7 @@ export function AdminPage({
             onSubmit={handleCategorySubmit}
             className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
           >
-            <h2 className="text-lg font-extrabold text-white">
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">
               {editingCategoryId ? 'تعديل قسم خدمة' : 'إضافة قسم خدمة جديد'}
             </h2>
             {!editingCategoryId && (
@@ -1263,7 +1264,7 @@ export function AdminPage({
                   setCategoryForm((p) => ({ ...p, slug: e.target.value }))
                 }
                 placeholder="Slug (e.g. cloud-backup)"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             )}
             <input
@@ -1274,7 +1275,7 @@ export function AdminPage({
                 setCategoryForm((p) => ({ ...p, name: e.target.value }))
               }
               placeholder="اسم القسم"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <textarea
               rows={3}
@@ -1283,7 +1284,7 @@ export function AdminPage({
                 setCategoryForm((p) => ({ ...p, description: e.target.value }))
               }
               placeholder="وصف القسم"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <div className="grid grid-cols-2 gap-3">
               <select
@@ -1291,7 +1292,7 @@ export function AdminPage({
                 onChange={(e) =>
                   setCategoryForm((p) => ({ ...p, iconName: e.target.value }))
                 }
-                className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2.5 text-sm text-white"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               >
                 <option value="ShieldOff">ShieldOff</option>
                 <option value="Cloud">Cloud</option>
@@ -1307,13 +1308,13 @@ export function AdminPage({
                 onChange={(e) =>
                   setCategoryForm((p) => ({ ...p, accentColor: e.target.value }))
                 }
-                className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-3 py-2.5 text-sm text-white"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="cursor-pointer flex-1 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white"
+                className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
                 {editingCategoryId ? 'حفظ التعديل' : 'إضافة القسم'}
               </button>
@@ -1321,7 +1322,7 @@ export function AdminPage({
                 <button
                   type="button"
                   onClick={() => setEditingCategoryId(null)}
-                  className="cursor-pointer rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300"
+                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
                 >
                   إلغاء
                 </button>
@@ -1336,8 +1337,8 @@ export function AdminPage({
                 className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
               >
                 <div className="min-w-0">
-                  <div className="font-bold text-white">{c.name}</div>
-                  <div className="text-xs text-slate-400 truncate">
+                  <div className="font-bold text-[var(--ink)]">{c.name}</div>
+                  <div className="text-xs text-[var(--text-muted)] truncate">
                     {c.slug} · {c.servicesCount || 0} خدمة
                   </div>
                 </div>
@@ -1355,7 +1356,7 @@ export function AdminPage({
                         isActive: c.isActive,
                       });
                     }}
-                    className="cursor-pointer rounded-lg border border-sky-400/20 p-2 text-sky-300"
+                    className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-2 text-[var(--link-and-active)]"
                   >
                     <Edit3 className="h-4 w-4" />
                   </button>
@@ -1364,7 +1365,7 @@ export function AdminPage({
                     onClick={() =>
                       handleDelete(`/api/admin/store/categories/${c.id}`)
                     }
-                    className="cursor-pointer rounded-lg border border-rose-400/20 p-2 text-rose-300"
+                    className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)]"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -1382,7 +1383,7 @@ export function AdminPage({
             onSubmit={handleCourseSubmit}
             className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
           >
-            <h2 className="text-lg font-extrabold text-white">
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">
               {editingCourseId ? 'تعديل الكورس' : 'إضافة كورس جديد'}
             </h2>
             {!editingCourseId && (
@@ -1395,7 +1396,7 @@ export function AdminPage({
                   setCourseForm((p) => ({ ...p, slug: e.target.value }))
                 }
                 placeholder="Slug (e.g. advanced-bga)"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             )}
             <input
@@ -1406,14 +1407,14 @@ export function AdminPage({
                 setCourseForm((p) => ({ ...p, title: e.target.value }))
               }
               placeholder="عنوان الكورس"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <select
               value={courseForm.category}
               onChange={(e) =>
                 setCourseForm((p) => ({ ...p, category: e.target.value }))
               }
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
             >
               <option value="software_online">سوفت وير أونلاين</option>
               <option value="software_offline">سوفت وير أوفلاين</option>
@@ -1428,7 +1429,7 @@ export function AdminPage({
                   setCourseForm((p) => ({ ...p, duration: e.target.value }))
                 }
                 placeholder="المدة"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
               <input
                 type="number"
@@ -1437,7 +1438,7 @@ export function AdminPage({
                   setCourseForm((p) => ({ ...p, price: Number(e.target.value) }))
                 }
                 placeholder="السعر"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
             <input
@@ -1447,7 +1448,7 @@ export function AdminPage({
                 setCourseForm((p) => ({ ...p, instructorName: e.target.value }))
               }
               placeholder="اسم المحاضر"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <textarea
               rows={2}
@@ -1456,7 +1457,7 @@ export function AdminPage({
                 setCourseForm((p) => ({ ...p, shortDesc: e.target.value }))
               }
               placeholder="وصف مختصر"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <textarea
               rows={3}
@@ -1465,12 +1466,12 @@ export function AdminPage({
                 setCourseForm((p) => ({ ...p, description: e.target.value }))
               }
               placeholder="الوصف التفصيلي"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="cursor-pointer flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white"
+                className="cursor-pointer flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
                 <Plus className="h-4 w-4" />
                 <span>{editingCourseId ? 'حفظ التعديل' : 'إضافة الكورس'}</span>
@@ -1479,7 +1480,7 @@ export function AdminPage({
                 <button
                   type="button"
                   onClick={() => setEditingCourseId(null)}
-                  className="cursor-pointer rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300"
+                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
                 >
                   إلغاء
                 </button>
@@ -1494,8 +1495,8 @@ export function AdminPage({
                 className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
               >
                 <div className="min-w-0">
-                  <div className="font-bold text-white truncate">{c.title}</div>
-                  <div className="text-xs text-slate-400 font-mono">
+                  <div className="font-bold text-[var(--ink)] truncate">{c.title}</div>
+                  <div className="text-xs text-[var(--text-muted)] font-mono">
                     {c.slug} · {c.price} {c.currency}
                   </div>
                 </div>
@@ -1518,14 +1519,14 @@ export function AdminPage({
                         imageUrl: c.imageUrl,
                       });
                     }}
-                    className="cursor-pointer rounded-lg border border-sky-400/20 p-2 text-sky-300 hover:bg-sky-500/10"
+                    className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
                   >
                     <Edit3 className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(`/api/admin/courses/${c.id}`)}
-                    className="cursor-pointer rounded-lg border border-rose-400/20 p-2 text-rose-300 hover:bg-rose-500/10"
+                    className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -1543,7 +1544,7 @@ export function AdminPage({
             onSubmit={handleLessonSubmit}
             className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
           >
-            <h2 className="text-lg font-extrabold text-white">
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">
               {editingLessonId ? 'تعديل الدرس' : 'إضافة درس جديد'}
             </h2>
             <select
@@ -1551,7 +1552,7 @@ export function AdminPage({
               onChange={(e) =>
                 setLessonForm((p) => ({ ...p, courseId: Number(e.target.value) }))
               }
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
             >
               {courses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -1567,7 +1568,7 @@ export function AdminPage({
                 setLessonForm((p) => ({ ...p, title: e.target.value }))
               }
               placeholder="عنوان الدرس"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <div className="grid grid-cols-2 gap-3">
               <input
@@ -1580,7 +1581,7 @@ export function AdminPage({
                   }))
                 }
                 placeholder="المدة بالدقائق"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
               <input
                 type="number"
@@ -1589,7 +1590,7 @@ export function AdminPage({
                   setLessonForm((p) => ({ ...p, sortOrder: Number(e.target.value) }))
                 }
                 placeholder="الترتيب"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
             <input
@@ -1600,7 +1601,7 @@ export function AdminPage({
                 setLessonForm((p) => ({ ...p, videoUrl: e.target.value }))
               }
               placeholder="رابط الفيديو MP4"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <textarea
               rows={3}
@@ -1609,22 +1610,23 @@ export function AdminPage({
                 setLessonForm((p) => ({ ...p, description: e.target.value }))
               }
               placeholder="وصف الدرس"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
-            <label className="flex items-center gap-2 text-sm text-slate-300">
+            <label className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
               <input
                 type="checkbox"
                 checked={lessonForm.isFreePreview}
                 onChange={(e) =>
                   setLessonForm((p) => ({ ...p, isFreePreview: e.target.checked }))
                 }
+                className="accent-[var(--brand)]"
               />
               <span>معاينة مجانية للزوار</span>
             </label>
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="cursor-pointer flex-1 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white"
+                className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
                 {editingLessonId ? 'حفظ التعديل' : 'إضافة الدرس'}
               </button>
@@ -1632,7 +1634,7 @@ export function AdminPage({
                 <button
                   type="button"
                   onClick={() => setEditingLessonId(null)}
-                  className="cursor-pointer rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300"
+                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
                 >
                   إلغاء
                 </button>
@@ -1647,8 +1649,8 @@ export function AdminPage({
                 className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
               >
                 <div className="min-w-0">
-                  <div className="font-bold text-white truncate">{l.title}</div>
-                  <div className="text-xs text-slate-400 font-mono">
+                  <div className="font-bold text-[var(--ink)] truncate">{l.title}</div>
+                  <div className="text-xs text-[var(--text-muted)] font-mono">
                     كورس #{l.courseId} · {l.durationMinutes} دقيقة
                   </div>
                 </div>
@@ -1667,14 +1669,14 @@ export function AdminPage({
                         isFreePreview: l.isFreePreview,
                       });
                     }}
-                    className="cursor-pointer rounded-lg border border-sky-400/20 p-2 text-sky-300"
+                    className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
                   >
                     <Edit3 className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(`/api/admin/lessons/${l.id}`)}
-                    className="cursor-pointer rounded-lg border border-rose-400/20 p-2 text-rose-300"
+                    className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -1692,7 +1694,7 @@ export function AdminPage({
             onSubmit={handleBrandSubmit}
             className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
           >
-            <h2 className="text-lg font-extrabold text-white">
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">
               {editingBrandId ? 'تعديل الماركة' : 'إضافة ماركة جديدة'}
             </h2>
             {!editingBrandId && (
@@ -1705,7 +1707,7 @@ export function AdminPage({
                   setBrandForm((p) => ({ ...p, slug: e.target.value }))
                 }
                 placeholder="Slug (e.g. oneplus)"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             )}
             <input
@@ -1717,7 +1719,7 @@ export function AdminPage({
                 setBrandForm((p) => ({ ...p, name: e.target.value }))
               }
               placeholder="Brand Name (English)"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <input
               type="text"
@@ -1727,7 +1729,7 @@ export function AdminPage({
                 setBrandForm((p) => ({ ...p, nameAr: e.target.value }))
               }
               placeholder="اسم الماركة بالعربية"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <textarea
               rows={2}
@@ -1736,7 +1738,7 @@ export function AdminPage({
                 setBrandForm((p) => ({ ...p, tagline: e.target.value }))
               }
               placeholder="وصف خدمات الماركة"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <input
               type="text"
@@ -1746,12 +1748,12 @@ export function AdminPage({
                 setBrandForm((p) => ({ ...p, accentColor: e.target.value }))
               }
               placeholder="#2F6BFF"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="cursor-pointer flex-1 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white"
+                className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
                 {editingBrandId ? 'حفظ التعديل' : 'إضافة الماركة'}
               </button>
@@ -1759,7 +1761,7 @@ export function AdminPage({
                 <button
                   type="button"
                   onClick={() => setEditingBrandId(null)}
-                  className="cursor-pointer rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300"
+                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
                 >
                   إلغاء
                 </button>
@@ -1774,10 +1776,10 @@ export function AdminPage({
                 className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
               >
                 <div className="min-w-0">
-                  <div className="font-bold text-white">
+                  <div className="font-bold text-[var(--ink)]">
                     {b.name} — {b.nameAr}
                   </div>
-                  <div className="text-xs text-slate-400 truncate">{b.tagline}</div>
+                  <div className="text-xs text-[var(--text-muted)] truncate">{b.tagline}</div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
@@ -1792,14 +1794,14 @@ export function AdminPage({
                         accentColor: b.accentColor,
                       });
                     }}
-                    className="cursor-pointer rounded-lg border border-sky-400/20 p-2 text-sky-300"
+                    className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
                   >
                     <Edit3 className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(`/api/admin/brands/${b.id}`)}
-                    className="cursor-pointer rounded-lg border border-rose-400/20 p-2 text-rose-300"
+                    className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -1817,7 +1819,7 @@ export function AdminPage({
             onSubmit={handleServerSubmit}
             className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
           >
-            <h2 className="text-lg font-extrabold text-white">
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">
               {editingServerId ? 'تعديل خدمة السيرفر' : 'إضافة خدمة سيرفر جديدة'}
             </h2>
             <select
@@ -1825,7 +1827,7 @@ export function AdminPage({
               onChange={(e) =>
                 setServerForm((p) => ({ ...p, brandId: Number(e.target.value) }))
               }
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
             >
               {brands.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -1841,14 +1843,14 @@ export function AdminPage({
                 setServerForm((p) => ({ ...p, name: e.target.value }))
               }
               placeholder="اسم الخدمة"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
             <select
               value={serverForm.serviceType}
               onChange={(e) =>
                 setServerForm((p) => ({ ...p, serviceType: e.target.value }))
               }
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
             >
               <option value="FRP">FRP</option>
               <option value="IMEI">IMEI</option>
@@ -1865,7 +1867,7 @@ export function AdminPage({
                   setServerForm((p) => ({ ...p, priceLabel: e.target.value }))
                 }
                 placeholder="السعر (مثال: 350 ج.م)"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
               <input
                 type="text"
@@ -1874,7 +1876,7 @@ export function AdminPage({
                   setServerForm((p) => ({ ...p, deliveryTime: e.target.value }))
                 }
                 placeholder="زمن التنفيذ"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
             <textarea
@@ -1884,22 +1886,23 @@ export function AdminPage({
                 setServerForm((p) => ({ ...p, description: e.target.value }))
               }
               placeholder="وصف الخدمة"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 px-4 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
-            <label className="flex items-center gap-2 text-sm text-slate-300">
+            <label className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
               <input
                 type="checkbox"
                 checked={serverForm.isPopular}
                 onChange={(e) =>
                   setServerForm((p) => ({ ...p, isPopular: e.target.checked }))
                 }
+                className="accent-[var(--brand)]"
               />
               <span>الأكثر طلباً</span>
             </label>
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="cursor-pointer flex-1 rounded-xl bg-[#2F6BFF] px-4 py-2.5 text-sm font-bold text-white"
+                className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
                 {editingServerId ? 'حفظ التعديل' : 'إضافة الخدمة'}
               </button>
@@ -1907,7 +1910,7 @@ export function AdminPage({
                 <button
                   type="button"
                   onClick={() => setEditingServerId(null)}
-                  className="cursor-pointer rounded-xl border border-slate-700 px-4 py-2.5 text-sm text-slate-300"
+                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
                 >
                   إلغاء
                 </button>
@@ -1922,10 +1925,10 @@ export function AdminPage({
                 className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
               >
                 <div className="min-w-0">
-                  <div className="font-bold text-white truncate" dir="auto">
+                  <div className="font-bold text-[var(--ink)] truncate" dir="auto">
                     {s.name}
                   </div>
-                  <div className="text-xs text-slate-400">
+                  <div className="text-xs text-[var(--text-muted)]">
                     {s.brandName} · {s.serviceType} · {s.priceLabel}
                   </div>
                 </div>
@@ -1944,14 +1947,14 @@ export function AdminPage({
                         isPopular: s.isPopular,
                       });
                     }}
-                    className="cursor-pointer rounded-lg border border-sky-400/20 p-2 text-sky-300"
+                    className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
                   >
                     <Edit3 className="h-4 w-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDelete(`/api/admin/servers/${s.id}`)}
-                    className="cursor-pointer rounded-lg border border-rose-400/20 p-2 text-rose-300"
+                    className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -1966,21 +1969,21 @@ export function AdminPage({
       {tab === 'messages' && canAccessTab('messages') && (
         <div className="space-y-3">
           {messages.length === 0 ? (
-            <div className="glass-card rounded-2xl p-8 text-center text-slate-400">
+            <div className="glass-card rounded-2xl p-8 text-center text-[var(--text-muted)]">
               لا توجد رسائل تواصل مستلمة بعد.
             </div>
           ) : (
             messages.map((m) => (
               <div key={m.id} className="glass-card rounded-2xl p-5 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-white">
-                    {m.name} · <span className="text-cyan-300">{m.subject}</span>
+                  <span className="font-bold text-[var(--ink)]">
+                    {m.name} · <span className="text-[var(--link-and-active)]">{m.subject}</span>
                   </span>
-                  <span className="text-xs font-mono text-slate-400" dir="ltr">
+                  <span className="text-xs font-mono text-[var(--text-muted)]" dir="ltr">
                     {m.phone}
                   </span>
                 </div>
-                <p className="text-sm text-slate-300">{m.message}</p>
+                <p className="text-sm text-[var(--text-muted)]">{m.message}</p>
               </div>
             ))
           )}
@@ -1991,7 +1994,7 @@ export function AdminPage({
       {tab === 'audit' && canAccessTab('audit') && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm font-bold text-cyan-300">
+            <div className="flex items-center gap-2 text-sm font-bold text-[var(--link-and-active)]">
               <ScrollText className="h-4 w-4" />
               <span>سجل المراجعة ({auditTotal.toLocaleString('en-US')})</span>
             </div>
@@ -2003,7 +2006,7 @@ export function AdminPage({
                   setAuditActionFilter(e.target.value);
                   setAuditPage(1);
                 }}
-                className="min-h-[40px] rounded-xl border border-sky-400/20 bg-[#0D1324] px-3 py-2 text-xs font-semibold text-white focus:border-[#2F6BFF] focus:outline-none"
+                className="min-h-[40px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               >
                 <option value="all">كل الإجراءات</option>
                 {auditActions.map((act) => (
@@ -2016,7 +2019,7 @@ export function AdminPage({
               <button
                 type="button"
                 onClick={() => void loadAudit()}
-                className="cursor-pointer inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-700 bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-cyan-300 hover:border-cyan-400/50"
+                className="cursor-pointer inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-bold text-[var(--link-and-active)] hover:border-[var(--brand)]"
               >
                 <RefreshCw
                   className={`h-3.5 w-3.5 ${auditLoading ? 'animate-spin' : ''}`}
@@ -2027,7 +2030,7 @@ export function AdminPage({
           </div>
 
           {auditError && (
-            <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+            <div className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-4 text-sm text-[var(--danger)]">
               {auditError}
             </div>
           )}
@@ -2037,12 +2040,12 @@ export function AdminPage({
               {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
-                  className="h-16 rounded-2xl border border-[#1e293b] bg-slate-900/40 animate-pulse"
+                  className="h-16 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] animate-pulse"
                 />
               ))}
             </div>
           ) : auditLogs.length === 0 ? (
-            <div className="glass-card rounded-2xl p-10 text-center text-sm text-slate-400">
+            <div className="glass-card rounded-2xl p-10 text-center text-sm text-[var(--text-muted)]">
               لا توجد سجلات مطابقة في هذا التصنيف.
             </div>
           ) : (
@@ -2050,34 +2053,34 @@ export function AdminPage({
               {auditLogs.map((row) => (
                 <div
                   key={row.id}
-                  className="glass-card rounded-2xl p-4 border border-sky-400/15 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                  className="glass-card rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         dir="ltr"
-                        className="rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 font-mono text-xs font-bold text-cyan-200"
+                        className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-0.5 font-mono text-xs font-bold text-[var(--link-and-active)]"
                       >
                         {row.action}
                       </span>
-                      <span dir="ltr" className="font-mono text-xs font-bold text-white">
+                      <span dir="ltr" className="font-mono text-xs font-bold text-[var(--ink)]">
                         {row.actor_email}
                       </span>
-                      <span className="text-xs text-slate-400">
+                      <span className="text-xs text-[var(--text-muted)]">
                         ← {row.target_type} ({row.target_id})
                       </span>
                     </div>
                     {row.details && row.details !== '{}' && (
                       <p
                         dir="ltr"
-                        className="font-mono text-[11px] text-slate-400 break-all"
+                        className="font-mono text-[11px] text-[var(--text-muted)] break-all"
                       >
                         {row.details}
                       </p>
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 shrink-0">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)] shrink-0">
                     <span dir="ltr" className="font-mono">
                       {row.ip}
                     </span>
@@ -2098,13 +2101,13 @@ export function AdminPage({
                     type="button"
                     disabled={auditPage <= 1}
                     onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <ChevronRight className="h-4 w-4" />
                     <span>السابق</span>
                   </button>
 
-                  <span className="px-3 font-mono text-xs font-bold tabular-nums text-cyan-300">
+                  <span className="px-3 font-mono text-xs font-bold tabular-nums text-[var(--link-and-active)]">
                     {auditPage} / {auditTotalPages}
                   </span>
 
@@ -2114,7 +2117,7 @@ export function AdminPage({
                     onClick={() =>
                       setAuditPage((p) => Math.min(auditTotalPages, p + 1))
                     }
-                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <span>التالي</span>
                     <ChevronLeft className="h-4 w-4" />

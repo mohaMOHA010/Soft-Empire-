@@ -405,7 +405,7 @@ function renderHighlightedTitle(title: string, highlightTokens: string[]) {
         part.hit ? (
           <mark
             key={part.key}
-            className="rounded bg-cyan-400/20 px-0.5 text-cyan-200"
+            className="rounded bg-[var(--surface-muted)] px-1 font-bold text-[var(--link-and-active)]"
           >
             {part.text}
           </mark>
@@ -618,12 +618,12 @@ function VideoCard({
       title={video.t}
       aria-label={`تشغيل فيديو: ${video.t}`}
       onClick={(e) => onOpen(video, e.currentTarget)}
-      className={`group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 text-right transition-[transform,opacity,border-color] duration-300 ease-out hover:border-[#2F6BFF]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] motion-reduce:transform-none motion-reduce:transition-none ${delayClass} ${
+      className={`group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-right shadow-[var(--shadow)] transition-[transform,opacity,border-color] duration-300 ease-out hover:border-[var(--brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] motion-reduce:transform-none motion-reduce:transition-none ${delayClass} ${
         revealed ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
       }`}
     >
       <div
-        className={`w-full overflow-hidden bg-slate-900 ${
+        className={`w-full overflow-hidden bg-[var(--brand-dark)] ${
           isShort ? 'aspect-[9/16]' : 'aspect-video'
         }`}
       >
@@ -644,7 +644,7 @@ function VideoCard({
         <span
           title={video.t}
           dir="auto"
-          className="line-clamp-2 min-h-[2.5rem] w-full text-right text-sm font-bold leading-5 text-white"
+          className="line-clamp-2 min-h-[2.5rem] w-full text-right text-sm font-bold leading-5 text-[var(--ink)] group-hover:text-[var(--link-and-active)] transition-colors"
         >
           {renderHighlightedTitle(video.t, highlightTokens)}
         </span>
@@ -700,17 +700,17 @@ export function VulnerabilitiesHomeBlock({
   return (
     <section
       aria-labelledby="home-vulnerabilities-heading"
-      className="mx-auto max-w-7xl border-b border-sky-400/10 px-4 py-16 sm:px-6 lg:px-8"
+      className="mx-auto max-w-7xl border-b border-[var(--divider)] px-4 py-16 sm:px-6 lg:px-8"
     >
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="space-y-2">
           <h2
             id="home-vulnerabilities-heading"
-            className="text-2xl font-extrabold text-white sm:text-4xl"
+            className="text-2xl font-extrabold text-[var(--ink)] sm:text-4xl"
           >
             الثغرات
           </h2>
-          <p className="text-sm text-slate-300 sm:text-base">
+          <p className="text-sm text-[var(--text-muted)] sm:text-base">
             مكتبة فيديوهات مشروحة للثغرات وحماية الأجهزة
           </p>
         </div>
@@ -718,7 +718,7 @@ export function VulnerabilitiesHomeBlock({
         <button
           type="button"
           onClick={() => onNavigate('/vulnerabilities')}
-          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-[#2F6BFF] px-6 py-3 text-sm font-bold text-white shadow-[0_0_24px_-6px_rgba(47,107,255,0.7)] transition-colors hover:bg-[#2459DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-[var(--brand)] px-6 py-3 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] transition-colors hover:bg-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
         >
           <span>شوف القسم كله</span>
           <ChevronLeft className="h-4 w-4" />
@@ -730,16 +730,16 @@ export function VulnerabilitiesHomeBlock({
           {Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-56 animate-pulse rounded-2xl border border-[#1e293b] bg-[#0D1324]/85"
+              className="h-56 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
             />
           ))}
         </div>
       ) : latestSix.length === 0 ? (
-        <div className="rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-8 text-center">
-          <p className="text-base font-bold text-white">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+          <p className="text-base font-bold text-[var(--ink)]">
             مفيش فيديوهات منشورة حالياً
           </p>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             تصفح قسم الثغرات لمتابعة الفيديوهات التعليمية وحماية الأجهزة فور نشرها.
           </p>
         </div>
@@ -1384,37 +1384,33 @@ export function VulnerabilitiesPage({
   return (
     <div className="mx-auto max-w-7xl px-4 pb-32 pt-6 sm:px-6 sm:pb-24 sm:pt-8 lg:px-8 space-y-6">
       {/* Breadcrumb */}
-      <nav aria-label="مسار التنقل" className="flex items-center gap-2 text-xs text-slate-400">
+      <nav aria-label="مسار التنقل" className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
         <button
           type="button"
           onClick={() => onNavigate('/')}
-          className="cursor-pointer hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] rounded"
+          className="cursor-pointer hover:text-[var(--ink)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded"
         >
           الرئيسية
         </button>
         <span aria-hidden="true">/</span>
-        <span className="font-semibold text-cyan-300">الثغرات</span>
+        <span className="font-semibold text-[var(--link-and-active)]">الثغرات</span>
       </nav>
 
-      {/* Section Header with Fade+Rise & CSS Gradient Parallax */}
+      {/* Section Header */}
       <header
         ref={headerRef}
-        className={`relative overflow-hidden rounded-2xl border border-sky-400/15 bg-gradient-to-br from-[#0F172A] via-[#0D1324] to-[#080C17] p-6 sm:p-8 transition-[transform,opacity] duration-500 ease-out motion-reduce:transform-none motion-reduce:transition-none ${
+        className={`relative overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--brand-dark)] p-6 sm:p-8 text-[var(--on-dark)] transition-[transform,opacity] duration-500 ease-out motion-reduce:transform-none motion-reduce:transition-none ${
           headerVisible ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
         }`}
       >
-        <div
-          ref={heroVisualRef}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#2F6BFF]/15 via-transparent to-[#22D3EE]/10 will-change-transform motion-reduce:transform-none"
-        />
+        <div ref={heroVisualRef} aria-hidden="true" className="hidden" />
 
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl space-y-2">
-            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            <h1 className="text-3xl font-extrabold tracking-tight text-[var(--on-dark)] sm:text-4xl">
               الثغرات
             </h1>
-            <p className="text-sm leading-7 text-slate-300 sm:text-base">
+            <p className="text-sm leading-7 text-[var(--on-dark-muted)] sm:text-base">
               مكتبة فيديوهات مشروحة للثغرات وحماية الأجهزة — شاهد الشروحات الرسمية داخل الصفحة مباشرة مع البحث والفلترة الفورية.
             </p>
           </div>
@@ -1423,13 +1419,13 @@ export function VulnerabilitiesPage({
             ref={statsRef}
             className="shrink-0 text-right sm:text-left"
           >
-            <span className="block text-xs text-slate-400">
+            <span className="block text-xs text-[var(--on-dark-muted)]">
               إجمالي المكتبة
             </span>
-            <span className="font-mono text-2xl font-extrabold tabular-nums text-cyan-300">
+            <span className="font-mono text-2xl font-extrabold tabular-nums text-[var(--accent)]">
               {animatedTotal.toLocaleString('en-US')}
             </span>
-            <span className="mr-1.5 text-xs font-semibold text-slate-300">
+            <span className="mr-1.5 text-xs font-semibold text-[var(--on-dark-muted)]">
               فيديو
             </span>
           </div>
@@ -1437,17 +1433,17 @@ export function VulnerabilitiesPage({
       </header>
 
       {/* Sticky Mobile Search Bar + Single Clear All Button */}
-      <section className="sticky top-16 z-30 -mx-4 border-y border-sky-400/10 bg-[#0A0E1A]/95 px-4 py-2.5 backdrop-blur-md md:static md:mx-0 md:rounded-2xl md:border md:border-[#1e293b] md:bg-[#0D1324]/85 md:p-4">
+      <section className="sticky top-[68px] z-30 -mx-4 border-y border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 md:static md:mx-0 md:rounded-2xl md:border md:p-4 shadow-[var(--shadow)]">
         <div className="relative flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
             <input
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="ابحث باسم الجهاز أو الماركة أو نوع الثغرة"
               aria-label="ابحث باسم الجهاز أو الماركة أو نوع الثغرة"
-              className="min-h-[44px] w-full rounded-xl border border-[#1e293b] bg-[#0A0E1A]/90 py-2.5 pr-10 pl-4 text-sm text-white placeholder:text-slate-400 focus:border-[#22D3EE] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] py-2.5 pr-10 pl-4 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
             />
           </div>
 
@@ -1455,7 +1451,7 @@ export function VulnerabilitiesPage({
             <button
               type="button"
               onClick={clearAll}
-              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1e293b] bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 transition-colors hover:border-cyan-400/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>مسح الكل</span>
@@ -1468,7 +1464,7 @@ export function VulnerabilitiesPage({
       {filterGroupsWithCounts.some((g) => !g.hidden) && (
         <section
           aria-label="فلاتر البحث"
-          className="space-y-2.5 rounded-2xl border border-[#1e293b] bg-[#0D1324]/70 p-4"
+          className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
         >
           {filterGroupsWithCounts.map((group) => {
             if (group.hidden) return null;
@@ -1477,7 +1473,7 @@ export function VulnerabilitiesPage({
                 key={group.key}
                 className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3"
               >
-                <span className="shrink-0 text-xs font-bold text-slate-400 sm:w-16">
+                <span className="shrink-0 text-xs font-bold text-[var(--text-muted)] sm:w-16">
                   {group.label}:
                 </span>
                 <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -1487,10 +1483,10 @@ export function VulnerabilitiesPage({
                       type="button"
                       aria-pressed={opt.active}
                       onClick={() => toggleChip(group.key, opt.value)}
-                      className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] ${
+                      className={`inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
                         opt.active
-                          ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-100'
-                          : 'border-[#1e293b] bg-[#0A0E1A]/80 text-slate-300 hover:border-slate-600 hover:text-white'
+                          ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
+                          : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
                       }`}
                     >
                       <span>{opt.value}</span>
@@ -1506,16 +1502,16 @@ export function VulnerabilitiesPage({
       {/* Legal & Educational Notice (Collapsible on mobile, expanded on desktop) */}
       <section
         aria-label="تنبيه تعليمي وقانوني"
-        className="rounded-2xl border border-sky-400/15 bg-[#0D1324]/75 px-4 py-3 text-xs leading-6 text-slate-300 sm:text-sm"
+        className="rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-xs leading-6 text-[var(--text-muted)] sm:text-sm"
       >
         <button
           type="button"
           onClick={() => setNoticeOpen((prev) => !prev)}
           aria-expanded={noticeOpen}
-          className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 text-right font-semibold text-cyan-200 md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] rounded-lg"
+          className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-2 text-right font-semibold text-[var(--ink)] md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-lg"
         >
           <span className="inline-flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-cyan-400" />
+            <ShieldCheck className="h-4 w-4 shrink-0 text-[var(--link-and-active)]" />
             <span>إطار تعليمي وقانوني للمحتوى</span>
           </span>
           <ChevronDown
@@ -1530,24 +1526,24 @@ export function VulnerabilitiesPage({
             noticeOpen ? 'mt-2 block' : 'hidden'
           } md:flex md:items-center md:gap-2.5 md:mt-0`}
         >
-          <ShieldCheck className="hidden h-4 w-4 shrink-0 text-cyan-400 md:inline" />
+          <ShieldCheck className="hidden h-4 w-4 shrink-0 text-[var(--link-and-active)] md:inline" />
           <span>{LEGAL_NOTICE_TEXT}</span>
         </p>
       </section>
 
       {/* Results Count + Sort Select */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-        <p className="text-xs font-medium text-slate-300 sm:text-sm tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--divider)] pb-3">
+        <p className="text-xs font-medium text-[var(--text-muted)] sm:text-sm tabular-nums">
           عدد النتائج:{' '}
-          <span className="font-mono font-extrabold text-white">
+          <span className="font-mono font-extrabold text-[var(--link-and-active)]">
             {totalResults.toLocaleString('en-US')}
           </span>{' '}
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-[var(--text-muted)]">
             (إجمالي المكتبة: {libraryTotal.toLocaleString('en-US')})
           </span>
         </p>
 
-        <label className="inline-flex items-center gap-2 text-xs text-slate-400">
+        <label className="inline-flex items-center gap-2 text-xs text-[var(--text-muted)]">
           <span>الترتيب:</span>
           <select
             value={sortBy}
@@ -1556,7 +1552,7 @@ export function VulnerabilitiesPage({
               setPage(1);
             }}
             aria-label="ترتيب الفيديوهات"
-            className="min-h-[44px] rounded-xl border border-[#1e293b] bg-[#0D1324] px-3 py-2 text-xs font-semibold text-white focus:border-[#22D3EE] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+            className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
           >
             {SORT_LABELS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -1574,17 +1570,17 @@ export function VulnerabilitiesPage({
             {Array.from({ length: 8 }).map((_, idx) => (
               <div
                 key={idx}
-                className="h-56 animate-pulse rounded-2xl border border-[#1e293b] bg-[#0D1324]/85"
+                className="h-56 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
               />
             ))}
           </div>
         ) : orderedFilteredList.length === 0 ? (
-          <div className="rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-8 text-center space-y-5 sm:p-12">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center space-y-5 sm:p-12">
             <div className="space-y-2">
-              <p className="text-lg font-extrabold text-white sm:text-xl">
+              <p className="text-lg font-extrabold text-[var(--ink)] sm:text-xl">
                 مفيش نتائج مطابقة
               </p>
-              <p className="text-sm text-slate-400">
+              <p className="text-sm text-[var(--text-muted)]">
                 {libraryTotal === 0
                   ? 'المكتبة بانتظار نشر الفيديوهات قريباً، ويمكنك تجربة البحث السريع أو مسح الفلتر.'
                   : 'جرّب تغيير كلمات البحث أو اختيار إحدى الماركات المقترحة بالأسفل.'}
@@ -1601,7 +1597,7 @@ export function VulnerabilitiesPage({
                     setDebouncedSearch(brand);
                     setPage(1);
                   }}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-sky-400/25 bg-[#0A0E1A] px-4 py-2 text-xs font-bold text-cyan-200 transition-colors hover:border-cyan-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--link-and-active)] transition-colors hover:border-[var(--brand)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                 >
                   {brand}
                 </button>
@@ -1610,7 +1606,7 @@ export function VulnerabilitiesPage({
               <button
                 type="button"
                 onClick={clearAll}
-                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#2F6BFF] px-5 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#2459DF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] transition-colors hover:bg-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
               >
                 <RotateCcw className="h-4 w-4" />
                 <span>يمسح الفلتر</span>
@@ -1639,8 +1635,8 @@ export function VulnerabilitiesPage({
 
             {shortVideos.length > 0 && (
               <section aria-label="شورتس" className="space-y-4">
-                <div className="flex items-center justify-between border-t border-slate-800/80 pt-6">
-                  <h2 className="text-lg font-extrabold text-white sm:text-xl">
+                <div className="flex items-center justify-between border-t border-[var(--divider)] pt-6">
+                  <h2 className="text-lg font-extrabold text-[var(--ink)] sm:text-xl">
                     شورتس
                   </h2>
                 </div>
@@ -1668,13 +1664,13 @@ export function VulnerabilitiesPage({
                   type="button"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                 >
                   <ChevronRight className="h-4 w-4" />
                   <span>السابق</span>
                 </button>
 
-                <span className="px-3 font-mono text-xs font-bold tabular-nums text-cyan-300">
+                <span className="px-3 font-mono text-xs font-bold tabular-nums text-[var(--link-and-active)]">
                   {page} / {totalPages}
                 </span>
 
@@ -1682,7 +1678,7 @@ export function VulnerabilitiesPage({
                   type="button"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                 >
                   <span>التالي</span>
                   <ChevronLeft className="h-4 w-4" />
@@ -1702,17 +1698,17 @@ export function VulnerabilitiesPage({
           onClick={(e) => {
             if (e.target === e.currentTarget) closeModal();
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-0 backdrop-blur-md sm:p-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-0 sm:p-6"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full flex-col justify-between bg-[#0A0E1A] sm:h-auto sm:max-h-[92vh] sm:max-w-4xl sm:overflow-hidden sm:rounded-2xl sm:border sm:border-sky-400/20"
+            className="flex h-full w-full flex-col justify-between bg-[var(--surface)] sm:h-auto sm:max-h-[92vh] sm:max-w-4xl sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[var(--border)] shadow-[var(--shadow)]"
           >
             {/* Modal Top Bar */}
-            <div className="flex items-center justify-between gap-3 border-b border-slate-800/80 px-4 py-3 sm:px-5">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--divider)] px-4 py-3 sm:px-5">
               <h2
                 dir="auto"
-                className="line-clamp-2 flex-1 text-right text-sm font-bold text-white sm:text-base"
+                className="line-clamp-2 flex-1 text-right text-sm font-bold text-[var(--ink)] sm:text-base"
               >
                 {activeVideo.t}
               </h2>
@@ -1721,7 +1717,7 @@ export function VulnerabilitiesPage({
                 type="button"
                 onClick={closeModal}
                 aria-label="إغلاق مشغل الفيديو"
-                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 transition-colors hover:border-cyan-400 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--ink)] transition-colors hover:border-[var(--brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1759,14 +1755,14 @@ export function VulnerabilitiesPage({
             </div>
 
             {/* Modal Bottom Controls: Previous/Next + Fallback YouTube Link */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 px-4 py-3 sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--divider)] px-4 py-3 sm:px-5">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   disabled={orderedFilteredList.length <= 1 || activeVideoIndex === -1}
                   onClick={() => navigateModalStep(-1)}
                   aria-label="الفيديو السابق"
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 transition-colors hover:border-cyan-400/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                 >
                   <ChevronRight className="h-4 w-4" />
                   <span>السابق</span>
@@ -1776,7 +1772,7 @@ export function VulnerabilitiesPage({
                   disabled={orderedFilteredList.length <= 1 || activeVideoIndex === -1}
                   onClick={() => navigateModalStep(1)}
                   aria-label="الفيديو التالي"
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[#1e293b] bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 transition-colors hover:border-cyan-400/50 hover:text-white disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                 >
                   <span>التالي</span>
                   <ChevronLeft className="h-4 w-4" />
@@ -1789,7 +1785,7 @@ export function VulnerabilitiesPage({
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-cyan-300 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--link-and-active)] transition-colors hover:text-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
               >
                 <span>فتح على يوتيوب</span>
                 <ExternalLink className="h-3.5 w-3.5" />

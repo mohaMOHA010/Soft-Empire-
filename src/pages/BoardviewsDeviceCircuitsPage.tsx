@@ -102,7 +102,7 @@ export function BoardviewsDeviceCircuitsPage({
   if (loading) {
     return (
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
-        <div className="h-6 w-72 rounded-lg bg-white/[0.06]" />
+        <div className="h-6 w-72 rounded-lg bg-[var(--surface-muted)]" />
         <SkeletonCard className="h-36" />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -135,15 +135,10 @@ export function BoardviewsDeviceCircuitsPage({
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0E1A]">
+    <div className="min-h-screen bg-[var(--bg)]">
       {/* Top Breadcrumb + Device Summary Hero */}
-      <section className="relative overflow-hidden border-b border-white/[0.06] py-8 sm:py-10">
+      <section className="relative overflow-hidden border-b border-[var(--divider)] py-8 sm:py-10">
         <CircuitBackdrop />
-        <div
-          className="pointer-events-none absolute -top-24 right-1/4 h-72 w-72 rounded-full opacity-20 blur-[120px]"
-          style={{ backgroundColor: brand.accentColor || '#2F6BFF' }}
-          aria-hidden="true"
-        />
 
         <div className="relative mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -164,9 +159,9 @@ export function BoardviewsDeviceCircuitsPage({
             <button
               type="button"
               onClick={() => onNavigate(`/boardviews/${brand.slug}/${model.slug}`)}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 self-start rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-xs font-bold text-slate-200 transition hover:border-[#2F6BFF]/50 hover:text-white sm:self-auto"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 self-start rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-bold text-[var(--ink)] transition hover:border-[var(--brand)] hover:text-[var(--link-and-active)] sm:self-auto"
             >
-              <ArrowRight className="h-4 w-4 text-[#22D3EE]" />
+              <ArrowRight className="h-4 w-4 text-[var(--link-and-active)]" />
               <span>رجوع لصفحة الموديل</span>
             </button>
           </div>
@@ -184,7 +179,7 @@ export function BoardviewsDeviceCircuitsPage({
                     <BoardAccessBadge level={board.accessLevel} />
                     <span
                       dir="ltr"
-                      className="rounded-lg border border-white/[0.08] bg-[#0B1120] px-2.5 py-1 font-mono text-xs font-bold text-[#22D3EE]"
+                      className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--link-and-active)]"
                     >
                       {board.boardVersion}
                     </span>
@@ -192,35 +187,35 @@ export function BoardviewsDeviceCircuitsPage({
 
                   <div>
                     <h1
-                      className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl"
+                      className="text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-3xl"
                       dir="ltr"
                     >
                       {model.displayName}{' '}
-                      <span className="text-lg font-mono text-slate-400">
+                      <span className="text-lg font-mono text-[var(--text-muted)]">
                         ({model.modelNumber})
                       </span>
                     </h1>
-                    <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
+                    <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
                       اختر الدائرة الوظيفية للانتقال مباشرة إلى أقسامها والمكونات المرتبطة بها على اللوحة، أو افتح البوردة بالكامل.
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-6 pt-1 text-xs text-slate-400">
+                  <div className="flex flex-wrap items-center gap-6 pt-1 text-xs text-[var(--text-muted)]">
                     <div>
                       المعالج:{' '}
-                      <span className="font-mono font-bold text-slate-200" dir="ltr">
+                      <span className="font-mono font-bold text-[var(--ink)]" dir="ltr">
                         {model.chipset}
                       </span>
                     </div>
                     <div>
                       الدوائر الجاهزة:{' '}
-                      <span className="font-mono font-bold tabular-nums text-[#22D3EE]">
+                      <span className="font-mono font-bold tabular-nums text-[var(--link-and-active)]">
                         {activeCircuitsCount} / {circuits.length}
                       </span>
                     </div>
                     <div>
                       إجمالي العناصر الموثّقة:{' '}
-                      <span className="font-mono font-bold tabular-nums text-white">
+                      <span className="font-mono font-bold tabular-nums text-[var(--ink)]">
                         {totalComponentsCount}
                       </span>
                     </div>
@@ -231,12 +226,12 @@ export function BoardviewsDeviceCircuitsPage({
                   <button
                     type="button"
                     onClick={() => onNavigate(`/boardviews/viewer/${board.id}`)}
-                    className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-2xl bg-[#2F6BFF] px-6 py-3 text-sm font-extrabold text-white shadow-[0_12px_32px_-8px_rgba(47,107,255,0.8)] transition hover:bg-[#2558DB]"
+                    className="inline-flex min-h-[48px] items-center justify-center gap-2.5 rounded-2xl bg-[var(--brand)] px-6 py-3 text-sm font-extrabold text-[var(--on-dark)] dark:text-[#07100E] transition hover:bg-[var(--brand-hover)]"
                   >
                     <Maximize2 className="h-4 w-4" />
                     <span>عرض الجهاز بالكامل</span>
                   </button>
-                  <p className="text-center text-[11px] text-slate-400 lg:text-left">
+                  <p className="text-center text-[11px] text-[var(--text-muted)] lg:text-left">
                     فتح اللوحة الكاملة في العارض التفاعلي بدون تصفية لقسم محدد
                   </p>
                 </div>
@@ -265,7 +260,7 @@ export function BoardviewsDeviceCircuitsPage({
                   type="button"
                   disabled={!isAvailable}
                   onClick={() => handleOpenCircuit(circuit)}
-                  className={`group block h-full w-full text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] rounded-[20px] ${
+                  className={`group block h-full w-full text-right focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-[20px] ${
                     isAvailable ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'
                   }`}
                 >
@@ -274,8 +269,8 @@ export function BoardviewsDeviceCircuitsPage({
                     padding="md"
                     className={`flex h-full flex-col justify-between gap-4 transition ${
                       isAvailable
-                        ? 'border-white/[0.1] hover:border-[#22D3EE]/50'
-                        : 'border-white/[0.05] bg-[#0B1020]/50'
+                        ? 'border-[var(--border)] hover:border-[var(--brand)]'
+                        : 'border-[var(--divider)] opacity-80'
                     }`}
                   >
                     <div className="space-y-4">
@@ -283,30 +278,30 @@ export function BoardviewsDeviceCircuitsPage({
                         <div
                           className={`flex h-12 w-12 items-center justify-center rounded-2xl border transition ${
                             isAvailable
-                              ? 'border-[#22D3EE]/35 bg-[#2F6BFF]/15 text-[#22D3EE] group-hover:bg-[#2F6BFF]/25 group-hover:text-white'
-                              : 'border-white/[0.08] bg-white/[0.03] text-slate-500'
+                              ? 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--link-and-active)] group-hover:bg-[var(--brand)] group-hover:text-[var(--on-dark)] dark:group-hover:text-[#07100E]'
+                              : 'border-[var(--divider)] bg-[var(--bg)] text-[var(--text-faint)]'
                           }`}
                         >
                           <IconComp className="h-6 w-6" />
                         </div>
 
                         {isAvailable ? (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--success-border)] bg-[var(--success-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--success)]">
                             متاح · {circuit.sectionsCount} أقسام
                           </span>
                         ) : (
-                          <span className="inline-flex items-center rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold text-slate-400">
+                          <span className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text-muted)]">
                             قريبًا
                           </span>
                         )}
                       </div>
 
                       <div>
-                        <h2 className="text-lg font-extrabold text-white">
+                        <h2 className="text-lg font-extrabold text-[var(--ink)]">
                           {circuit.nameAr}
                         </h2>
                         <p
-                          className="mt-0.5 font-mono text-xs text-slate-400"
+                          className="mt-0.5 font-mono text-xs text-[var(--text-muted)]"
                           dir="ltr"
                         >
                           {circuit.nameEn}
@@ -314,12 +309,12 @@ export function BoardviewsDeviceCircuitsPage({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-white/[0.06] pt-3 text-xs">
-                      <span className="text-slate-400">
+                    <div className="flex items-center justify-between border-t border-[var(--divider)] pt-3 text-xs">
+                      <span className="text-[var(--text-muted)]">
                         المكونات المربوطة:{' '}
                         <strong
                           className={`font-mono tabular-nums ${
-                            isAvailable ? 'text-white' : 'text-slate-500'
+                            isAvailable ? 'text-[var(--ink)]' : 'text-[var(--text-muted)]'
                           }`}
                         >
                           {circuit.componentsCount}
@@ -327,12 +322,12 @@ export function BoardviewsDeviceCircuitsPage({
                       </span>
 
                       {isAvailable ? (
-                        <span className="inline-flex items-center gap-1 font-bold text-[#22D3EE] transition group-hover:-translate-x-0.5">
+                        <span className="inline-flex items-center gap-1 font-bold text-[var(--link-and-active)] transition group-hover:-translate-x-0.5">
                           <span>استعراض الأقسام</span>
                           <ArrowLeft className="h-3.5 w-3.5" />
                         </span>
                       ) : (
-                        <span className="text-slate-500">قيد التوثيق</span>
+                        <span className="text-[var(--text-muted)]">قيد التوثيق</span>
                       )}
                     </div>
                   </GlassCard>

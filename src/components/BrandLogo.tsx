@@ -9,40 +9,57 @@ export function BrandLogo({
   size = 'navbar',
   align = 'start',
 }: BrandLogoProps) {
+  const boxSizeClass =
+    size === 'footer'
+      ? 'h-11 w-11 text-base'
+      : size === 'hero'
+        ? 'h-12 w-12 text-lg'
+        : 'h-10 w-10 text-sm';
+
   const titleSizeClass =
     size === 'footer'
-      ? 'text-xl sm:text-2xl'
+      ? 'text-lg sm:text-xl'
       : size === 'hero'
-        ? 'text-2xl sm:text-3xl'
-        : 'text-lg sm:text-xl';
+        ? 'text-xl sm:text-2xl'
+        : 'text-[15px] sm:text-lg';
 
   const subtitleSizeClass =
     size === 'footer'
-      ? 'text-xs sm:text-[13px]'
+      ? 'text-xs'
       : size === 'hero'
         ? 'text-xs sm:text-sm'
         : 'text-[10.5px] sm:text-[11px]';
 
   return (
     <span
-      className={`inline-flex flex-col leading-none select-none ${
-        align === 'center' ? 'items-center text-center' : 'items-start text-right'
+      className={`inline-flex items-center gap-2.5 select-none ${
+        align === 'center' ? 'justify-center' : 'justify-start'
       }`}
     >
       <span
         dir="ltr"
-        style={{ fontFamily: '"Space Grotesk", "Cairo", sans-serif' }}
-        className={`${titleSizeClass} font-bold tracking-tight bg-gradient-to-r from-[#FFFFFF] via-[#60A5FA] to-[#22D3EE] bg-clip-text text-transparent drop-shadow-[0_0_14px_rgba(47,107,255,0.55)]`}
+        className={`inline-flex shrink-0 items-center justify-center rounded-[12px] border border-[var(--border)] bg-[var(--brand-dark)] font-extrabold tracking-tight text-[var(--accent)] ${boxSizeClass}`}
       >
-        Soft Empire
+        SE
       </span>
       <span
-        style={{ fontFamily: '"Tajawal", "Cairo", sans-serif' }}
-        className={`${
-          responsiveCompact ? 'hidden sm:block' : 'block'
-        } mt-1 ${subtitleSizeClass} font-bold tracking-normal bg-gradient-to-l from-[#93C5FD] to-[#22D3EE] bg-clip-text text-transparent drop-shadow-[0_0_10px_rgba(34,211,238,0.35)]`}
+        className={`inline-flex flex-col leading-none ${
+          align === 'center' ? 'items-center text-center' : 'items-start text-right'
+        }`}
       >
-        إمبراطورية السوفت
+        <span
+          dir="ltr"
+          className={`${titleSizeClass} font-extrabold tracking-tight text-[var(--ink)]`}
+        >
+          Soft Empire
+        </span>
+        <span
+          className={`${
+            responsiveCompact ? 'block' : 'block'
+          } mt-1 ${subtitleSizeClass} font-semibold tracking-normal text-[var(--text-muted)]`}
+        >
+          إمبراطورية السوفت
+        </span>
       </span>
     </span>
   );

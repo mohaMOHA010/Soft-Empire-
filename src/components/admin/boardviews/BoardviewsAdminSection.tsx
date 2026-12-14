@@ -519,7 +519,7 @@ export function BoardviewsAdminSection({
 
   if (loading || !data) {
     return (
-      <div className="glass-card rounded-3xl p-8 text-center text-sm text-slate-300 animate-pulse">
+      <div className="glass-card rounded-3xl p-8 text-center text-sm text-[var(--text-muted)] animate-pulse">
         جاري تحميل وحدة إدارة مخططات الهواتف...
       </div>
     );
@@ -533,7 +533,7 @@ export function BoardviewsAdminSection({
   return (
     <div className="space-y-6">
       {/* Boardviews Admin Sub-navigation */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.08] bg-[#0B1020]/80 p-2 backdrop-blur-xl">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[var(--shadow)]">
         {(
           [
             { id: 'dashboard', label: 'لوحة الإحصائيات', icon: BarChart3 },
@@ -550,10 +550,10 @@ export function BoardviewsAdminSection({
               key={item.id}
               type="button"
               onClick={() => setSubTab(item.id)}
-              className={`cursor-pointer inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+              className={`cursor-pointer inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
                 subTab === item.id
-                  ? 'bg-[#2F6BFF] text-white shadow-[0_0_18px_-4px_rgba(47,107,255,0.85)]'
-                  : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
+                  ? 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+                  : 'text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -568,25 +568,25 @@ export function BoardviewsAdminSection({
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
             <KpiCard
-              icon={<Smartphone className="h-5 w-5 text-[#22D3EE]" />}
+              icon={<Smartphone className="h-5 w-5 text-[var(--link-and-active)]" />}
               label="الموديلات المنشورة / المسودات"
               value={`${data.dashboard.totals.publishedModelsCount} / ${data.dashboard.totals.draftModelsCount}`}
               hint={`${data.dashboard.totals.brandsCount} ماركة نشطة`}
             />
             <KpiCard
-              icon={<Layers className="h-5 w-5 text-[#2F6BFF]" />}
+              icon={<Layers className="h-5 w-5 text-[var(--brand)]" />}
               label="المخططات المنشورة / المسودات"
               value={`${data.dashboard.totals.publishedBoardsCount} / ${data.dashboard.totals.draftBoardsCount}`}
               hint={`إجمالي ${data.dashboard.totals.boardsCount} نسخة`}
             />
             <KpiCard
-              icon={<Eye className="h-5 w-5 text-emerald-400" />}
+              icon={<Eye className="h-5 w-5 text-[var(--success)]" />}
               label="إجمالي المشاهدات المسجلة"
               value={data.dashboard.totals.totalViews.toLocaleString('en-US')}
               hint="مراقبة التفاعل اليومي"
             />
             <KpiCard
-              icon={<Users className="h-5 w-5 text-violet-400" />}
+              icon={<Users className="h-5 w-5 text-[var(--warning)]" />}
               label="المستخدمون الجدد (30 يوم)"
               value={data.dashboard.totals.newUsersLast30Days.toLocaleString('en-US')}
               hint={`إجمالي الحسابات: ${data.dashboard.totals.totalUsers}`}
@@ -598,14 +598,14 @@ export function BoardviewsAdminSection({
             <div className="lg:col-span-7 glass-card rounded-2xl p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-extrabold text-white">
+                  <h3 className="text-base font-extrabold text-[var(--ink)]">
                     المشاهدات اليومية (آخر 14 يومًا)
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-[var(--text-muted)]">
                     متابعة معدل فتح المخططات من سجل المشاهدات الفعلي
                   </p>
                 </div>
-                <Activity className="h-5 w-5 text-[#22D3EE]" />
+                <Activity className="h-5 w-5 text-[var(--link-and-active)]" />
               </div>
 
               <div className="flex h-48 items-end gap-2 pt-4" dir="ltr">
@@ -617,14 +617,14 @@ export function BoardviewsAdminSection({
                       className="group flex flex-1 flex-col items-center gap-1.5 h-full justify-end"
                       title={`${day.date}: ${day.views} مشاهدة`}
                     >
-                      <span className="font-mono text-[10px] text-cyan-300 opacity-75 group-hover:opacity-100">
+                      <span className="font-mono text-[10px] text-[var(--link-and-active)] opacity-80 group-hover:opacity-100">
                         {day.views}
                       </span>
                       <div
-                        className="w-full max-w-[26px] rounded-t-lg bg-gradient-to-t from-[#2F6BFF] to-[#22D3EE] transition-all group-hover:brightness-125"
+                        className="w-full max-w-[26px] rounded-t-lg bg-[var(--brand)] transition-colors group-hover:bg-[var(--brand-hover)]"
                         style={{ height: `${pct}%` }}
                       />
-                      <span className="font-mono text-[9px] text-slate-400">
+                      <span className="font-mono text-[9px] text-[var(--text-faint)]">
                         {day.label}
                       </span>
                     </div>
@@ -634,32 +634,32 @@ export function BoardviewsAdminSection({
             </div>
 
             <div className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4">
-              <h3 className="text-base font-extrabold text-white">
+              <h3 className="text-base font-extrabold text-[var(--ink)]">
                 أحدث المخططات المرفوعة والمحدثة
               </h3>
               <div className="space-y-2.5 max-h-60 overflow-y-auto">
                 {data.dashboard.recentUploads.map((item) => (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-xs"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-white truncate" dir="ltr">
+                      <div className="font-bold text-[var(--ink)] truncate" dir="ltr">
                         {item.brandNameEn} · {item.modelName}
                       </div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-[11px] text-[var(--text-muted)]">
                         {item.boardVersion} ·{' '}
-                        <span className="font-mono text-cyan-300 uppercase">
+                        <span className="font-mono text-[var(--link-and-active)] uppercase font-bold">
                           {item.sourceFormat}
                         </span>
                         {item.componentsCount > 0 && ` · ${item.componentsCount} مكوّن`}
                       </div>
                     </div>
                     <span
-                      className={`shrink-0 rounded-lg px-2 py-0.5 text-[10px] font-bold ${
+                      className={`shrink-0 rounded-lg border px-2 py-0.5 text-[10px] font-bold ${
                         item.isPublished && item.status !== 'draft'
-                          ? 'bg-emerald-500/20 text-emerald-300'
-                          : 'bg-amber-500/20 text-amber-300'
+                          ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success)]'
+                          : 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]'
                       }`}
                     >
                       {item.isPublished && item.status !== 'draft' ? 'منشور' : 'مسودة'}
@@ -673,36 +673,36 @@ export function BoardviewsAdminSection({
           {/* Most Viewed Models + New Users */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="lg:col-span-7 glass-card rounded-2xl p-6 space-y-4">
-              <h3 className="text-base font-extrabold text-white">
+              <h3 className="text-base font-extrabold text-[var(--ink)]">
                 الموديلات الأكثر مشاهدة
               </h3>
               <div className="space-y-2">
                 {data.dashboard.mostViewedModels.map((m, idx) => (
                   <div
                     key={m.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#2F6BFF]/20 font-mono font-bold text-[#22D3EE]">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-[var(--info-border)] bg-[var(--surface)] font-mono font-bold text-[var(--link-and-active)]">
                         {idx + 1}
                       </span>
                       <div className="min-w-0">
-                        <div className="font-bold text-white truncate" dir="ltr">
+                        <div className="font-bold text-[var(--ink)] truncate" dir="ltr">
                           {m.brandNameEn} {m.name}
                         </div>
-                        <div className="text-[11px] text-slate-400">
+                        <div className="text-[11px] text-[var(--text-muted)]">
                           {m.series} · {m.year} · {m.chipset}
                         </div>
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono font-bold text-emerald-300">
+                      <span className="font-mono font-bold text-[var(--success)]">
                         {m.viewsCount} مشاهدة
                       </span>
                       <button
                         type="button"
                         onClick={() => onNavigate(`/boardviews/${m.brandSlug}/${m.slug}`)}
-                        className="rounded-lg border border-white/10 p-1.5 text-slate-300 hover:text-white"
+                        className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]"
                         title="عرض صفحة الموديل"
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
@@ -714,24 +714,24 @@ export function BoardviewsAdminSection({
             </div>
 
             <div className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4">
-              <h3 className="text-base font-extrabold text-white">
+              <h3 className="text-base font-extrabold text-[var(--ink)]">
                 أحدث المستخدمين المسجلين
               </h3>
               <div className="space-y-2 max-h-72 overflow-y-auto">
                 {data.dashboard.newUsers.map((u) => (
                   <div
                     key={u.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.06] bg-white/[0.02] px-3 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-xs"
                   >
                     <div className="min-w-0">
-                      <div className="font-bold text-white truncate">
+                      <div className="font-bold text-[var(--ink)] truncate">
                         {u.displayName || u.email.split('@')[0]}
                       </div>
-                      <div className="font-mono text-[11px] text-slate-400 truncate" dir="ltr">
+                      <div className="font-mono text-[11px] text-[var(--text-muted)] truncate" dir="ltr">
                         {u.email}
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-cyan-300">
+                    <span className="shrink-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--link-and-active)]">
                       {u.role}
                     </span>
                   </div>
@@ -749,7 +749,7 @@ export function BoardviewsAdminSection({
             onSubmit={handleSaveBrand}
             className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
           >
-            <h3 className="text-base font-extrabold text-white">
+            <h3 className="text-base font-extrabold text-[var(--ink)]">
               {editingBrandId ? 'تعديل ماركة المخططات' : 'إضافة ماركة جديدة'}
             </h3>
 
@@ -761,7 +761,7 @@ export function BoardviewsAdminSection({
                 value={brandForm.slug}
                 onChange={(e) => setBrandForm((p) => ({ ...p, slug: e.target.value }))}
                 placeholder="Slug (e.g. oneplus)"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2.5 text-sm font-mono text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             )}
 
@@ -773,7 +773,7 @@ export function BoardviewsAdminSection({
                 value={brandForm.nameEn}
                 onChange={(e) => setBrandForm((p) => ({ ...p, nameEn: e.target.value }))}
                 placeholder="English Name"
-                className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2.5 text-sm text-white"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
               <input
                 type="text"
@@ -781,24 +781,24 @@ export function BoardviewsAdminSection({
                 value={brandForm.nameAr}
                 onChange={(e) => setBrandForm((p) => ({ ...p, nameAr: e.target.value }))}
                 placeholder="الاسم بالعربية"
-                className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2.5 text-sm text-white"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-[11px] text-slate-400">ترتيب العرض</label>
+                <label className="mb-1 block text-[11px] text-[var(--text-muted)]">ترتيب العرض</label>
                 <input
                   type="number"
                   value={brandForm.sortOrder}
                   onChange={(e) =>
                     setBrandForm((p) => ({ ...p, sortOrder: Number(e.target.value) }))
                   }
-                  className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2 text-sm font-mono text-white"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] text-slate-400">لون التوهج</label>
+                <label className="mb-1 block text-[11px] text-[var(--text-muted)]">لون التمييز</label>
                 <input
                   type="text"
                   dir="ltr"
@@ -806,16 +806,16 @@ export function BoardviewsAdminSection({
                   onChange={(e) =>
                     setBrandForm((p) => ({ ...p, accentColor: e.target.value }))
                   }
-                  className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2 text-sm font-mono text-white"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
             </div>
 
             {/* Logo Upload + URL */}
-            <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+            <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-300">شعار الماركة</span>
-                <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-bold text-cyan-300">
+                <span className="text-xs font-bold text-[var(--ink)]">شعار الماركة</span>
+                <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--info)]">
                   <ImagePlus className="h-3.5 w-3.5" />
                   <span>رفع صورة شعار</span>
                   <input
@@ -841,7 +841,7 @@ export function BoardviewsAdminSection({
                 value={brandForm.logoUrl}
                 onChange={(e) => setBrandForm((p) => ({ ...p, logoUrl: e.target.value }))}
                 placeholder="/api/boardviews/assets/brand/samsung.svg"
-                className="w-full rounded-lg border border-white/10 bg-[#0A0E1A] px-3 py-2 text-xs font-mono text-white"
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
 
@@ -850,13 +850,13 @@ export function BoardviewsAdminSection({
               value={brandForm.tagline}
               onChange={(e) => setBrandForm((p) => ({ ...p, tagline: e.target.value }))}
               placeholder="وصف مختصر للماركة"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
 
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="cursor-pointer flex-1 rounded-xl bg-[#2F6BFF] py-2.5 text-xs font-extrabold text-white"
+                className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] py-2.5 text-xs font-extrabold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
                 {editingBrandId ? 'حفظ التعديلات' : 'إضافة الماركة'}
               </button>
@@ -864,7 +864,7 @@ export function BoardviewsAdminSection({
                 <button
                   type="button"
                   onClick={() => setEditingBrandId(null)}
-                  className="cursor-pointer rounded-xl border border-slate-700 px-4 py-2.5 text-xs text-slate-300"
+                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
                 >
                   إلغاء
                 </button>
@@ -879,19 +879,21 @@ export function BoardviewsAdminSection({
                 className="glass-card rounded-2xl p-4 flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <img
-                    src={resolveApiUrl(
-                      b.logoUrl || `/api/boardviews/assets/brand/${b.slug}.svg`
-                    )}
-                    alt={b.nameEn}
-                    className="h-11 w-11 rounded-xl border border-white/10 object-cover bg-[#05070E]"
-                  />
+                  <div className="se-logo-frame h-11 w-11 shrink-0 flex items-center justify-center overflow-hidden">
+                    <img
+                      src={resolveApiUrl(
+                        b.logoUrl || `/api/boardviews/assets/brand/${b.slug}.svg`
+                      )}
+                      alt={b.nameEn}
+                      className="h-full w-full object-contain"
+                    />
+                  </div>
                   <div className="min-w-0">
-                    <div className="font-extrabold text-white truncate">
+                    <div className="font-extrabold text-[var(--ink)] truncate">
                       {b.nameEn || b.name} ({b.nameAr})
                     </div>
-                    <div className="text-xs text-slate-400">
-                      ترتيب: <span className="font-mono text-cyan-300">{b.sortOrder}</span> ·{' '}
+                    <div className="text-xs text-[var(--text-muted)]">
+                      ترتيب: <span className="font-mono text-[var(--link-and-active)] font-bold">{b.sortOrder}</span> ·{' '}
                       {b.modelsCount} موديل · {b.boardsCount} بوردة
                     </div>
                   </div>
@@ -902,7 +904,7 @@ export function BoardviewsAdminSection({
                     type="button"
                     onClick={() => handleMoveBrandOrder(b, -1)}
                     title="تقديم للأعلى"
-                    className="cursor-pointer rounded-lg border border-white/10 p-1.5 text-slate-300 hover:text-white"
+                    className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-1.5 text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
                   </button>
@@ -910,7 +912,7 @@ export function BoardviewsAdminSection({
                     type="button"
                     onClick={() => handleMoveBrandOrder(b, 1)}
                     title="تأخير للأسفل"
-                    className="cursor-pointer rounded-lg border border-white/10 p-1.5 text-slate-300 hover:text-white"
+                    className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-1.5 text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
                   </button>
@@ -928,14 +930,14 @@ export function BoardviewsAdminSection({
                         sortOrder: b.sortOrder,
                       });
                     }}
-                    className="cursor-pointer rounded-lg border border-sky-400/25 p-1.5 text-sky-300"
+                    className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-1.5 text-[var(--link-and-active)]"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDeleteBrand(b)}
-                    className="cursor-pointer rounded-lg border border-rose-400/25 p-1.5 text-rose-300"
+                    className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-1.5 text-[var(--danger)]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -957,12 +959,12 @@ export function BoardviewsAdminSection({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <FileSpreadsheet className="h-5 w-5 text-emerald-400" />
-                  <h3 className="text-sm font-extrabold text-white">
+                  <FileSpreadsheet className="h-5 w-5 text-[var(--success)]" />
+                  <h3 className="text-sm font-extrabold text-[var(--ink)]">
                     استيراد الموديلات دفعة واحدة (CSV)
                   </h3>
                 </div>
-                <label className="cursor-pointer inline-flex items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
+                <label className="cursor-pointer inline-flex items-center gap-1 rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--success)]">
                   <Upload className="h-3.5 w-3.5" />
                   <span>رفع ملف CSV</span>
                   <input
@@ -987,12 +989,12 @@ export function BoardviewsAdminSection({
                 dir="ltr"
                 value={modelCsvText}
                 onChange={(e) => setModelCsvText(e.target.value)}
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A] p-3 font-mono text-xs text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 font-mono text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               />
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="submit"
-                  className="cursor-pointer rounded-xl bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-500"
+                  className="cursor-pointer rounded-xl bg-[var(--success)] px-4 py-2 text-xs font-extrabold text-[var(--on-dark)] dark:text-[#07100E] hover:opacity-90"
                 >
                   استيراد الموديلات الآن
                 </button>
@@ -1009,7 +1011,7 @@ export function BoardviewsAdminSection({
                     a.click();
                     URL.revokeObjectURL(url);
                   }}
-                  className="cursor-pointer inline-flex items-center gap-1 text-xs font-bold text-cyan-300 hover:underline"
+                  className="cursor-pointer inline-flex items-center gap-1 text-xs font-bold text-[var(--link-and-active)] hover:underline"
                 >
                   <Download className="h-3.5 w-3.5" />
                   <span>تحميل نموذج CSV</span>
@@ -1021,8 +1023,8 @@ export function BoardviewsAdminSection({
             <div className="glass-card rounded-2xl p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <CheckSquare className="h-5 w-5 text-[#22D3EE]" />
-                  <h3 className="text-sm font-extrabold text-white">
+                  <CheckSquare className="h-5 w-5 text-[var(--link-and-active)]" />
+                  <h3 className="text-sm font-extrabold text-[var(--ink)]">
                     التعديل الجماعي ({selectedModelIds.length} محدد)
                   </h3>
                 </div>
@@ -1030,7 +1032,7 @@ export function BoardviewsAdminSection({
                   <button
                     type="button"
                     onClick={() => setSelectedModelIds([])}
-                    className="text-xs text-slate-400 hover:text-white"
+                    className="cursor-pointer text-xs text-[var(--text-muted)] hover:text-[var(--ink)]"
                   >
                     إلغاء التحديد
                   </button>
@@ -1045,7 +1047,7 @@ export function BoardviewsAdminSection({
                     setBulkEditForm((p) => ({ ...p, series: e.target.value }))
                   }
                   placeholder="تغيير الفئة (Series)"
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A] px-3 py-2 text-xs text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
                 <input
                   type="number"
@@ -1054,7 +1056,7 @@ export function BoardviewsAdminSection({
                     setBulkEditForm((p) => ({ ...p, year: e.target.value }))
                   }
                   placeholder="السنة"
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A] px-3 py-2 text-xs font-mono text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
                 <input
                   type="text"
@@ -1063,7 +1065,7 @@ export function BoardviewsAdminSection({
                     setBulkEditForm((p) => ({ ...p, chipset: e.target.value }))
                   }
                   placeholder="المعالج (Chipset)"
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A] px-3 py-2 text-xs text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
 
@@ -1071,14 +1073,14 @@ export function BoardviewsAdminSection({
                 <button
                   type="button"
                   onClick={() => handleBulkEditModels()}
-                  className="cursor-pointer rounded-xl bg-[#2F6BFF] px-4 py-2 text-xs font-bold text-white"
+                  className="cursor-pointer rounded-xl bg-[var(--brand)] px-4 py-2 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
                 >
                   تطبيق التعديل الجماعي
                 </button>
                 <button
                   type="button"
                   onClick={() => handleBulkEditModels(true)}
-                  className="cursor-pointer inline-flex items-center gap-1 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-300"
+                  className="cursor-pointer inline-flex items-center gap-1 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] px-3 py-2 text-xs font-bold text-[var(--success)]"
                 >
                   <Globe className="h-3.5 w-3.5" />
                   <span>نشر المحدد</span>
@@ -1086,7 +1088,7 @@ export function BoardviewsAdminSection({
                 <button
                   type="button"
                   onClick={() => handleBulkEditModels(false)}
-                  className="cursor-pointer inline-flex items-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2 text-xs font-bold text-amber-300"
+                  className="cursor-pointer inline-flex items-center gap-1 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-xs font-bold text-[var(--warning)]"
                 >
                   <Lock className="h-3.5 w-3.5" />
                   <span>تحويل لمسودة</span>
@@ -1101,7 +1103,7 @@ export function BoardviewsAdminSection({
               onSubmit={handleSaveModel}
               className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-3.5 h-fit"
             >
-              <h3 className="text-base font-extrabold text-white">
+              <h3 className="text-base font-extrabold text-[var(--ink)]">
                 {editingModelId ? 'تعديل موديل هاتف' : 'إضافة موديل جديد'}
               </h3>
 
@@ -1110,7 +1112,7 @@ export function BoardviewsAdminSection({
                 onChange={(e) =>
                   setModelForm((p) => ({ ...p, brandId: Number(e.target.value) }))
                 }
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               >
                 {data.brands.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -1126,7 +1128,7 @@ export function BoardviewsAdminSection({
                 value={modelForm.name}
                 onChange={(e) => setModelForm((p) => ({ ...p, name: e.target.value }))}
                 placeholder="Model Name (e.g. Galaxy S24 Ultra (SM-S928B))"
-                className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2.5 text-sm text-white"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
 
               {!editingModelId && (
@@ -1136,7 +1138,7 @@ export function BoardviewsAdminSection({
                   value={modelForm.slug}
                   onChange={(e) => setModelForm((p) => ({ ...p, slug: e.target.value }))}
                   placeholder="Slug (اختياري — يتولد تلقائياً)"
-                  className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2 text-xs font-mono text-white"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
               )}
 
@@ -1147,7 +1149,7 @@ export function BoardviewsAdminSection({
                   value={modelForm.series}
                   onChange={(e) => setModelForm((p) => ({ ...p, series: e.target.value }))}
                   placeholder="الفئة (Galaxy A)"
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3 py-2 text-xs text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
                 <input
                   type="number"
@@ -1157,7 +1159,7 @@ export function BoardviewsAdminSection({
                     setModelForm((p) => ({ ...p, year: Number(e.target.value) }))
                   }
                   placeholder="السنة"
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3 py-2 text-xs font-mono text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
                 <input
                   type="text"
@@ -1167,14 +1169,14 @@ export function BoardviewsAdminSection({
                     setModelForm((p) => ({ ...p, chipset: e.target.value }))
                   }
                   placeholder="المعالج"
-                  className="rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3 py-2 text-xs text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
 
-              <div className="space-y-2 rounded-xl border border-white/[0.08] bg-white/[0.02] p-3">
+              <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-300">صورة الجهاز</span>
-                  <label className="cursor-pointer inline-flex items-center gap-1 rounded-lg border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-bold text-cyan-300">
+                  <span className="text-xs font-bold text-[var(--ink)]">صورة الجهاز</span>
+                  <label className="cursor-pointer inline-flex items-center gap-1 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--info)]">
                     <ImagePlus className="h-3.5 w-3.5" />
                     <span>رفع صورة</span>
                     <input
@@ -1202,18 +1204,18 @@ export function BoardviewsAdminSection({
                     setModelForm((p) => ({ ...p, imageUrl: e.target.value }))
                   }
                   placeholder="/api/boardviews/assets/model/samsung/galaxy-s24-ultra.svg"
-                  className="w-full rounded-lg border border-white/10 bg-[#0A0E1A] px-3 py-2 text-xs font-mono text-white"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
 
-              <label className="flex items-center gap-2 text-xs font-bold text-slate-200">
+              <label className="flex items-center gap-2 text-xs font-bold text-[var(--ink)]">
                 <input
                   type="checkbox"
                   checked={modelForm.isPublished}
                   onChange={(e) =>
                     setModelForm((p) => ({ ...p, isPublished: e.target.checked }))
                   }
-                  className="h-4 w-4 accent-[#2F6BFF]"
+                  className="h-4 w-4 accent-[var(--brand)]"
                 />
                 <span>منشور للزوار (إلغاء التحديد يحفظه كمسودة)</span>
               </label>
@@ -1221,7 +1223,7 @@ export function BoardviewsAdminSection({
               <div className="flex gap-2">
                 <button
                   type="submit"
-                  className="cursor-pointer flex-1 rounded-xl bg-[#2F6BFF] py-2.5 text-xs font-extrabold text-white"
+                  className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] py-2.5 text-xs font-extrabold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
                 >
                   {editingModelId ? 'حفظ التعديل' : 'إضافة الموديل'}
                 </button>
@@ -1229,7 +1231,7 @@ export function BoardviewsAdminSection({
                   <button
                     type="button"
                     onClick={() => setEditingModelId(null)}
-                    className="cursor-pointer rounded-xl border border-slate-700 px-4 py-2.5 text-xs text-slate-300"
+                    className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
                   >
                     إلغاء
                   </button>
@@ -1241,19 +1243,19 @@ export function BoardviewsAdminSection({
             <div className="lg:col-span-7 space-y-3">
               <div className="flex flex-wrap gap-2">
                 <div className="relative flex-1 min-w-[180px]">
-                  <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
                   <input
                     type="search"
                     value={modelSearch}
                     onChange={(e) => setModelSearch(e.target.value)}
                     placeholder="ابحث بالاسم أو المعالج..."
-                    className="w-full rounded-xl border border-white/10 bg-[#0A0E1A] pr-9 pl-3 py-2 text-xs text-white"
+                    className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pr-9 pl-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                   />
                 </div>
                 <select
                   value={modelBrandFilter}
                   onChange={(e) => setModelBrandFilter(e.target.value)}
-                  className="rounded-xl border border-white/10 bg-[#0A0E1A] px-3 py-2 text-xs text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 >
                   <option value="all">كل الماركات</option>
                   {data.brands.map((b) => (
@@ -1267,7 +1269,7 @@ export function BoardviewsAdminSection({
                   onChange={(e) =>
                     setModelPubFilter(e.target.value as 'all' | 'published' | 'draft')
                   }
-                  className="rounded-xl border border-white/10 bg-[#0A0E1A] px-3 py-2 text-xs text-white"
+                  className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 >
                   <option value="all">الكل</option>
                   <option value="published">المنشور فقط</option>
@@ -1282,7 +1284,7 @@ export function BoardviewsAdminSection({
                     <div
                       key={m.id}
                       className={`glass-card rounded-2xl p-3.5 flex items-center justify-between gap-3 ${
-                        isSelected ? 'border-[#2F6BFF]/70 bg-[#2F6BFF]/10' : ''
+                        isSelected ? 'border-[var(--brand)] bg-[var(--surface-muted)]' : ''
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -1296,24 +1298,24 @@ export function BoardviewsAdminSection({
                                 : prev.filter((id) => id !== m.id)
                             )
                           }
-                          className="h-4 w-4 accent-[#2F6BFF]"
+                          className="h-4 w-4 accent-[var(--brand)]"
                         />
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-white text-sm truncate" dir="ltr">
+                            <span className="font-bold text-[var(--ink)] text-sm truncate" dir="ltr">
                               {m.brandNameEn} {m.name}
                             </span>
                             <span
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                              className={`rounded-md border px-1.5 py-0.5 text-[10px] font-bold ${
                                 m.isPublished
-                                  ? 'bg-emerald-500/20 text-emerald-300'
-                                  : 'bg-amber-500/20 text-amber-300'
+                                  ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success)]'
+                                  : 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]'
                               }`}
                             >
                               {m.isPublished ? 'منشور' : 'مسودة'}
                             </span>
                           </div>
-                          <div className="text-xs text-slate-400">
+                          <div className="text-xs text-[var(--text-muted)]">
                             {m.series} · {m.year} · {m.chipset} · {m.actualBoardsCount} بوردة
                           </div>
                         </div>
@@ -1323,7 +1325,7 @@ export function BoardviewsAdminSection({
                         <button
                           type="button"
                           onClick={() => handleToggleModelPublish(m)}
-                          className="cursor-pointer rounded-lg border border-white/10 px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-cyan-400/50"
+                          className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
                         >
                           {m.isPublished ? 'إلغاء النشر' : 'نشر'}
                         </button>
@@ -1342,14 +1344,14 @@ export function BoardviewsAdminSection({
                               isPublished: m.isPublished,
                             });
                           }}
-                          className="cursor-pointer rounded-lg border border-sky-400/25 p-1.5 text-sky-300"
+                          className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-1.5 text-[var(--link-and-active)]"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteModel(m)}
-                          className="cursor-pointer rounded-lg border border-rose-400/25 p-1.5 text-rose-300"
+                          className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-1.5 text-[var(--danger)]"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1370,19 +1372,19 @@ export function BoardviewsAdminSection({
             onSubmit={handleSaveBoard}
             className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
           >
-            <h3 className="text-base font-extrabold text-white">
+            <h3 className="text-base font-extrabold text-[var(--ink)]">
               {editingBoardId ? 'تعديل نسخة مخطط (Board)' : 'إضافة نسخة مخطط جديدة'}
             </h3>
 
             {!editingBoardId && (
               <div>
-                <label className="mb-1 block text-xs text-slate-400">الموديل</label>
+                <label className="mb-1 block text-xs text-[var(--text-muted)]">الموديل</label>
                 <select
                   value={boardForm.modelId}
                   onChange={(e) =>
                     setBoardForm((p) => ({ ...p, modelId: Number(e.target.value) }))
                   }
-                  className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2.5 text-xs text-white"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 >
                   {data.models.map((m) => (
                     <option key={m.id} value={m.id}>
@@ -1402,18 +1404,18 @@ export function BoardviewsAdminSection({
                 setBoardForm((p) => ({ ...p, boardVersion: e.target.value }))
               }
               placeholder="Board Version (e.g. Main Board Rev 1.2)"
-              className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3.5 py-2.5 text-sm text-white"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
             />
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-xs text-slate-400">مستوى الوصول</label>
+                <label className="mb-1 block text-xs text-[var(--text-muted)]">مستوى الوصول</label>
                 <select
                   value={boardForm.accessLevel}
                   onChange={(e) =>
                     setBoardForm((p) => ({ ...p, accessLevel: e.target.value }))
                   }
-                  className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3 py-2.5 text-xs text-white"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 >
                   <option value="free">مجاني (Free)</option>
                   <option value="pro">مشترك Pro</option>
@@ -1421,7 +1423,7 @@ export function BoardviewsAdminSection({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs text-slate-400">الحالة</label>
+                <label className="mb-1 block text-xs text-[var(--text-muted)]">الحالة</label>
                 <select
                   value={boardForm.status}
                   onChange={(e) => {
@@ -1432,7 +1434,7 @@ export function BoardviewsAdminSection({
                       isPublished: nextStatus !== 'draft',
                     }));
                   }}
-                  className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/85 px-3 py-2.5 text-xs text-white"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                 >
                   <option value="available">متاح ومنشور</option>
                   <option value="draft">مسودة (Draft)</option>
@@ -1445,7 +1447,7 @@ export function BoardviewsAdminSection({
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="cursor-pointer flex-1 rounded-xl bg-[#2F6BFF] py-2.5 text-xs font-extrabold text-white"
+                className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] py-2.5 text-xs font-extrabold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
                 {editingBoardId ? 'حفظ التعديلات' : 'إنشاء نسخة البوردة'}
               </button>
@@ -1453,7 +1455,7 @@ export function BoardviewsAdminSection({
                 <button
                   type="button"
                   onClick={() => setEditingBoardId(null)}
-                  className="cursor-pointer rounded-xl border border-slate-700 px-4 py-2.5 text-xs text-slate-300"
+                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
                 >
                   إلغاء
                 </button>
@@ -1464,19 +1466,19 @@ export function BoardviewsAdminSection({
           <div className="lg:col-span-7 space-y-3">
             <div className="flex flex-wrap gap-2">
               <div className="relative flex-1 min-w-[200px]">
-                <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
                 <input
                   type="search"
                   value={boardSearch}
                   onChange={(e) => setBoardSearch(e.target.value)}
                   placeholder="ابحث بالموديل أو نسخة البوردة..."
-                  className="w-full rounded-xl border border-white/10 bg-[#0A0E1A] pr-9 pl-3 py-2 text-xs text-white"
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pr-9 pl-3 py-2 text-xs text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                 />
               </div>
               <select
                 value={boardStatusFilter}
                 onChange={(e) => setBoardStatusFilter(e.target.value)}
-                className="rounded-xl border border-white/10 bg-[#0A0E1A] px-3 py-2 text-xs text-white"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               >
                 <option value="all">كل المخططات</option>
                 <option value="published">المنشور فقط</option>
@@ -1494,23 +1496,23 @@ export function BoardviewsAdminSection({
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-white text-sm" dir="ltr">
+                        <span className="font-bold text-[var(--ink)] text-sm" dir="ltr">
                           {b.brandNameEn} {b.modelName}
                         </span>
-                        <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-cyan-300">
+                        <span className="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--link-and-active)]">
                           {ACCESS_LABELS[b.accessLevel] || b.accessLevel}
                         </span>
                         <span
-                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                          className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
                             isPublishedLive
-                              ? 'bg-emerald-500/20 text-emerald-300'
-                              : 'bg-amber-500/20 text-amber-300'
+                              ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success)]'
+                              : 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]'
                           }`}
                         >
                           {STATUS_LABELS[b.status] || (isPublishedLive ? 'منشور' : 'مسودة')}
                         </span>
                       </div>
-                      <div className="text-xs text-slate-400 mt-1" dir="ltr">
+                      <div className="text-xs text-[var(--text-muted)] mt-1" dir="ltr">
                         {b.boardVersion} · {b.sourceFormat.toUpperCase()}
                         {b.componentsCount > 0
                           ? ` (${b.componentsCount} comps · ${b.netsCount} nets)`
@@ -1525,7 +1527,7 @@ export function BoardviewsAdminSection({
                           setUploaderTargetBoardId(b.id);
                           setSubTab('uploader');
                         }}
-                        className="cursor-pointer inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-bold text-cyan-300"
+                        className="cursor-pointer inline-flex items-center gap-1 rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--info)]"
                       >
                         <UploadCloud className="h-3.5 w-3.5" />
                         <span>رفع بيانات</span>
@@ -1533,7 +1535,7 @@ export function BoardviewsAdminSection({
                       <button
                         type="button"
                         onClick={() => onNavigate(`/boardviews/viewer/${b.id}`)}
-                        className="cursor-pointer inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] font-bold text-slate-200 hover:text-white"
+                        className="cursor-pointer inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         <span>فتح</span>
@@ -1541,7 +1543,7 @@ export function BoardviewsAdminSection({
                       <button
                         type="button"
                         onClick={() => handleToggleBoardPublish(b)}
-                        className="cursor-pointer rounded-lg border border-white/10 px-2.5 py-1.5 text-[11px] font-bold text-slate-200"
+                        className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
                       >
                         {isPublishedLive ? 'إلغاء النشر' : 'نشر'}
                       </button>
@@ -1558,14 +1560,14 @@ export function BoardviewsAdminSection({
                             isPublished: b.isPublished,
                           });
                         }}
-                        className="cursor-pointer rounded-lg border border-sky-400/25 p-1.5 text-sky-300"
+                        className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-1.5 text-[var(--link-and-active)]"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDeleteBoard(b)}
-                        className="cursor-pointer rounded-lg border border-rose-400/25 p-1.5 text-rose-300"
+                        className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-1.5 text-[var(--danger)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1594,17 +1596,17 @@ export function BoardviewsAdminSection({
         <div className="glass-card rounded-2xl p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 className="text-base font-extrabold text-white">
+              <h3 className="text-base font-extrabold text-[var(--ink)]">
                 سجل إجراءات الإدارة (Audit Log)
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-[var(--text-muted)]">
                 توثيق تلقائي لكل عمليات الإضافة والتعديل والحذف والنشر واستيراد الملفات
               </p>
             </div>
             <select
               value={auditFilter}
               onChange={(e) => setAuditFilter(e.target.value)}
-              className="rounded-xl border border-white/10 bg-[#0A0E1A] px-3.5 py-2 text-xs text-white"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
             >
               <option value="all">كل العمليات</option>
               <option value="brand">الماركات</option>
@@ -1615,7 +1617,7 @@ export function BoardviewsAdminSection({
           </div>
 
           {filteredAuditLogs.length === 0 ? (
-            <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-10 text-center text-xs text-slate-400">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-10 text-center text-xs text-[var(--text-muted)]">
               لا توجد عمليات مسجلة في السجل حتى الآن. سيبدأ التوثيق تلقائياً مع أول إجراء إداري.
             </div>
           ) : (
@@ -1623,34 +1625,34 @@ export function BoardviewsAdminSection({
               {filteredAuditLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-xs"
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-[#2F6BFF]/20 px-2 py-0.5 font-bold text-[#22D3EE]">
+                      <span className="rounded-md border border-[var(--info-border)] bg-[var(--info-bg)] px-2 py-0.5 font-bold text-[var(--link-and-active)]">
                         {ACTION_LABELS[log.action] || log.action}
                       </span>
-                      <span className="font-bold text-white" dir="auto">
+                      <span className="font-bold text-[var(--ink)]" dir="auto">
                         {log.entityName}
                       </span>
                       {log.entityId && (
-                        <span className="font-mono text-[10px] text-slate-500">
+                        <span className="font-mono text-[10px] text-[var(--text-faint)]">
                           #{log.entityId}
                         </span>
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-400">
-                      بواسطة: <span className="font-mono text-slate-300">{log.adminEmail}</span>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      بواسطة: <span className="font-mono text-[var(--ink)]">{log.adminEmail}</span>
                       {' · '}
-                      <span className="font-mono text-[10px] text-slate-500" dir="ltr">
+                      <span className="font-mono text-[10px] text-[var(--text-faint)]" dir="ltr">
                         {log.detailsJson}
                       </span>
                     </div>
                   </div>
-                  <div className="font-mono text-[11px] text-slate-400 shrink-0" dir="ltr">
+                  <div className="font-mono text-[11px] text-[var(--text-muted)] shrink-0" dir="ltr">
                     {new Date(log.createdAt).toLocaleString('en-GB', {
                       dateStyle: 'short',
-                      timeStyle: 'short',
+                      timeStyle: 'medium',
                     })}
                   </div>
                 </div>
@@ -1677,15 +1679,15 @@ function KpiCard({
   return (
     <div className="glass-card rounded-2xl p-4 sm:p-5 space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-400">{label}</span>
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
+        <span className="text-xs font-semibold text-[var(--text-muted)]">{label}</span>
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)]">
           {icon}
         </div>
       </div>
-      <div className="font-mono text-2xl font-extrabold text-white tabular-nums">
+      <div className="font-mono text-2xl font-extrabold text-[var(--ink)] tabular-nums">
         {value}
       </div>
-      <div className="text-[11px] text-slate-400">{hint}</div>
+      <div className="text-[11px] text-[var(--text-muted)]">{hint}</div>
     </div>
   );
 }

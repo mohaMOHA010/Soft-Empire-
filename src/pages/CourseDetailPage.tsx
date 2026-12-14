@@ -97,7 +97,7 @@ export function CourseDetailPage({
   if (loading) {
     return (
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="glass-card h-96 rounded-3xl animate-pulse" />
+        <div className="glass-card h-96 rounded-3xl animate-pulse bg-[var(--surface-muted)]" />
       </div>
     );
   }
@@ -105,13 +105,13 @@ export function CourseDetailPage({
   if (error || !course) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center space-y-4">
-        <div className="glass-card rounded-2xl p-8 text-rose-300">
+        <div className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-8 text-[var(--danger)]">
           {error || 'الكورس غير موجود'}
         </div>
         <button
           type="button"
           onClick={() => onNavigate('/courses')}
-          className="cursor-pointer rounded-xl bg-[#2F6BFF] px-5 py-2.5 text-sm font-bold text-white"
+          className="cursor-pointer rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
         >
           العودة إلى الكورسات
         </button>
@@ -126,7 +126,7 @@ export function CourseDetailPage({
       <button
         type="button"
         onClick={() => onNavigate('/courses')}
-        className="cursor-pointer inline-flex items-center gap-2 text-sm font-semibold text-slate-300 hover:text-white transition-colors"
+        className="cursor-pointer inline-flex items-center gap-2 text-sm font-semibold text-[var(--text-muted)] hover:text-[var(--link-and-active)] transition-colors"
       >
         <ArrowRight className="h-4 w-4" />
         <span>العودة إلى جميع الكورسات</span>
@@ -137,32 +137,32 @@ export function CourseDetailPage({
         <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
           <div className="lg:col-span-7 glass-card rounded-3xl p-7 sm:p-9 flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-cyan-300 font-semibold">
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[var(--link-and-active)] font-semibold">
                 <span>{COURSE_CATEGORY_LABELS[course.category] || course.category}</span>
-                <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="text-slate-300">{course.level}</span>
+                <span aria-hidden="true" className="text-[var(--text-faint)]">·</span>
+                <span className="text-[var(--text-muted)]">{course.level}</span>
               </div>
 
-              <h1 className="text-2xl sm:text-4xl font-extrabold text-white leading-tight [text-wrap:balance]">
+              <h1 className="text-2xl sm:text-4xl font-extrabold text-[var(--ink)] leading-tight [text-wrap:balance]">
                 {course.title}
               </h1>
 
-              <p className="text-base leading-8 text-slate-300">
+              <p className="text-base leading-8 text-[var(--text-muted)]">
                 {course.description}
               </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t border-slate-800/80 pt-6 text-sm">
-              <div className="flex items-center gap-2.5 text-slate-200">
-                <Clock className="h-4 w-4 text-cyan-400 shrink-0" />
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 border-t border-[var(--divider)] pt-6 text-sm">
+              <div className="flex items-center gap-2.5 text-[var(--ink)]">
+                <Clock className="h-4 w-4 text-[var(--link-and-active)] shrink-0" />
                 <span>{course.duration}</span>
               </div>
-              <div className="flex items-center gap-2.5 text-slate-200">
-                <BookOpen className="h-4 w-4 text-[#2F6BFF] shrink-0" />
+              <div className="flex items-center gap-2.5 text-[var(--ink)]">
+                <BookOpen className="h-4 w-4 text-[var(--link-and-active)] shrink-0" />
                 <span className="tabular-nums">{lessons.length} دروس تطبيقية</span>
               </div>
-              <div className="flex items-center gap-2.5 text-slate-200 col-span-2 sm:col-span-1">
-                <GraduationCap className="h-4 w-4 text-violet-400 shrink-0" />
+              <div className="flex items-center gap-2.5 text-[var(--ink)] col-span-2 sm:col-span-1">
+                <GraduationCap className="h-4 w-4 text-[var(--link-and-active)] shrink-0" />
                 <span>{course.instructorName}</span>
               </div>
             </div>
@@ -182,23 +182,23 @@ export function CourseDetailPage({
             <div className="p-6 sm:p-7 flex flex-1 flex-col justify-between space-y-6">
               <div className="flex items-baseline justify-between">
                 <div>
-                  <span className="text-xs text-slate-400 block">رسوم الالتحاق الكاملة</span>
-                  <span className="text-3xl font-extrabold text-white tabular-nums">
+                  <span className="text-xs text-[var(--text-muted)] block">رسوم الالتحاق الكاملة</span>
+                  <span className="text-3xl font-extrabold text-[var(--ink)] tabular-nums">
                     {course.price.toLocaleString('en-US')} {course.currency}
                   </span>
                 </div>
                 <div className="text-left">
-                  <span className="text-xs text-slate-400 block">المحاضر</span>
-                  <span className="text-sm font-bold text-cyan-300">
+                  <span className="text-xs text-[var(--text-muted)] block">المحاضر</span>
+                  <span className="text-sm font-bold text-[var(--link-and-active)]">
                     {course.instructorName}
                   </span>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-400">{course.instructorTitle}</p>
+              <p className="text-xs text-[var(--text-muted)]">{course.instructorTitle}</p>
 
               {feedback && (
-                <div className="rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-4 py-3 text-sm text-cyan-200">
+                <div className="rounded-xl border border-[var(--info-border)] bg-[var(--info-bg)] px-4 py-3 text-sm text-[var(--ink)]">
                   {feedback}
                 </div>
               )}
@@ -208,7 +208,7 @@ export function CourseDetailPage({
                   <button
                     type="button"
                     onClick={() => onNavigate(`/player/${course.slug}`)}
-                    className="cursor-pointer flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 px-6 py-3.5 text-base font-bold text-white hover:bg-emerald-400 transition-colors"
+                    className="cursor-pointer flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--brand)] px-6 py-3.5 text-base font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
                   >
                     <PlayCircle className="h-5 w-5" />
                     <span>الانتقال إلى مشغل الكورس</span>
@@ -218,7 +218,7 @@ export function CourseDetailPage({
                     type="button"
                     disabled={enrolling}
                     onClick={handleEnroll}
-                    className="cursor-pointer flex w-full items-center justify-center gap-2 rounded-2xl bg-[#2F6BFF] px-6 py-3.5 text-base font-bold text-white shadow-[0_0_24px_-4px_rgba(47,107,255,0.75)] hover:bg-[#2459DF] disabled:opacity-60 transition-colors"
+                    className="cursor-pointer flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--brand)] px-6 py-3.5 text-base font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] disabled:opacity-60 transition-colors"
                   >
                     <UserCheck className="h-5 w-5" />
                     <span>{enrolling ? 'جاري التسجيل...' : 'سجّل الآن'}</span>
@@ -228,9 +228,9 @@ export function CourseDetailPage({
                 <button
                   type="button"
                   onClick={() => onNavigate(`/player/${course.slug}`)}
-                  className="cursor-pointer flex w-full items-center justify-center gap-2 rounded-2xl border border-sky-400/25 bg-slate-900/60 px-6 py-3 text-sm font-semibold text-slate-200 hover:border-cyan-400/50 hover:text-white transition-colors"
+                  className="cursor-pointer flex w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg)] px-6 py-3 text-sm font-semibold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--link-and-active)] transition-colors"
                 >
-                  <PlayCircle className="h-4 w-4 text-cyan-300" />
+                  <PlayCircle className="h-4 w-4 text-[var(--link-and-active)]" />
                   <span>معاينة الدرس الأول مجاناً</span>
                 </button>
               </div>
@@ -242,8 +242,8 @@ export function CourseDetailPage({
       {/* Curriculum List */}
       <section className="space-y-6">
         <div>
-          <p className="text-sm font-semibold text-cyan-300">محتوى المنهج</p>
-          <h2 className="mt-1 text-2xl font-extrabold text-white">
+          <p className="text-sm font-semibold text-[var(--link-and-active)]">محتوى المنهج</p>
+          <h2 className="mt-1 text-2xl font-extrabold text-[var(--ink)]">
             قائمة الدروس والوحدات التدريبية
           </h2>
         </div>
@@ -255,26 +255,26 @@ export function CourseDetailPage({
               className="glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
             >
               <div className="flex items-start gap-4">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2F6BFF]/20 text-sm font-bold font-mono tabular-nums text-sky-300">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-muted)] text-sm font-bold font-mono tabular-nums text-[var(--link-and-active)]">
                   {String(idx + 1).padStart(2, '0')}
                 </span>
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-base font-bold text-white">
+                    <h3 className="text-base font-bold text-[var(--ink)]">
                       {lesson.title}
                     </h3>
                     {lesson.isFreePreview && (
-                      <span className="text-xs font-semibold text-emerald-300">
+                      <span className="text-xs font-semibold text-[var(--success)]">
                         · معاينة مجانية
                       </span>
                     )}
                   </div>
-                  <p className="text-sm text-slate-400">{lesson.description}</p>
+                  <p className="text-sm text-[var(--text-muted)]">{lesson.description}</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-4 shrink-0">
-                <span className="text-xs font-mono tabular-nums text-slate-400">
+                <span className="text-xs font-mono tabular-nums text-[var(--text-muted)]">
                   {lesson.durationMinutes} دقيقة
                 </span>
                 {(enrolled || lesson.isFreePreview) ? (
@@ -283,13 +283,13 @@ export function CourseDetailPage({
                     onClick={() =>
                       onNavigate(`/player/${course.slug}?lesson=${lesson.id}`)
                     }
-                    className="cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-sky-400/25 bg-slate-900/70 px-3.5 py-2 text-xs font-semibold text-sky-300 hover:border-cyan-400 hover:text-white transition-colors"
+                    className="cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-2 text-xs font-semibold text-[var(--link-and-active)] hover:border-[var(--brand)] transition-colors"
                   >
                     <PlayCircle className="h-4 w-4" />
                     <span>تشغيل</span>
                   </button>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
                     <CheckCircle2 className="h-4 w-4" />
                     <span>للمشتركين</span>
                   </span>

@@ -388,16 +388,16 @@ export function MaintenanceAdminSection({
   return (
     <div className="space-y-6">
       {/* Header Bar */}
-      <div className="glass-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-amber-400/20">
+      <div className="glass-card rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-500/15 text-amber-300">
+          <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]">
             <Wrench className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-white">
+            <h2 className="text-lg font-extrabold text-[var(--ink)]">
               إدارة أعطال الصيانة ({total.toLocaleString('en-US')})
             </h2>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-[var(--text-muted)]">
               إضافة وتعديل ونشر شروحات وفيديوهات أعطال الصيانة (روابط يوتيوب أو MP4 مباشر)
             </p>
           </div>
@@ -406,7 +406,7 @@ export function MaintenanceAdminSection({
         <button
           type="button"
           onClick={formOpen && !editingId ? closeForm : openAddForm}
-          className="cursor-pointer inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-xs sm:text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors shrink-0"
+          className="cursor-pointer inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs sm:text-sm font-bold text-[var(--accent-ink)] hover:opacity-90 transition-opacity shrink-0"
         >
           {formOpen && !editingId ? (
             <>
@@ -423,7 +423,7 @@ export function MaintenanceAdminSection({
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-400/40 bg-rose-500/15 px-4 py-3 text-sm text-rose-200">
+        <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger)]">
           {error}
         </div>
       )}
@@ -432,16 +432,16 @@ export function MaintenanceAdminSection({
       {formOpen && (
         <form
           onSubmit={handleSubmit}
-          className="glass-card rounded-2xl p-6 space-y-4 border border-amber-400/30"
+          className="glass-card rounded-2xl p-6 space-y-4"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-            <h3 className="text-base font-extrabold text-white">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--divider)] pb-3">
+            <h3 className="text-base font-extrabold text-[var(--ink)]">
               {editingId ? 'تعديل عطل الصيانة' : 'إضافة فيديو عطل صيانة جديد'}
             </h3>
             <button
               type="button"
               onClick={closeForm}
-              className="cursor-pointer rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:text-white"
+              className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-1.5 text-[var(--text-muted)] hover:text-[var(--ink)]"
               aria-label="إغلاق"
             >
               <X className="h-4 w-4" />
@@ -451,7 +451,7 @@ export function MaintenanceAdminSection({
           {formError && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-400/50 bg-rose-500/15 px-4 py-3 text-sm font-semibold text-rose-200"
+              className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
             >
               {formError}
             </div>
@@ -459,7 +459,7 @@ export function MaintenanceAdminSection({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-300">
+              <label className="block text-xs font-bold text-[var(--text-muted)]">
                 رابط الفيديو (يوتيوب أو رابط MP4 مباشر)
               </label>
               <input
@@ -471,12 +471,12 @@ export function MaintenanceAdminSection({
                   setForm((p) => ({ ...p, videoUrl: e.target.value }));
                 }}
                 placeholder="https://www.youtube.com/watch?v=... أو https://.../video.mp4"
-                className="w-full min-h-[42px] rounded-xl border border-amber-400/20 bg-[#0A0E1A]/85 px-4 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-300">
+              <label className="block text-xs font-bold text-[var(--text-muted)]">
                 عنوان العطل
               </label>
               <input
@@ -486,12 +486,12 @@ export function MaintenanceAdminSection({
                   setForm((p) => ({ ...p, title: e.target.value }))
                 }
                 placeholder="اختياري مع يوتيوب (يُجلب تلقائياً لو فاضي)، ومطلوب مع الروابط المباشرة"
-                className="w-full min-h-[42px] rounded-xl border border-amber-400/20 bg-[#0A0E1A]/85 px-4 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
+              <label className="block text-xs font-bold text-[var(--text-muted)]">
                 نوع الجهاز
               </label>
               <select
@@ -499,7 +499,7 @@ export function MaintenanceAdminSection({
                 onChange={(e) =>
                   setForm((p) => ({ ...p, deviceType: e.target.value }))
                 }
-                className="w-full min-h-[42px] rounded-xl border border-amber-400/20 bg-[#0A0E1A]/85 px-4 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               >
                 {DEVICE_TYPE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -510,7 +510,7 @@ export function MaintenanceAdminSection({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
+              <label className="block text-xs font-bold text-[var(--text-muted)]">
                 الماركة
               </label>
               <select
@@ -518,7 +518,7 @@ export function MaintenanceAdminSection({
                 onChange={(e) =>
                   setForm((p) => ({ ...p, brand: e.target.value }))
                 }
-                className="w-full min-h-[42px] rounded-xl border border-amber-400/20 bg-[#0A0E1A]/85 px-4 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               >
                 {BRAND_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -529,7 +529,7 @@ export function MaintenanceAdminSection({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
+              <label className="block text-xs font-bold text-[var(--text-muted)]">
                 درجة الخطورة
               </label>
               <select
@@ -540,7 +540,7 @@ export function MaintenanceAdminSection({
                     severity: e.target.value as MaintenanceSeverity,
                   }))
                 }
-                className="w-full min-h-[42px] rounded-xl border border-amber-400/20 bg-[#0A0E1A]/85 px-4 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
               >
                 {SEVERITY_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -551,7 +551,7 @@ export function MaintenanceAdminSection({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-slate-300">
+              <label className="block text-xs font-bold text-[var(--text-muted)]">
                 رابط الصورة المصغرة (اختياري)
               </label>
               <input
@@ -562,12 +562,12 @@ export function MaintenanceAdminSection({
                   setForm((p) => ({ ...p, thumbnailUrl: e.target.value }))
                 }
                 placeholder="يُستخرج تلقائياً من يوتيوب لو فاضي"
-                className="w-full min-h-[42px] rounded-xl border border-amber-400/20 bg-[#0A0E1A]/85 px-4 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-300">
+              <label className="block text-xs font-bold text-[var(--text-muted)]">
                 ملخص سريع (اختياري)
               </label>
               <input
@@ -577,12 +577,12 @@ export function MaintenanceAdminSection({
                   setForm((p) => ({ ...p, summary: e.target.value }))
                 }
                 placeholder="وصف مختصر يظهر في كارت العطل"
-                className="w-full min-h-[42px] rounded-xl border border-amber-400/20 bg-[#0A0E1A]/85 px-4 py-2 text-sm text-white focus:border-amber-400 focus:outline-none"
+                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
-              <label className="block text-xs font-bold text-slate-300">
+              <label className="block text-xs font-bold text-[var(--text-muted)]">
                 الوصف التفصيلي وخطوات الصيانة (اختياري)
               </label>
               <textarea
@@ -597,7 +597,7 @@ export function MaintenanceAdminSection({
                     ? 'جاري تحميل الوصف التفصيلي...'
                     : 'اكتب خطوات التشخيص أو القياسات والملاحظات الفنية...'
                 }
-                className="w-full rounded-xl border border-amber-400/20 bg-[#0A0E1A]/85 px-4 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none disabled:opacity-60"
+                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none disabled:opacity-60"
               />
             </div>
           </div>
@@ -609,7 +609,7 @@ export function MaintenanceAdminSection({
                   type="button"
                   disabled={saving || loadingEditDetail}
                   onClick={() => void saveFault('published')}
-                  className="cursor-pointer min-h-[42px] rounded-xl bg-amber-500 px-5 py-2 text-xs sm:text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-60"
+                  className="cursor-pointer min-h-[42px] rounded-xl bg-[var(--accent)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--accent-ink)] hover:opacity-90 disabled:opacity-60"
                 >
                   {saving ? 'جاري الحفظ...' : 'حفظ ونشر'}
                 </button>
@@ -617,7 +617,7 @@ export function MaintenanceAdminSection({
                   type="button"
                   disabled={saving || loadingEditDetail}
                   onClick={() => void saveFault('draft')}
-                  className="cursor-pointer min-h-[42px] rounded-xl border border-amber-400/35 bg-amber-500/10 px-5 py-2 text-xs sm:text-sm font-bold text-amber-200 hover:bg-amber-500/20 disabled:opacity-60"
+                  className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--warning)] disabled:opacity-60"
                 >
                   حفظ كمسودة
                 </button>
@@ -628,7 +628,7 @@ export function MaintenanceAdminSection({
                   type="button"
                   disabled={saving}
                   onClick={() => void saveFault('published')}
-                  className="cursor-pointer min-h-[42px] rounded-xl bg-amber-500 px-5 py-2 text-xs sm:text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-60"
+                  className="cursor-pointer min-h-[42px] rounded-xl bg-[var(--accent)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--accent-ink)] hover:opacity-90 disabled:opacity-60"
                 >
                   {saving ? 'جاري النشر...' : 'نشر الفيديو'}
                 </button>
@@ -636,7 +636,7 @@ export function MaintenanceAdminSection({
                   type="button"
                   disabled={saving}
                   onClick={() => void saveFault('draft')}
-                  className="cursor-pointer min-h-[42px] rounded-xl border border-amber-400/35 bg-amber-500/10 px-5 py-2 text-xs sm:text-sm font-bold text-amber-200 hover:bg-amber-500/20 disabled:opacity-60"
+                  className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--warning)] disabled:opacity-60"
                 >
                   حفظ كمسودة
                 </button>
@@ -646,7 +646,7 @@ export function MaintenanceAdminSection({
             <button
               type="button"
               onClick={closeForm}
-              className="cursor-pointer min-h-[42px] rounded-xl border border-slate-700 px-5 py-2 text-xs sm:text-sm text-slate-300 hover:text-white"
+              className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
             >
               إلغاء
             </button>
@@ -656,31 +656,31 @@ export function MaintenanceAdminSection({
 
       {/* Search Bar */}
       <div className="relative">
-        <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
         <input
           type="search"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="ابحث بعنوان العطل أو الماركة أو نوع الجهاز..."
           aria-label="ابحث في أعطال الصيانة"
-          className="min-h-[44px] w-full rounded-xl border border-[#1e293b] bg-[#0D1324]/85 py-2.5 pr-10 pl-4 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none"
+          className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] py-2.5 pr-10 pl-4 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
         />
       </div>
 
       {/* Table */}
       <div className="glass-card rounded-2xl overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-400">
+          <div className="p-8 text-center text-sm text-[var(--text-muted)]">
             جاري تحميل أعطال الصيانة...
           </div>
         ) : items.length === 0 ? (
-          <div className="p-10 text-center text-slate-400">
+          <div className="p-10 text-center text-[var(--text-muted)]">
             لا توجد أعطال صيانة مطابقة حالياً.
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-right text-sm">
-              <thead className="border-b border-slate-800/80 bg-[#0A0E1A]/60 text-xs text-slate-400">
+              <thead className="border-b border-[var(--border)] bg-[var(--surface-muted)] text-xs text-[var(--text-muted)]">
                 <tr>
                   <th className="px-4 py-3.5 font-bold">العنوان</th>
                   <th className="px-4 py-3.5 font-bold whitespace-nowrap">الماركة / الجهاز</th>
@@ -689,31 +689,31 @@ export function MaintenanceAdminSection({
                   <th className="px-4 py-3.5 font-bold whitespace-nowrap">إجراءات</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/60">
+              <tbody className="divide-y divide-[var(--divider)]">
                 {items.map((item) => (
                   <tr
                     key={item.id}
-                    className="hover:bg-slate-900/40 transition-colors"
+                    className="hover:bg-[var(--surface-muted)]/60 transition-colors"
                   >
                     <td className="px-4 py-3.5 max-w-md">
-                      <div className="font-bold text-white line-clamp-2" dir="auto">
+                      <div className="font-bold text-[var(--ink)] line-clamp-2" dir="auto">
                         {item.title || item.slug}
                       </div>
                       <div
-                        className="mt-0.5 text-[11px] font-mono text-slate-400 truncate max-w-xs"
+                        className="mt-0.5 text-[11px] font-mono text-[var(--text-faint)] truncate max-w-xs"
                         dir="ltr"
                       >
                         /{item.slug}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-slate-300 whitespace-nowrap">
-                      <span className="font-semibold text-amber-300">
+                    <td className="px-4 py-3.5 text-xs text-[var(--text-muted)] whitespace-nowrap">
+                      <span className="font-semibold text-[var(--warning)]">
                         {BRAND_DISPLAY[item.brand] || item.brand}
                       </span>
                       {' · '}
                       <span>{DEVICE_DISPLAY[item.deviceType] || item.deviceType}</span>
                     </td>
-                    <td className="px-4 py-3.5 text-xs font-semibold text-slate-300 whitespace-nowrap">
+                    <td className="px-4 py-3.5 text-xs font-semibold text-[var(--ink)] whitespace-nowrap">
                       {SEVERITY_DISPLAY[item.severity] || item.severity}
                     </td>
                     <td className="px-4 py-3.5 whitespace-nowrap">
@@ -723,8 +723,8 @@ export function MaintenanceAdminSection({
                         onClick={() => void handleToggleStatus(item)}
                         className={`cursor-pointer inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${
                           item.status === 'published'
-                            ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                            : 'border-amber-400/35 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                            ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success)]'
+                            : 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]'
                         }`}
                         title={
                           item.status === 'published'
@@ -755,7 +755,7 @@ export function MaintenanceAdminSection({
                             }
                             title="عرض في الموقع"
                             aria-label={`عرض ${item.title || item.slug}`}
-                            className="cursor-pointer rounded-lg border border-amber-400/25 p-2 text-amber-300 hover:border-amber-400/60"
+                            className="cursor-pointer rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-2 text-[var(--warning)]"
                           >
                             <ExternalLink className="h-4 w-4" />
                           </button>
@@ -765,7 +765,7 @@ export function MaintenanceAdminSection({
                           onClick={() => void openEditForm(item)}
                           title="تعديل"
                           aria-label={`تعديل ${item.title || item.slug}`}
-                          className="cursor-pointer rounded-lg border border-sky-400/20 p-2 text-sky-300 hover:border-sky-400/50"
+                          className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-2 text-[var(--link-and-active)]"
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
@@ -774,7 +774,7 @@ export function MaintenanceAdminSection({
                           onClick={() => setConfirmDeleteItem(item)}
                           title="حذف"
                           aria-label={`حذف ${item.title || item.slug}`}
-                          className="cursor-pointer rounded-lg border border-rose-400/20 p-2 text-rose-300 hover:border-rose-400/50"
+                          className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)]"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -795,13 +795,13 @@ export function MaintenanceAdminSection({
             type="button"
             disabled={page <= 1}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-amber-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ChevronRight className="h-4 w-4" />
             <span>السابق</span>
           </button>
 
-          <span className="px-3 font-mono text-xs font-bold tabular-nums text-amber-300">
+          <span className="px-3 font-mono text-xs font-bold tabular-nums text-[var(--link-and-active)]">
             {page} / {totalPages}
           </span>
 
@@ -809,7 +809,7 @@ export function MaintenanceAdminSection({
             type="button"
             disabled={page >= totalPages}
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-amber-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <span>التالي</span>
             <ChevronLeft className="h-4 w-4" />
@@ -826,20 +826,20 @@ export function MaintenanceAdminSection({
           onClick={() => {
             if (!deleting) setConfirmDeleteItem(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="glass-card w-full max-w-md rounded-2xl border border-rose-400/30 bg-[#0D1324] p-6 space-y-4"
+            className="glass-card w-full max-w-md rounded-2xl border border-[var(--danger-border)] bg-[var(--surface)] p-6 space-y-4 shadow-[var(--shadow)]"
           >
-            <h3 className="text-lg font-extrabold text-white">
+            <h3 className="text-lg font-extrabold text-[var(--ink)]">
               تأكيد حذف عطل الصيانة
             </h3>
-            <p className="text-sm leading-relaxed text-slate-300">
+            <p className="text-sm leading-relaxed text-[var(--text-muted)]">
               هل أنت متأكد من حذف هذا الشرح نهائياً من قسم أعطال الصيانة؟
             </p>
             <div
-              className="rounded-xl border border-slate-800 bg-[#0A0E1A]/80 p-3 text-xs font-bold text-amber-200"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs font-bold text-[var(--warning)]"
               dir="auto"
             >
               {confirmDeleteItem.title || confirmDeleteItem.slug}
@@ -849,7 +849,7 @@ export function MaintenanceAdminSection({
                 type="button"
                 disabled={deleting}
                 onClick={() => setConfirmDeleteItem(null)}
-                className="cursor-pointer rounded-xl border border-slate-700 px-4 py-2 text-xs font-bold text-slate-300 hover:text-white disabled:opacity-50"
+                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--ink)] disabled:opacity-50"
               >
                 إلغاء
               </button>
@@ -857,7 +857,7 @@ export function MaintenanceAdminSection({
                 type="button"
                 disabled={deleting}
                 onClick={() => void handleConfirmDelete()}
-                className="cursor-pointer rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 disabled:opacity-50"
+                className="cursor-pointer rounded-xl bg-[var(--danger)] px-4 py-2 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:opacity-90 disabled:opacity-50"
               >
                 {deleting ? 'جاري الحذف...' : 'تأكيد الحذف'}
               </button>

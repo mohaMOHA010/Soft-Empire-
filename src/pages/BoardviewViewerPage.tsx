@@ -791,11 +791,11 @@ export function BoardviewViewerPage({
 
   if (loading) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[#05070E] text-white">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#22D3EE]/35 bg-[#2F6BFF]/15 text-[#22D3EE]">
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-[var(--bg)] text-[var(--ink)]">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--link-and-active)]">
           <Cpu className="h-7 w-7 animate-spin" />
         </div>
-        <p className="text-sm font-bold text-slate-300">
+        <p className="text-sm font-bold text-[var(--text-muted)]">
           جاري تحميل المخطط المترابط ومسارات التوصيل...
         </p>
       </div>
@@ -804,36 +804,36 @@ export function BoardviewViewerPage({
 
   if (paywallState) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#05070E] text-slate-100">
-        <header className="flex items-center justify-between border-b border-white/[0.08] bg-[#090D1A]/95 px-4 py-3">
+      <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[var(--bg)] text-[var(--ink)]">
+        <header className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3">
           <button
             type="button"
             onClick={() => onNavigate(returnPath)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3.5 text-xs font-bold text-slate-200 hover:text-white"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
           >
-            <ArrowRight className="h-4 w-4 text-[#22D3EE]" />
+            <ArrowRight className="h-4 w-4 text-[var(--link-and-active)]" />
             <span>العودة للمخططات</span>
           </button>
-          <span className="text-xs font-bold text-amber-300">محتوى للمشتركين</span>
+          <span className="text-xs font-bold text-[var(--warning)]">محتوى للمشتركين</span>
         </header>
 
         <div className="mx-auto my-auto w-full max-w-2xl px-4 py-10">
-          <div className="bv-glass-surface space-y-5 rounded-[24px] border border-amber-400/30 p-6 text-center sm:p-8">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-400/40 bg-amber-500/15 text-amber-300">
+          <div className="bv-glass-surface space-y-5 rounded-[24px] border border-[var(--warning-border)] p-6 text-center sm:p-8">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]">
               <Lock className="h-8 w-8" />
             </div>
 
             <div className="space-y-2">
-              <h1 className="text-xl font-extrabold text-white sm:text-2xl">
+              <h1 className="text-xl font-extrabold text-[var(--ink)] sm:text-2xl">
                 هذا المخطط يتطلب اشتراكاً أو رصيد موديلات
               </h1>
               {paywallState.boardVersion && (
-                <p className="font-mono text-xs text-[#22D3EE]" dir="ltr">
+                <p className="font-mono text-xs text-[var(--link-and-active)]" dir="ltr">
                   {paywallState.boardVersion} ·{' '}
                   {(paywallState.requiredLevel || 'pro').toUpperCase()}
                 </p>
               )}
-              <p className="mx-auto max-w-lg text-sm leading-relaxed text-slate-300">
+              <p className="mx-auto max-w-lg text-sm leading-relaxed text-[var(--text-muted)]">
                 {paywallState.reason}
               </p>
             </div>
@@ -842,15 +842,15 @@ export function BoardviewViewerPage({
               <button
                 type="button"
                 onClick={() => setPaywallModalOpen(true)}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#2F6BFF] px-7 py-3.5 text-sm font-extrabold text-white shadow-[0_12px_30px_-8px_rgba(47,107,255,0.8)] hover:bg-[#2558DB]"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[var(--brand)] px-7 py-3.5 text-sm font-extrabold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
               >
-                <Crown className="h-4 w-4 text-amber-300" />
+                <Crown className="h-4 w-4 text-[var(--accent)]" />
                 <span>عرض الباقات والفتح الفوري</span>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/boardviews')}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-3.5 text-sm font-bold text-slate-200 hover:text-white"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] px-5 py-3.5 text-sm font-bold text-[var(--ink)] hover:border-[var(--brand)]"
               >
                 <span>تصفح المخططات المجانية</span>
               </button>
@@ -877,13 +877,13 @@ export function BoardviewViewerPage({
 
   if (loadError || !doc) {
     return (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-5 bg-[#05070E] px-4 text-center text-white">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-rose-400/30 bg-rose-500/10 text-rose-300">
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-5 bg-[var(--bg)] px-4 text-center text-[var(--ink)]">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger)]">
           <WifiOff className="h-8 w-8" />
         </div>
         <div className="max-w-md space-y-2">
-          <h1 className="text-xl font-extrabold text-white">تعذر فتح المخطط</h1>
-          <p className="text-sm text-slate-300">
+          <h1 className="text-xl font-extrabold text-[var(--ink)]">تعذر فتح المخطط</h1>
+          <p className="text-sm text-[var(--text-muted)]">
             {loadError || 'لم نتمكن من تحميل بيانات اللوحة حالياً.'}
           </p>
         </div>
@@ -891,7 +891,7 @@ export function BoardviewViewerPage({
           <button
             type="button"
             onClick={() => setReloadSeq((s) => s + 1)}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#2F6BFF] px-5 py-2.5 text-sm font-bold text-white"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
           >
             <RefreshCw className="h-4 w-4" />
             <span>إعادة المحاولة</span>
@@ -899,7 +899,7 @@ export function BoardviewViewerPage({
           <button
             type="button"
             onClick={() => onNavigate('/boardviews')}
-            className="min-h-[44px] rounded-xl border border-white/10 bg-white/[0.04] px-5 py-2.5 text-sm font-bold text-slate-200"
+            className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-2.5 text-sm font-bold text-[var(--ink)] hover:border-[var(--brand)]"
           >
             العودة للمكتبة
           </button>
@@ -909,25 +909,25 @@ export function BoardviewViewerPage({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#05070E] text-slate-100">
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[var(--bg)] text-[var(--ink)]">
       {/* Top Professional CAD Toolbar */}
-      <header className="z-30 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#090D1A]/95 px-2.5 py-2 backdrop-blur-xl sm:px-4">
+      <header className="z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 sm:px-4">
         {/* Back + Mode Toggle + Active Section Indicator */}
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => onNavigate(returnPath)}
             title={activeSection ? 'العودة للأقسام' : 'العودة للدوائر'}
-            className="inline-flex h-11 min-w-[44px] items-center gap-1.5 rounded-xl border border-white/[0.1] bg-white/[0.04] px-3 text-xs font-bold text-slate-200 transition hover:border-[#2F6BFF]/50 hover:text-white"
+            className="inline-flex h-11 min-w-[44px] items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs font-bold text-[var(--ink)] transition hover:border-[var(--brand)]"
           >
-            <ArrowRight className="h-4 w-4 text-[#22D3EE]" />
+            <ArrowRight className="h-4 w-4 text-[var(--link-and-active)]" />
             <span className="hidden sm:inline">
               {activeSection ? 'الأقسام' : 'الدوائر'}
             </span>
           </button>
 
           <div
-            className="inline-flex h-11 items-center rounded-xl border border-white/[0.08] bg-[#05070E] p-1"
+            className="inline-flex h-11 items-center rounded-xl border border-[var(--border)] bg-[var(--bg)] p-1"
             role="group"
             aria-label="وضع العرض"
           >
@@ -936,8 +936,8 @@ export function BoardviewViewerPage({
               onClick={() => setMode('pcb')}
               className={`h-9 rounded-lg px-2.5 text-xs font-bold transition sm:px-3 ${
                 mode === 'pcb'
-                  ? 'bg-[#2F6BFF] text-white shadow'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--ink)]'
               }`}
               dir="ltr"
             >
@@ -948,8 +948,8 @@ export function BoardviewViewerPage({
               onClick={() => setMode('schematic')}
               className={`h-9 rounded-lg px-2.5 text-xs font-bold transition sm:px-3 ${
                 mode === 'schematic'
-                  ? 'bg-[#2F6BFF] text-white shadow'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--ink)]'
               }`}
               dir="ltr"
             >
@@ -969,8 +969,8 @@ export function BoardviewViewerPage({
                 title="تبديل عرض أو تعتيم باقي أجزاء اللوحة"
                 className={`inline-flex h-11 min-w-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition ${
                   showRestOfBoard
-                    ? 'border-[#22D3EE]/50 bg-[#22D3EE]/15 text-[#22D3EE]'
-                    : 'border-white/[0.1] bg-white/[0.04] text-slate-200 hover:text-white'
+                    ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
+                    : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--ink)] hover:border-[var(--brand)]'
                 }`}
               >
                 {showRestOfBoard ? (
@@ -995,7 +995,7 @@ export function BoardviewViewerPage({
             icon={<Maximize2 className="h-4 w-4" />}
           />
 
-          <div className="mx-0.5 h-6 w-px bg-white/[0.08]" aria-hidden="true" />
+          <div className="mx-0.5 h-6 w-px bg-[var(--border)]" aria-hidden="true" />
 
           <ToolbarIconButton
             active={tool === 'select'}
@@ -1010,7 +1010,7 @@ export function BoardviewViewerPage({
             icon={<Hand className="h-4 w-4" />}
           />
 
-          <div className="mx-0.5 h-6 w-px bg-white/[0.08]" aria-hidden="true" />
+          <div className="mx-0.5 h-6 w-px bg-[var(--border)]" aria-hidden="true" />
 
           <ToolbarIconButton
             label="تكبير"
@@ -1036,8 +1036,8 @@ export function BoardviewViewerPage({
             aria-label="قلب الوجه العلوي / السفلي"
             className={`inline-flex h-11 min-w-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition ${
               side === 'bottom'
-                ? 'border-[#22D3EE]/50 bg-[#22D3EE]/15 text-[#22D3EE]'
-                : 'border-white/[0.08] bg-white/[0.04] text-slate-200 hover:border-white/20 hover:text-white'
+                ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
+                : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--ink)] hover:border-[var(--brand)]'
             }`}
           >
             <FlipHorizontal2 className="h-4 w-4 shrink-0" />
@@ -1053,7 +1053,7 @@ export function BoardviewViewerPage({
             icon={<Activity className="h-4 w-4" />}
           />
 
-          <div className="mx-0.5 h-6 w-px bg-white/[0.08]" aria-hidden="true" />
+          <div className="mx-0.5 h-6 w-px bg-[var(--border)]" aria-hidden="true" />
 
           <ToolbarIconButton
             active={drawer === 'search'}
@@ -1082,8 +1082,8 @@ export function BoardviewViewerPage({
         </div>
       </header>
 
-      {/* Main Viewport Area */}
-      <div className="relative flex-1 overflow-hidden">
+      {/* Main Viewport Area - PCB Canvas stays dark in both modes */}
+      <div className="relative flex-1 overflow-hidden bg-[#05070E]">
         <BoardviewCanvas
           ref={canvasRef}
           doc={doc}
@@ -1123,15 +1123,15 @@ export function BoardviewViewerPage({
         {/* Top HUD: Active Section Banner or Highlighted Net Banner */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-center gap-2">
           {activeSection && effectiveHighlightNets.length === 0 && (
-            <div className="pointer-events-auto flex items-center gap-2.5 rounded-2xl border border-[#22D3EE]/35 bg-[#090D1A]/90 px-4 py-2 text-xs shadow-xl backdrop-blur-xl">
-              <span className="font-bold text-[#22D3EE]">القسم:</span>
-              <span className="font-extrabold text-white">
+            <div className="pointer-events-auto flex items-center gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs shadow-[var(--shadow)]">
+              <span className="font-bold text-[var(--link-and-active)]">القسم:</span>
+              <span className="font-extrabold text-[var(--ink)]">
                 {activeSection.nameAr}
               </span>
               <button
                 type="button"
                 onClick={() => onNavigate(`/boardviews/viewer/${boardId}`)}
-                className="rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[11px] font-bold text-slate-200 hover:border-[#22D3EE]/50 hover:text-white"
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
               >
                 عرض اللوحة كاملة
               </button>
@@ -1139,30 +1139,30 @@ export function BoardviewViewerPage({
           )}
 
           {effectiveHighlightNets.length > 0 && (
-            <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-2xl border border-emerald-400/45 bg-[#071A12]/92 px-3.5 py-2 text-xs shadow-xl backdrop-blur-xl">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--success-border)] bg-[var(--surface)] px-3.5 py-2 text-xs shadow-[var(--shadow)]">
+              <span className="h-2.5 w-2.5 rounded-full bg-[var(--success)]" />
               {isolatedNet ? (
                 <>
-                  <span className="font-bold text-amber-300">مسار معزول:</span>
-                  <span className="font-mono font-extrabold text-emerald-300" dir="ltr">
+                  <span className="font-bold text-[var(--warning)]">مسار معزول:</span>
+                  <span className="font-mono font-extrabold text-[var(--success)]" dir="ltr">
                     {isolatedNet}
                   </span>
                   <button
                     type="button"
                     onClick={() => setIsolatedNet(null)}
-                    className="rounded-lg bg-white/10 px-2 py-0.5 text-[11px] font-bold text-white hover:bg-white/20"
+                    className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--brand)]"
                   >
                     إلغاء العزل
                   </button>
                 </>
               ) : (
                 <>
-                  <span className="font-mono font-bold text-emerald-300" dir="ltr">
+                  <span className="font-mono font-bold text-[var(--success)]" dir="ltr">
                     {effectiveHighlightNets.length === 1
                       ? effectiveHighlightNets[0]
                       : `${effectiveHighlightNets.length} مسارات متصلة`}
                   </span>
-                  <span className="text-slate-300">
+                  <span className="text-[var(--text-muted)]">
                     ({connectedNetEntries.length} نقطة)
                   </span>
                 </>
@@ -1171,7 +1171,7 @@ export function BoardviewViewerPage({
                 type="button"
                 onClick={handleClearSelection}
                 aria-label="إلغاء التحديد"
-                className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -1182,19 +1182,19 @@ export function BoardviewViewerPage({
         {/* Bottom-Left Device Label */}
         <div
           dir="ltr"
-          className="pointer-events-none absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-white/[0.1] bg-[#090D1A]/88 px-3.5 py-2 text-xs shadow-xl backdrop-blur-xl"
+          className="pointer-events-none absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs shadow-[var(--shadow)]"
         >
-          <span className="font-bold text-[#22D3EE]">{doc.brandName}</span>
-          <span className="text-slate-500">|</span>
-          <span className="font-bold text-white">{doc.modelName}</span>
-          <span className="text-slate-500">|</span>
-          <span className="font-mono text-slate-300">{doc.boardVersion}</span>
-          <span className="hidden text-slate-500 sm:inline">|</span>
-          <span className="hidden font-mono text-[11px] text-slate-400 sm:inline">
+          <span className="font-bold text-[var(--link-and-active)]">{doc.brandName}</span>
+          <span className="text-[var(--text-faint)]">|</span>
+          <span className="font-bold text-[var(--ink)]">{doc.modelName}</span>
+          <span className="text-[var(--text-faint)]">|</span>
+          <span className="font-mono text-[var(--text-muted)]">{doc.boardVersion}</span>
+          <span className="hidden text-[var(--text-faint)] sm:inline">|</span>
+          <span className="hidden font-mono text-[11px] text-[var(--text-muted)] sm:inline">
             {doc.components.length} parts · {side.toUpperCase()}
           </span>
           {isOfflineCached && (
-            <span className="inline-flex items-center gap-1 rounded-md border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+            <span className="inline-flex items-center gap-1 rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--warning)]">
               <WifiOff className="h-3 w-3" />
               Offline
             </span>
@@ -1206,19 +1206,19 @@ export function BoardviewViewerPage({
           <aside
             aria-label="لوحة فحص المكونات والمسارات"
             className="
-              absolute z-30 flex flex-col overflow-hidden border border-white/[0.12] bg-[#0B1020]/96 shadow-2xl backdrop-blur-2xl
+              absolute z-30 flex flex-col overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)]
               inset-x-0 bottom-0 max-h-[62vh] rounded-t-3xl
               md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:w-[390px] md:max-h-none md:rounded-[20px]
             "
           >
             {/* Mobile Drag Indicator */}
             <div className="flex justify-center pt-2.5 md:hidden" aria-hidden="true">
-              <span className="h-1.5 w-10 rounded-full bg-white/25" />
+              <span className="h-1.5 w-10 rounded-full bg-[var(--border)]" />
             </div>
 
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
-              <span className="text-sm font-extrabold text-white">
+            <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+              <span className="text-sm font-extrabold text-[var(--ink)]">
                 {drawer === 'layers' && 'إدارة الطبقات (Layers)'}
                 {drawer === 'search' && 'بحث في المكونات والمسارات'}
                 {drawer === 'settings' && 'الإعدادات والإشارات المرجعية'}
@@ -1241,8 +1241,8 @@ export function BoardviewViewerPage({
                       aria-label="حفظ كإشارة مرجعية"
                       className={`flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border transition ${
                         isCurrentBookmarked
-                          ? 'border-amber-400/50 bg-amber-500/20 text-amber-300'
-                          : 'border-white/10 bg-white/[0.04] text-slate-300 hover:text-white'
+                          ? 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]'
+                          : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--ink)]'
                       }`}
                     >
                       {isCurrentBookmarked ? (
@@ -1257,7 +1257,7 @@ export function BoardviewViewerPage({
                   type="button"
                   onClick={() => setDrawer('none')}
                   aria-label="إغلاق اللوحة"
-                  className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-300 hover:text-white"
+                  className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--ink)]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1305,17 +1305,17 @@ export function BoardviewViewerPage({
                   ).map(([key, title, desc]) => (
                     <label
                       key={key}
-                      className="flex min-h-[56px] cursor-pointer items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3.5 transition hover:border-white/15"
+                      className="flex min-h-[56px] cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-3.5 transition hover:border-[var(--brand)]"
                     >
                       <div>
-                        <div className="text-sm font-bold text-white">{title}</div>
-                        <div className="text-xs text-slate-400">{desc}</div>
+                        <div className="text-sm font-bold text-[var(--ink)]">{title}</div>
+                        <div className="text-xs text-[var(--text-muted)]">{desc}</div>
                       </div>
                       <input
                         type="checkbox"
                         checked={layers[key]}
                         onChange={() => toggleLayer(key)}
-                        className="h-5 w-5 cursor-pointer accent-[#2F6BFF]"
+                        className="h-5 w-5 cursor-pointer accent-[var(--brand)]"
                       />
                     </label>
                   ))}
@@ -1326,20 +1326,20 @@ export function BoardviewViewerPage({
               {drawer === 'search' && (
                 <div className="space-y-4">
                   <div className="relative">
-                    <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
                     <input
                       type="search"
                       autoFocus
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="ابحث مثل: U201 أو L503 أو VBUS أو VPH_PWR"
-                      className="h-12 w-full rounded-xl border border-white/[0.12] bg-[#05070E] pr-10 pl-3 text-sm text-white placeholder:text-slate-500 focus:border-[#2F6BFF] focus:outline-none"
+                      className="h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pr-10 pl-3 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                     />
                   </div>
 
                   {!searchQuery.trim() ? (
-                    <div className="space-y-2 text-xs text-slate-400">
-                      <p className="font-semibold text-slate-300">بحث سريع:</p>
+                    <div className="space-y-2 text-xs text-[var(--text-muted)]">
+                      <p className="font-semibold text-[var(--ink)]">بحث سريع:</p>
                       <div className="flex flex-wrap gap-2" dir="ltr">
                         {[
                           'U201',
@@ -1355,7 +1355,7 @@ export function BoardviewViewerPage({
                             key={q}
                             type="button"
                             onClick={() => setSearchQuery(q)}
-                            className="min-h-[38px] rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 font-mono text-xs text-cyan-300 hover:border-[#2F6BFF]"
+                            className="min-h-[38px] rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 font-mono text-xs text-[var(--link-and-active)] hover:border-[var(--brand)]"
                           >
                             {q}
                           </button>
@@ -1366,7 +1366,7 @@ export function BoardviewViewerPage({
                     <div className="space-y-4">
                       {searchResults.nets.length > 0 && (
                         <div className="space-y-1.5">
-                          <p className="text-xs font-bold text-emerald-400">
+                          <p className="text-xs font-bold text-[var(--success)]">
                             المسارات (Nets)
                           </p>
                           {searchResults.nets.map((item) => (
@@ -1393,13 +1393,13 @@ export function BoardviewViewerPage({
                                   );
                                 }
                               }}
-                              className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-left hover:border-emerald-400/40"
+                              className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-left hover:border-[var(--success-border)]"
                               dir="ltr"
                             >
-                              <span className="font-mono text-xs font-bold text-emerald-300">
+                              <span className="font-mono text-xs font-bold text-[var(--success)]">
                                 {item.net}
                               </span>
-                              <span className="font-mono text-[11px] text-slate-400">
+                              <span className="font-mono text-[11px] text-[var(--text-muted)]">
                                 {item.count} pins
                               </span>
                             </button>
@@ -1409,7 +1409,7 @@ export function BoardviewViewerPage({
 
                       {searchResults.components.length > 0 && (
                         <div className="space-y-1.5">
-                          <p className="text-xs font-bold text-pink-400">
+                          <p className="text-xs font-bold text-[var(--warning)]">
                             المكونات (Components)
                           </p>
                           {searchResults.components.map((comp) => (
@@ -1417,21 +1417,21 @@ export function BoardviewViewerPage({
                               key={comp.id}
                               type="button"
                               onClick={() => jumpToComponent(comp)}
-                              className="flex min-h-[48px] w-full items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-left hover:border-pink-400/40"
+                              className="flex min-h-[48px] w-full items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-left hover:border-[var(--brand)]"
                               dir="ltr"
                             >
                               <div>
-                                <div className="font-mono text-xs font-bold text-white">
+                                <div className="font-mono text-xs font-bold text-[var(--ink)]">
                                   {comp.designator}{' '}
-                                  <span className="text-slate-400">
+                                  <span className="text-[var(--text-muted)]">
                                     ({comp.side.toUpperCase()})
                                   </span>
                                 </div>
-                                <div className="text-[11px] text-slate-400">
+                                <div className="text-[11px] text-[var(--text-muted)]">
                                   {comp.value}
                                 </div>
                               </div>
-                              <Crosshair className="h-4 w-4 text-pink-400" />
+                              <Crosshair className="h-4 w-4 text-[var(--link-and-active)]" />
                             </button>
                           ))}
                         </div>
@@ -1439,7 +1439,7 @@ export function BoardviewViewerPage({
 
                       {searchResults.pins.length > 0 && (
                         <div className="space-y-1.5">
-                          <p className="text-xs font-bold text-[#22D3EE]">
+                          <p className="text-xs font-bold text-[var(--link-and-active)]">
                             الأرجل (Pins)
                           </p>
                           {searchResults.pins.map(({ comp, pin }) => (
@@ -1447,14 +1447,14 @@ export function BoardviewViewerPage({
                               key={pin.id}
                               type="button"
                               onClick={() => jumpToComponent(comp, pin)}
-                              className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-left hover:border-[#22D3EE]/40"
+                              className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-left hover:border-[var(--brand)]"
                               dir="ltr"
                             >
-                              <span className="font-mono text-xs font-bold text-white">
+                              <span className="font-mono text-xs font-bold text-[var(--ink)]">
                                 {comp.designator}.{pin.pinNumber} →{' '}
-                                <span className="text-emerald-300">{pin.net}</span>
+                                <span className="text-[var(--success)]">{pin.net}</span>
                               </span>
-                              <Crosshair className="h-3.5 w-3.5 text-[#22D3EE]" />
+                              <Crosshair className="h-3.5 w-3.5 text-[var(--link-and-active)]" />
                             </button>
                           ))}
                         </div>
@@ -1463,7 +1463,7 @@ export function BoardviewViewerPage({
                       {searchResults.nets.length === 0 &&
                         searchResults.components.length === 0 &&
                         searchResults.pins.length === 0 && (
-                          <p className="py-6 text-center text-xs text-slate-400">
+                          <p className="py-6 text-center text-xs text-[var(--text-muted)]">
                             لا توجد نتائج مطابقة لـ «{searchQuery}»
                           </p>
                         )}
@@ -1476,11 +1476,11 @@ export function BoardviewViewerPage({
               {drawer === 'settings' && (
                 <div className="space-y-6">
                   <div className="space-y-2.5">
-                    <h4 className="text-xs font-bold text-amber-300">
+                    <h4 className="text-xs font-bold text-[var(--warning)]">
                       الإشارات المرجعية المحفوظة ({bookmarks.length})
                     </h4>
                     {bookmarks.length === 0 ? (
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-[var(--text-muted)]">
                         حدد أي مكوّن أو مسار واضغط أيقونة الحفظ لإضافته هنا.
                       </p>
                     ) : (
@@ -1488,7 +1488,7 @@ export function BoardviewViewerPage({
                         {bookmarks.map((bm) => (
                           <div
                             key={bm.id}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] p-2.5"
+                            className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5"
                           >
                             <button
                               type="button"
@@ -1511,10 +1511,10 @@ export function BoardviewViewerPage({
                               }}
                               className="min-h-[40px] flex-1 text-right"
                             >
-                              <div className="font-mono text-xs font-bold text-white" dir="ltr">
+                              <div className="font-mono text-xs font-bold text-[var(--ink)]" dir="ltr">
                                 {bm.label}
                               </div>
-                              <div className="text-[11px] text-slate-400" dir="ltr">
+                              <div className="text-[11px] text-[var(--text-muted)]" dir="ltr">
                                 {bm.sublabel}
                               </div>
                             </button>
@@ -1528,7 +1528,7 @@ export function BoardviewViewerPage({
                                 persistPrefs(undefined, next);
                               }}
                               aria-label="حذف الإشارة المرجعية"
-                              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-slate-400 hover:text-rose-400"
+                              className="flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-[var(--text-faint)] hover:text-[var(--danger)]"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -1538,9 +1538,9 @@ export function BoardviewViewerPage({
                     )}
                   </div>
 
-                  <div className="space-y-2.5 border-t border-white/[0.08] pt-4">
+                  <div className="space-y-2.5 border-t border-[var(--divider)] pt-4">
                     <div className="flex items-center justify-between">
-                      <h4 className="text-xs font-bold text-emerald-300">
+                      <h4 className="text-xs font-bold text-[var(--success)]">
                         المخططات المحفوظة أوفلاين ({cachedBoards.length})
                       </h4>
                       <button
@@ -1555,7 +1555,7 @@ export function BoardviewViewerPage({
                             ok ? 'success' : 'error'
                           );
                         }}
-                        className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-500/20"
+                        className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-[var(--success-border)] bg-[var(--success-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--success)] hover:border-[var(--success)]"
                       >
                         <HardDriveDownload className="h-3.5 w-3.5" />
                         <span>حفظ الآن</span>
@@ -1566,7 +1566,7 @@ export function BoardviewViewerPage({
                         {cachedBoards.map((entry) => (
                           <div
                             key={entry.boardId}
-                            className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] p-2"
+                            className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2"
                           >
                             <button
                               type="button"
@@ -1576,10 +1576,10 @@ export function BoardviewViewerPage({
                               }}
                               className="min-w-0 flex-1 text-right"
                             >
-                              <div className="truncate text-xs font-bold text-white" dir="ltr">
+                              <div className="truncate text-xs font-bold text-[var(--ink)]" dir="ltr">
                                 {entry.brandName} {entry.modelName}
                               </div>
-                              <div className="truncate text-[10px] text-slate-400" dir="ltr">
+                              <div className="truncate text-[10px] text-[var(--text-muted)]" dir="ltr">
                                 {entry.boardVersion} · {entry.componentsCount} parts
                               </div>
                             </button>
@@ -1590,7 +1590,7 @@ export function BoardviewViewerPage({
                                 setCachedBoards(listOfflineCachedBoards());
                               }}
                               aria-label="حذف النسخة المحفوظة"
-                              className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-slate-400 hover:text-rose-400"
+                              className="flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg text-[var(--text-faint)] hover:text-[var(--danger)]"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1600,7 +1600,7 @@ export function BoardviewViewerPage({
                     )}
                   </div>
 
-                  <div className="border-t border-white/[0.08] pt-4">
+                  <div className="border-t border-[var(--divider)] pt-4">
                     <button
                       type="button"
                       onClick={() => {
@@ -1614,7 +1614,7 @@ export function BoardviewViewerPage({
                         }
                         showToast('تمت إعادة ضبط زاوية الرؤية والطبقات', 'info');
                       }}
-                      className="min-h-[44px] w-full rounded-xl border border-white/[0.1] bg-white/[0.04] py-2.5 text-xs font-bold text-slate-200 hover:text-white"
+                      className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] py-2.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
                     >
                       إعادة ضبط العرض والطبقات الافتراضية
                     </button>
@@ -1627,16 +1627,16 @@ export function BoardviewViewerPage({
                 <div className="space-y-4">
                   {/* Component Summary Card */}
                   {selectedComponent && (
-                    <div className="space-y-2.5 rounded-2xl border border-pink-500/35 bg-pink-500/[0.06] p-4">
+                    <div className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4">
                       <div className="flex items-center justify-between gap-2">
                         <span
-                          className="font-mono text-base font-extrabold text-pink-300"
+                          className="font-mono text-base font-extrabold text-[var(--link-and-active)]"
                           dir="ltr"
                         >
                           {selectedComponent.designator}
                         </span>
                         <span
-                          className="rounded-lg border border-white/10 bg-[#05070E] px-2.5 py-0.5 font-mono text-[11px] text-slate-300"
+                          className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]"
                           dir="ltr"
                         >
                           {selectedComponent.kind.toUpperCase()} ·{' '}
@@ -1644,21 +1644,21 @@ export function BoardviewViewerPage({
                           {selectedComponent.side.toUpperCase()}
                         </span>
                       </div>
-                      <div className="font-mono text-xs font-bold text-white" dir="ltr">
+                      <div className="font-mono text-xs font-bold text-[var(--ink)]" dir="ltr">
                         {selectedComponent.value}
                       </div>
-                      <p className="text-xs leading-relaxed text-slate-300">
+                      <p className="text-xs leading-relaxed text-[var(--text-muted)]">
                         {selectedComponent.description}
                       </p>
 
                       {/* Component Pins List with Tap-to-Focus & Long-Press-to-Isolate */}
                       {selectedComponent.pins.length > 0 && (
-                        <div className="space-y-2 border-t border-white/[0.08] pt-3">
+                        <div className="space-y-2 border-t border-[var(--divider)] pt-3">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-slate-300">
+                            <span className="text-[11px] font-bold text-[var(--ink)]">
                               أرجل المكوّن ومساراتها ({selectedComponent.pins.length})
                             </span>
-                            <span className="text-[10px] text-[#22D3EE]">
+                            <span className="text-[10px] text-[var(--link-and-active)]">
                               اضغط مطولاً لعزل مسار واحد
                             </span>
                           </div>
@@ -1672,10 +1672,10 @@ export function BoardviewViewerPage({
                                   key={pin.id}
                                   className={`flex items-center gap-1.5 rounded-xl border p-1 transition ${
                                     isIsolated
-                                      ? 'border-amber-400/60 bg-amber-500/15'
+                                      ? 'border-[var(--warning-border)] bg-[var(--warning-bg)]'
                                       : isPinActive
-                                      ? 'border-emerald-400/60 bg-emerald-500/15'
-                                      : 'border-white/[0.06] bg-[#05070E]/80'
+                                      ? 'border-[var(--success-border)] bg-[var(--success-bg)]'
+                                      : 'border-[var(--border)] bg-[var(--surface)]'
                                   }`}
                                 >
                                   <button
@@ -1696,20 +1696,20 @@ export function BoardviewViewerPage({
                                     className="flex min-h-[38px] flex-1 items-center justify-between gap-2 px-2 text-xs"
                                     dir="ltr"
                                   >
-                                    <span className="font-mono text-slate-300">
+                                    <span className="font-mono text-[var(--text-muted)]">
                                       Pin {pin.pinNumber}
                                     </span>
                                     <span
                                       className={`font-mono font-bold ${
                                         pin.net === 'GND'
-                                          ? 'text-slate-400'
-                                          : 'text-emerald-300'
+                                          ? 'text-[var(--text-muted)]'
+                                          : 'text-[var(--success)]'
                                       }`}
                                     >
                                       {pin.net}
                                     </span>
                                     {(pin.diodeValue || pin.refValue) && (
-                                      <span className="rounded bg-red-500/20 px-1.5 py-0.5 font-mono text-[10px] text-red-300">
+                                      <span className="rounded bg-[var(--danger-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--danger)]">
                                         {pin.diodeValue || pin.refValue}
                                       </span>
                                     )}
@@ -1722,8 +1722,8 @@ export function BoardviewViewerPage({
                                     aria-label={`عزل المسار ${pin.net}`}
                                     className={`flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border text-xs transition ${
                                       isIsolated
-                                        ? 'border-amber-400 bg-amber-500/25 text-amber-200'
-                                        : 'border-white/10 bg-white/[0.03] text-slate-400 hover:border-[#22D3EE]/50 hover:text-[#22D3EE]'
+                                        ? 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]'
+                                        : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--link-and-active)]'
                                     }`}
                                   >
                                     <Filter className="h-3.5 w-3.5" />
@@ -1739,17 +1739,17 @@ export function BoardviewViewerPage({
 
                   {/* Power-Path Mode Card (for kind === 'power' nets) */}
                   {availablePowerRails.length > 0 && activePowerChain && (
-                    <div className="space-y-3 rounded-2xl border border-amber-400/35 bg-gradient-to-b from-amber-500/[0.08] to-[#05070E]/90 p-4">
+                    <div className="space-y-3 rounded-2xl border border-[var(--warning-border)] bg-[var(--bg)] p-4">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <Zap className="h-4 w-4 text-amber-300" />
-                          <span className="text-xs font-extrabold text-amber-200">
+                          <Zap className="h-4 w-4 text-[var(--warning)]" />
+                          <span className="text-xs font-extrabold text-[var(--warning)]">
                             وضع مسار الطاقة (Power-Path)
                           </span>
                         </div>
                         {activePowerNet && (
                           <span
-                            className="font-mono text-xs font-bold text-emerald-300"
+                            className="font-mono text-xs font-bold text-[var(--success)]"
                             dir="ltr"
                           >
                             {activePowerNet}
@@ -1766,8 +1766,8 @@ export function BoardviewViewerPage({
                               onClick={() => setActivePowerNet(rail)}
                               className={`min-h-[34px] shrink-0 rounded-lg border px-2.5 py-1 font-mono text-[11px] font-bold transition ${
                                 activePowerNet === rail
-                                  ? 'border-amber-400 bg-amber-500/25 text-amber-200'
-                                  : 'border-white/10 bg-white/[0.04] text-slate-300 hover:text-white'
+                                  ? 'border-[var(--warning)] bg-[var(--warning-bg)] text-[var(--warning)]'
+                                  : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:text-[var(--ink)]'
                               }`}
                             >
                               {rail}
@@ -1779,8 +1779,8 @@ export function BoardviewViewerPage({
                       <div className="space-y-2">
                         {activePowerChain.map((stage, sIdx) => (
                           <div key={stage.stage} className="space-y-1.5">
-                            <div className="flex items-center gap-2 text-[11px] font-bold text-slate-300">
-                              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/20 font-mono text-[10px] text-amber-300">
+                            <div className="flex items-center gap-2 text-[11px] font-bold text-[var(--ink)]">
+                              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--warning-bg)] font-mono text-[10px] text-[var(--warning)]">
                                 {sIdx + 1}
                               </span>
                               <span>{stage.titleAr}</span>
@@ -1792,10 +1792,10 @@ export function BoardviewViewerPage({
                                   key={`${stage.stage}-${pin.id}`}
                                   type="button"
                                   onClick={() => jumpToComponent(component, pin)}
-                                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-white/10 bg-[#0B1020] px-2.5 py-1 font-mono text-[11px] font-bold text-white transition hover:border-emerald-400/60 hover:text-emerald-300"
+                                  className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-[11px] font-bold text-[var(--ink)] transition hover:border-[var(--brand)] hover:text-[var(--link-and-active)]"
                                 >
                                   <span>{component.designator}</span>
-                                  <span className="text-[10px] text-slate-400">
+                                  <span className="text-[10px] text-[var(--text-muted)]">
                                     .{pin.pinNumber}
                                   </span>
                                 </button>
@@ -1803,7 +1803,7 @@ export function BoardviewViewerPage({
                             </div>
 
                             {sIdx < activePowerChain.length - 1 && (
-                              <div className="flex items-center pr-2 text-amber-400/70">
+                              <div className="flex items-center pr-2 text-[var(--warning)]">
                                 <ArrowLeft className="h-3.5 w-3.5 -rotate-90" />
                               </div>
                             )}
@@ -1817,16 +1817,16 @@ export function BoardviewViewerPage({
                   {selectedPin && (
                     <form
                       onSubmit={handleSavePinCustomData}
-                      className="space-y-3 rounded-2xl border border-[#22D3EE]/30 bg-[#05070E]/90 p-4"
+                      className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-[#22D3EE]">
+                        <span className="text-xs font-extrabold text-[var(--link-and-active)]">
                           قياسات الرجل {selectedPin.designator}.
                           {selectedPin.pinNumber}
                         </span>
                         {(selectedPin.diodeValue || selectedPin.refValue) && (
                           <span
-                            className="rounded-md bg-amber-500/20 px-2 py-0.5 font-mono text-[11px] font-bold text-amber-300"
+                            className="rounded-md bg-[var(--warning-bg)] px-2 py-0.5 font-mono text-[11px] font-bold text-[var(--warning)]"
                             dir="ltr"
                           >
                             Ref: {selectedPin.diodeValue || selectedPin.refValue}V
@@ -1836,7 +1836,7 @@ export function BoardviewViewerPage({
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
-                          <label className="mb-1 block text-[11px] text-slate-400">
+                          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
                             قيمة الممانعة (Diode)
                           </label>
                           <input
@@ -1849,11 +1849,11 @@ export function BoardviewViewerPage({
                               selectedPin.refValue ||
                               '0.390'
                             }
-                            className="h-10 w-full rounded-lg border border-white/10 bg-[#0B1020] px-2.5 font-mono text-xs text-white focus:border-[#2F6BFF] focus:outline-none"
+                            className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 font-mono text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-[11px] text-slate-400">
+                          <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
                             المقاومة المقاسة (Ω)
                           </label>
                           <input
@@ -1862,13 +1862,13 @@ export function BoardviewViewerPage({
                             value={pinResInput}
                             onChange={(e) => setPinResInput(e.target.value)}
                             placeholder={selectedPin.resistanceValue || '1.2 kΩ'}
-                            className="h-10 w-full rounded-lg border border-white/10 bg-[#0B1020] px-2.5 font-mono text-xs text-white focus:border-[#2F6BFF] focus:outline-none"
+                            className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 font-mono text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-[11px] text-slate-400">
+                        <label className="mb-1 block text-[11px] text-[var(--text-muted)]">
                           ملاحظة الفني
                         </label>
                         <textarea
@@ -1876,13 +1876,13 @@ export function BoardviewViewerPage({
                           value={pinNoteInput}
                           onChange={(e) => setPinNoteInput(e.target.value)}
                           placeholder="سجّل قراءتك أو حالة العطل..."
-                          className="w-full rounded-lg border border-white/10 bg-[#0B1020] p-2 text-xs text-white placeholder:text-slate-500 focus:border-[#2F6BFF] focus:outline-none"
+                          className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-xs text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
                         />
                       </div>
 
                       <button
                         type="submit"
-                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[#2F6BFF] py-2 text-xs font-bold text-white hover:bg-[#2558DB]"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--brand)] py-2 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
                       >
                         <Save className="h-3.5 w-3.5" />
                         <span>حفظ القياس والملاحظة</span>
@@ -1894,14 +1894,14 @@ export function BoardviewViewerPage({
                   {effectiveHighlightNets.length > 0 && (
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-xs font-extrabold text-emerald-400">
+                        <h4 className="text-xs font-extrabold text-[var(--success)]">
                           كل المكونات المتصلة بالمسار ({connectedNetEntries.length})
                         </h4>
                         {isolatedNet && (
                           <button
                             type="button"
                             onClick={() => setIsolatedNet(null)}
-                            className="text-[11px] font-bold text-amber-300 underline"
+                            className="text-[11px] font-bold text-[var(--warning)] underline"
                           >
                             عرض جميع مسارات العنصر
                           </button>
@@ -1921,22 +1921,22 @@ export function BoardviewViewerPage({
                                 onClick={() => jumpToComponent(component, pin)}
                                 className={`flex min-h-[48px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition ${
                                   isCurrent
-                                    ? 'border-emerald-400 bg-emerald-500/20'
-                                    : 'border-white/[0.06] bg-white/[0.03] hover:border-emerald-400/45'
+                                    ? 'border-[var(--success-border)] bg-[var(--success-bg)]'
+                                    : 'border-[var(--border)] bg-[var(--bg)] hover:border-[var(--brand)]'
                                 }`}
                                 dir="ltr"
                               >
                                 <div className="min-w-0">
-                                  <div className="font-mono text-xs font-bold text-white">
+                                  <div className="font-mono text-xs font-bold text-[var(--ink)]">
                                     {component.designator}.{pin.pinNumber}{' '}
-                                    <span className="text-emerald-300">
+                                    <span className="text-[var(--success)]">
                                       ({netName})
                                     </span>{' '}
-                                    <span className="text-[10px] text-slate-400">
+                                    <span className="text-[10px] text-[var(--text-muted)]">
                                       [{component.side.toUpperCase()}]
                                     </span>
                                   </div>
-                                  <div className="truncate text-[11px] text-slate-400">
+                                  <div className="truncate text-[11px] text-[var(--text-muted)]">
                                     {component.value}
                                   </div>
                                 </div>
@@ -1949,8 +1949,8 @@ export function BoardviewViewerPage({
                                       className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                                         pin.badgeTone === 'red' ||
                                         custom?.diodeMeasured
-                                          ? 'bg-red-500/25 text-red-300'
-                                          : 'bg-amber-500/25 text-amber-300'
+                                          ? 'bg-[var(--danger-bg)] text-[var(--danger)]'
+                                          : 'bg-[var(--warning-bg)] text-[var(--warning)]'
                                       }`}
                                     >
                                       {custom?.diodeMeasured ||
@@ -1958,7 +1958,7 @@ export function BoardviewViewerPage({
                                         pin.refValue}
                                     </span>
                                   )}
-                                  <Crosshair className="h-3.5 w-3.5 text-emerald-400" />
+                                  <Crosshair className="h-3.5 w-3.5 text-[var(--success)]" />
                                 </div>
                               </button>
                             );
@@ -1996,8 +1996,8 @@ function ToolbarIconButton({
       aria-pressed={active}
       className={`inline-flex h-11 min-w-[44px] shrink-0 items-center justify-center rounded-xl border transition ${
         active
-          ? 'border-[#2F6BFF] bg-[#2F6BFF] text-white shadow-[0_0_16px_-4px_rgba(47,107,255,0.85)]'
-          : 'border-white/[0.08] bg-white/[0.04] text-slate-300 hover:border-white/20 hover:text-white'
+          ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+          : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
       }`}
     >
       {icon}

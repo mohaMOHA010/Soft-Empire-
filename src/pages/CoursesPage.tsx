@@ -58,11 +58,11 @@ export function CoursesPage({
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <FadeSlideUp>
         <div className="max-w-3xl space-y-3 mb-10">
-          <p className="text-sm font-semibold text-cyan-300">البرامج التدريبية</p>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white">
+          <p className="text-sm font-semibold text-[var(--link-and-active)]">البرامج التدريبية</p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-[var(--ink)]">
             كورسات صيانة الموبايل والسوفت وير
           </h1>
-          <p className="text-base leading-7 text-slate-300">
+          <p className="text-base leading-7 text-[var(--text-muted)]">
             اختر المسار المناسب لمستواك وهدفك المهني، مع إمكانية الاطلاع على المنهج التفصيلي وعدد الدروس والتسجيل المباشر.
           </p>
         </div>
@@ -71,13 +71,13 @@ export function CoursesPage({
       {/* Search and Category Filters */}
       <div className="glass-card rounded-2xl p-4 sm:p-5 mb-10 space-y-4">
         <div className="relative">
-          <Search className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[var(--text-faint)]" />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="ابحث عن كورس (مثال: هارد وير، سوفت وير، سيرفرات)..."
-            className="w-full rounded-xl border border-sky-400/20 bg-[#0A0E1A]/80 py-3 pr-12 pl-4 text-sm text-white placeholder:text-slate-500 focus:border-[#2F6BFF] focus:outline-none"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] py-3 pr-12 pl-4 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
           />
         </div>
 
@@ -91,8 +91,8 @@ export function CoursesPage({
                 onClick={() => setCategory(tab.id)}
                 className={`cursor-pointer whitespace-nowrap shrink-0 rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold transition-colors ${
                   active
-                    ? 'bg-[#2F6BFF] text-white shadow-[0_0_16px_-4px_rgba(47,107,255,0.75)]'
-                    : 'bg-slate-900/70 text-slate-300 hover:bg-slate-800 hover:text-white'
+                    ? 'bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+                    : 'border border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]'
                 }`}
               >
                 {tab.label}
@@ -105,17 +105,17 @@ export function CoursesPage({
       {loading ? (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="glass-card h-80 rounded-2xl animate-pulse" />
+            <div key={i} className="glass-card h-80 rounded-2xl animate-pulse bg-[var(--surface-muted)]" />
           ))}
         </div>
       ) : error ? (
-        <div className="glass-card rounded-2xl p-8 text-center text-rose-300">
+        <div className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-8 text-center text-[var(--danger)]">
           {error}
         </div>
       ) : courses.length === 0 ? (
         <div className="glass-card rounded-2xl p-10 text-center space-y-3">
-          <p className="text-lg font-bold text-white">لا توجد كورسات مطابقة لبحثك</p>
-          <p className="text-sm text-slate-400">جرّب مسح نص البحث أو اختيار تصنيف آخر.</p>
+          <p className="text-lg font-bold text-[var(--ink)]">لا توجد كورسات مطابقة لبحثك</p>
+          <p className="text-sm text-[var(--text-muted)]">جرّب مسح نص البحث أو اختيار تصنيف آخر.</p>
         </div>
       ) : (
         <StaggerGrid className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -128,13 +128,12 @@ export function CoursesPage({
                     alt={course.title}
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0E1A] via-[#0A0E1A]/20 to-transparent" />
                 </div>
 
                 <div className="flex flex-1 flex-col justify-between p-6 space-y-5">
                   <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
-                      <span className="text-cyan-300 font-semibold">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+                      <span className="text-[var(--link-and-active)] font-bold">
                         {COURSE_CATEGORY_LABELS[course.category] || course.category}
                       </span>
                       <span aria-hidden="true">·</span>
@@ -143,30 +142,30 @@ export function CoursesPage({
                       <span className="tabular-nums">{course.lessonsCount ?? 0} دروس</span>
                     </div>
 
-                    <h2 className="text-xl font-extrabold text-white group-hover:text-sky-300 transition-colors">
+                    <h2 className="text-xl font-extrabold text-[var(--ink)] group-hover:text-[var(--link-and-active)] transition-colors">
                       {course.title}
                     </h2>
 
-                    <p className="text-sm leading-7 text-slate-300">
+                    <p className="text-sm leading-7 text-[var(--text-muted)]">
                       {course.shortDesc}
                     </p>
 
-                    <div className="text-xs text-slate-400">
-                      المحاضر: <span className="text-slate-200 font-semibold">{course.instructorName}</span>
+                    <div className="text-xs text-[var(--text-muted)]">
+                      المحاضر: <span className="text-[var(--ink)] font-semibold">{course.instructorName}</span>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-4 border-t border-slate-800/80 pt-4">
+                  <div className="flex items-center justify-between gap-4 border-t border-[var(--divider)] pt-4">
                     <div>
-                      <span className="text-xs text-slate-400 block">السعر</span>
-                      <span className="text-lg font-extrabold text-white tabular-nums">
+                      <span className="text-xs text-[var(--text-muted)] block">السعر</span>
+                      <span className="text-lg font-extrabold text-[var(--ink)] tabular-nums">
                         {course.price.toLocaleString('en-US')} {course.currency}
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => onNavigate(`/courses/${course.slug}`)}
-                      className="cursor-pointer whitespace-nowrap rounded-xl bg-[#2F6BFF] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#2459DF] transition-colors"
+                      className="cursor-pointer whitespace-nowrap rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
                     >
                       عرض المنهج والتسجيل
                     </button>

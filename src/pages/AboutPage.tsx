@@ -22,35 +22,35 @@ export function AboutPage({
       <FadeSlideUp>
         <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
           <div className="lg:col-span-6 flex flex-col justify-center space-y-5">
-            <p className="text-sm font-semibold text-cyan-300">عن Soft Empire</p>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-white leading-tight [text-wrap:balance]">
+            <p className="text-sm font-semibold text-[var(--link-and-active)]">عن Soft Empire</p>
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-[var(--ink)] leading-tight [text-wrap:balance]">
               Soft Empire (إمبراطورية السوفت) — مركز تدريب وخدمات معتمد في مصر والشرق الأوسط
             </h1>
-            <p className="text-base leading-8 text-slate-300">
+            <p className="text-base leading-8 text-[var(--text-muted)]">
               تأسست منصة Soft Empire (إمبراطورية السوفت) في مصر (كفر الشيخ – مدينة دسوق) لتقديم تدريب هندسي وتطبيقي حقيقي يجمع بين مهارات صيانة الهارد وير الدقيقة، واحتراف السوفت وير عبر البوكسات والأدوات السحابية، وفهم اقتصاد سيرفرات الهواتف المحمولة.
             </p>
-            <p className="text-base leading-8 text-slate-300">
+            <p className="text-base leading-8 text-[var(--text-muted)]">
               نخدم المتدربين داخل مصر في مقرنا بمدينة دسوق (كفر الشيخ)، ونصل إلى طلابنا في السعودية والإمارات والأردن والكويت والمغرب العربي عبر منصتنا التعليمية التفاعلية.
             </p>
             <div className="flex flex-wrap gap-4 pt-2">
               <button
                 type="button"
                 onClick={() => onNavigate('/courses')}
-                className="cursor-pointer rounded-2xl bg-[#2F6BFF] px-6 py-3 text-sm font-bold text-white hover:bg-[#2459DF]"
+                className="cursor-pointer rounded-2xl bg-[var(--brand)] px-6 py-3 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
                 استعراض الكورسات
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/contact')}
-                className="cursor-pointer rounded-2xl border border-sky-400/25 bg-slate-900/60 px-6 py-3 text-sm font-semibold text-white hover:border-cyan-400/50"
+                className="cursor-pointer rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-6 py-3 text-sm font-semibold text-[var(--ink)] hover:border-[var(--brand)] hover:text-[var(--link-and-active)] transition-colors"
               >
                 تواصل مع الإدارة
               </button>
             </div>
           </div>
 
-          <div className="lg:col-span-6 overflow-hidden rounded-3xl border border-sky-400/20">
+          <div className="lg:col-span-6 overflow-hidden rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)]">
             <ResilientImage
               src="/src/assets/images/about_academy_studio_1796497859251.jpg"
               alt="قاعة التدريب العملي في Soft Empire (إمبراطورية السوفت) بمدينة دسوق - كفر الشيخ"
@@ -86,11 +86,11 @@ export function AboutPage({
           const Icon = card.icon;
           return (
             <div key={card.title} className="glass-card rounded-2xl p-6 space-y-3">
-              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#2F6BFF]/15 text-[#60A5FA]">
+              <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface-muted)] text-[var(--link-and-active)]">
                 <Icon className="h-5 w-5" />
               </div>
-              <h2 className="text-lg font-extrabold text-white">{card.title}</h2>
-              <p className="text-sm leading-7 text-slate-300">{card.desc}</p>
+              <h2 className="text-lg font-extrabold text-[var(--ink)]">{card.title}</h2>
+              <p className="text-sm leading-7 text-[var(--text-muted)]">{card.desc}</p>
             </div>
           );
         })}

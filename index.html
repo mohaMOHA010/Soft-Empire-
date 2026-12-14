@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" class="dark">
+<html lang="ar" dir="rtl" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,7 +8,24 @@
       name="description"
       content="منصة Soft Empire (إمبراطورية السوفت) لتعلّم صيانة الموبايل باحتراف في مصر والشرق الأوسط: كورسات سوفت وير أونلاين وأوفلاين، هارد وير وميكروسولدرينج، ومكتبة مخططات وسيرفرات الهواتف المحمولة."
     />
-    <meta name="theme-color" content="#0A0E1A" />
+    <meta name="theme-color" content="#F4F6F3" />
+    <script>
+      (function () {
+        var theme = 'light';
+        try {
+          var saved = window.localStorage.getItem('se-theme');
+          if (saved === 'dark' || saved === 'light') {
+            theme = saved;
+          }
+        } catch (e) {}
+        document.documentElement.setAttribute('data-theme', theme);
+        document.documentElement.style.colorScheme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) {
+          meta.setAttribute('content', theme === 'dark' ? '#0A1412' : '#F4F6F3');
+        }
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.json" />
     <meta property="og:type" content="website" />
@@ -39,7 +56,7 @@
       }
     </script>
   </head>
-  <body class="bg-[#0A0E1A] text-slate-100 antialiased selection:bg-[#2F6BFF]/30 selection:text-white">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

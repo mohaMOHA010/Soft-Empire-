@@ -41,10 +41,10 @@ const SEVERITY_LABELS: Record<MaintenanceSeverity, string> = {
 };
 
 const SEVERITY_TEXT_CLASS: Record<MaintenanceSeverity, string> = {
-  low: 'text-emerald-300',
-  medium: 'text-amber-300',
-  high: 'text-orange-300',
-  critical: 'text-rose-300',
+  low: 'text-[var(--success)]',
+  medium: 'text-[var(--warning)]',
+  high: 'text-[var(--warning)]',
+  critical: 'text-[var(--danger)]',
 };
 
 function labelBrand(val: string): string {
@@ -81,15 +81,15 @@ function MaintenanceCard({
 }) {
   const [imgFailed, setImgFailed] = useState(false);
   const sevClass =
-    SEVERITY_TEXT_CLASS[item.severity] || 'text-amber-300';
+    SEVERITY_TEXT_CLASS[item.severity] || 'text-[var(--warning)]';
 
   return (
     <button
       type="button"
       onClick={() => onOpen(item)}
-      className="group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 text-right transition-colors duration-200 hover:border-amber-400/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+      className="group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-right shadow-[var(--shadow)] transition-colors duration-200 hover:border-[var(--brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
     >
-      <div className="relative aspect-video w-full overflow-hidden bg-slate-900">
+      <div className="relative aspect-video w-full overflow-hidden bg-[var(--brand-dark)]">
         {item.thumbnailUrl && !imgFailed ? (
           <img
             src={item.thumbnailUrl}
@@ -101,9 +101,9 @@ function MaintenanceCard({
             className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none"
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#161E31] via-[#0D1324] to-amber-950/35 px-4 text-center">
-            <Wrench className="h-8 w-8 text-amber-400/80" />
-            <span className="line-clamp-1 text-xs font-bold text-amber-200/80">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--brand-dark)] px-4 text-center">
+            <Wrench className="h-8 w-8 text-[var(--accent)]" />
+            <span className="line-clamp-1 text-xs font-bold text-[var(--on-dark-muted)]">
               {labelBrand(item.brand)} · {labelDevice(item.deviceType)}
             </span>
           </div>
@@ -112,9 +112,9 @@ function MaintenanceCard({
         {item.videoUrl && (
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/60 via-transparent to-transparent"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35"
           >
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-amber-300/50 bg-[#0A0E1A]/80 text-amber-300 transition-transform duration-200 group-hover:scale-105">
+            <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-[var(--brand-dark)]/90 text-[var(--accent)] transition-transform duration-200 group-hover:scale-105">
               <Play className="h-5 w-5 fill-current" />
             </span>
           </div>
@@ -125,19 +125,19 @@ function MaintenanceCard({
         <div className="space-y-1.5">
           <h3
             dir="auto"
-            className="line-clamp-2 text-sm font-bold leading-6 text-white group-hover:text-amber-200 transition-colors"
+            className="line-clamp-2 text-sm font-bold leading-6 text-[var(--ink)] group-hover:text-[var(--link-and-active)] transition-colors"
           >
             {item.title}
           </h3>
           {item.summary && (
-            <p dir="auto" className="line-clamp-2 text-xs leading-5 text-slate-400">
+            <p dir="auto" className="line-clamp-2 text-xs leading-5 text-[var(--text-muted)]">
               {item.summary}
             </p>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-800/70 pt-2.5 text-[11px] font-semibold text-slate-400">
-          <span className="text-amber-300">{labelBrand(item.brand)}</span>
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--divider)] pt-2.5 text-[11px] font-semibold text-[var(--text-muted)]">
+          <span className="text-[var(--link-and-active)]">{labelBrand(item.brand)}</span>
           <span aria-hidden="true">·</span>
           <span>{labelDevice(item.deviceType)}</span>
           <span aria-hidden="true">·</span>
@@ -183,17 +183,17 @@ export function MaintenanceHomeBlock({
   return (
     <section
       aria-labelledby="home-maintenance-heading"
-      className="mx-auto max-w-7xl border-b border-amber-400/15 px-4 py-16 sm:px-6 lg:px-8"
+      className="mx-auto max-w-7xl border-b border-[var(--divider)] px-4 py-16 sm:px-6 lg:px-8"
     >
       <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="space-y-2">
           <h2
             id="home-maintenance-heading"
-            className="text-2xl font-extrabold text-white sm:text-4xl"
+            className="text-2xl font-extrabold text-[var(--ink)] sm:text-4xl"
           >
             أعطال الصيانة
           </h2>
-          <p className="text-sm text-slate-300 sm:text-base">
+          <p className="text-sm text-[var(--text-muted)] sm:text-base">
             مكتبة عملية لتشخيص وإصلاح أعطال الهارد وير والسوفت وير بالفيديو والشرح التفصيلي
           </p>
         </div>
@@ -201,7 +201,7 @@ export function MaintenanceHomeBlock({
         <button
           type="button"
           onClick={() => onNavigate('/maintenance')}
-          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-amber-500 px-6 py-3 text-sm font-bold text-slate-950 shadow-[0_0_24px_-6px_rgba(245,158,11,0.65)] transition-colors hover:bg-amber-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+          className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-[var(--brand)] px-6 py-3 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] transition-colors hover:bg-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
         >
           <span>شوف القسم كله</span>
           <ChevronLeft className="h-4 w-4" />
@@ -213,16 +213,16 @@ export function MaintenanceHomeBlock({
           {Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-64 animate-pulse rounded-2xl border border-[#1e293b] bg-[#0D1324]/85"
+              className="h-64 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
             />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-8 text-center">
-          <p className="text-base font-bold text-white">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+          <p className="text-base font-bold text-[var(--ink)]">
             مفيش شروحات أعطال منشورة حالياً
           </p>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-[var(--text-muted)]">
             تصفح قسم أعطال الصيانة لمتابعة الشروحات العملية فور نشرها.
           </p>
         </div>
@@ -418,57 +418,52 @@ export function MaintenancePage({
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 pb-28 pt-6 sm:px-6 sm:pb-24 sm:pt-8 lg:px-8">
       {/* Breadcrumb */}
-      <nav aria-label="مسار التنقل" className="flex items-center gap-2 text-xs text-slate-400">
+      <nav aria-label="مسار التنقل" className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
         <button
           type="button"
           onClick={() => onNavigate('/')}
-          className="cursor-pointer rounded hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+          className="cursor-pointer rounded hover:text-[var(--ink)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
         >
           الرئيسية
         </button>
         <span aria-hidden="true">/</span>
-        <span className="font-semibold text-amber-300">أعطال الصيانة</span>
+        <span className="font-semibold text-[var(--link-and-active)]">أعطال الصيانة</span>
       </nav>
 
       {/* Section Header */}
-      <header className="relative overflow-hidden rounded-2xl border border-amber-400/20 bg-gradient-to-br from-[#0F172A] via-[#0D1324] to-[#080C17] p-6 sm:p-8">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-amber-500/12 via-transparent to-amber-300/8"
-        />
-
+      <header className="relative overflow-hidden rounded-[24px] border border-[var(--border)] bg-[var(--brand-dark)] p-6 sm:p-8 text-[var(--on-dark)]">
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="max-w-2xl space-y-2">
-            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl [text-wrap:balance]">
+            <h1 className="text-3xl font-extrabold tracking-tight text-[var(--on-dark)] sm:text-4xl [text-wrap:balance]">
               أعطال الصيانة
             </h1>
-            <p className="text-sm leading-7 text-slate-300 sm:text-base">
+            <p className="text-sm leading-7 text-[var(--on-dark-muted)] sm:text-base">
               شروحات وفيديوهات تشخيص وإصلاح أعطال الهواتف والأجهزة — ابحث باسم العطل أو الماركة أو درجة الخطورة.
             </p>
           </div>
 
           <div className="shrink-0 text-right sm:text-left">
-            <span className="block text-xs text-slate-400">إجمالي الشروحات</span>
-            <span className="font-mono text-2xl font-extrabold tabular-nums text-amber-300">
+            <span className="block text-xs text-[var(--on-dark-muted)]">إجمالي الشروحات</span>
+            <span className="font-mono text-2xl font-extrabold tabular-nums text-[var(--accent)]">
               {total.toLocaleString('en-US')}
             </span>
-            <span className="mr-1.5 text-xs font-semibold text-slate-300">عطل</span>
+            <span className="mr-1.5 text-xs font-semibold text-[var(--on-dark-muted)]">عطل</span>
           </div>
         </div>
       </header>
 
       {/* Search Bar */}
-      <section className="sticky top-16 z-30 -mx-4 border-y border-amber-400/15 bg-[#0A0E1A]/95 px-4 py-2.5 backdrop-blur-md md:static md:mx-0 md:rounded-2xl md:border md:border-[#1e293b] md:bg-[#0D1324]/85 md:p-4">
+      <section className="sticky top-[68px] z-30 -mx-4 border-y border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 md:static md:mx-0 md:rounded-2xl md:border md:p-4 shadow-[var(--shadow)]">
         <div className="relative flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]" />
             <input
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="ابحث بعنوان العطل أو الماركة أو نوع الجهاز..."
               aria-label="ابحث في أعطال الصيانة"
-              className="min-h-[44px] w-full rounded-xl border border-[#1e293b] bg-[#0A0E1A]/90 py-2.5 pr-10 pl-4 text-sm text-white placeholder:text-slate-400 focus:border-amber-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] py-2.5 pr-10 pl-4 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
             />
           </div>
 
@@ -476,7 +471,7 @@ export function MaintenancePage({
             <button
               type="button"
               onClick={clearAll}
-              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1e293b] bg-[#0D1324] px-3.5 py-2 text-xs font-bold text-slate-200 transition-colors hover:border-amber-400/50 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] transition-colors hover:border-[var(--brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>مسح الكل</span>
@@ -491,11 +486,11 @@ export function MaintenancePage({
         facets.severities.length > 0) && (
         <section
           aria-label="فلاتر أعطال الصيانة"
-          className="space-y-2.5 rounded-2xl border border-[#1e293b] bg-[#0D1324]/70 p-4"
+          className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
         >
           {facets.deviceTypes.length > 0 && (
             <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-              <span className="shrink-0 text-xs font-bold text-slate-400 sm:w-20">
+              <span className="shrink-0 text-xs font-bold text-[var(--text-muted)] sm:w-20">
                 الجهاز:
               </span>
               <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
@@ -507,8 +502,8 @@ export function MaintenancePage({
                   }}
                   className={`min-h-[40px] shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                     deviceFilter === 'all'
-                      ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                      : 'border-[#1e293b] bg-[#0A0E1A]/80 text-slate-300 hover:border-slate-600'
+                      ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
+                      : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
                   }`}
                 >
                   الكل
@@ -523,8 +518,8 @@ export function MaintenancePage({
                     }}
                     className={`min-h-[40px] shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                       deviceFilter === dt
-                        ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                        : 'border-[#1e293b] bg-[#0A0E1A]/80 text-slate-300 hover:border-slate-600'
+                        ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
+                        : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
                     }`}
                   >
                     {labelDevice(dt)}
@@ -536,7 +531,7 @@ export function MaintenancePage({
 
           {facets.brands.length > 0 && (
             <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-              <span className="shrink-0 text-xs font-bold text-slate-400 sm:w-20">
+              <span className="shrink-0 text-xs font-bold text-[var(--text-muted)] sm:w-20">
                 الماركة:
               </span>
               <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
@@ -548,8 +543,8 @@ export function MaintenancePage({
                   }}
                   className={`min-h-[40px] shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                     brandFilter === 'all'
-                      ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                      : 'border-[#1e293b] bg-[#0A0E1A]/80 text-slate-300 hover:border-slate-600'
+                      ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
+                      : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
                   }`}
                 >
                   الكل
@@ -564,8 +559,8 @@ export function MaintenancePage({
                     }}
                     className={`min-h-[40px] shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                       brandFilter === b
-                        ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                        : 'border-[#1e293b] bg-[#0A0E1A]/80 text-slate-300 hover:border-slate-600'
+                        ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
+                        : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
                     }`}
                   >
                     {labelBrand(b)}
@@ -577,7 +572,7 @@ export function MaintenancePage({
 
           {facets.severities.length > 0 && (
             <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-              <span className="shrink-0 text-xs font-bold text-slate-400 sm:w-20">
+              <span className="shrink-0 text-xs font-bold text-[var(--text-muted)] sm:w-20">
                 الخطورة:
               </span>
               <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
@@ -589,8 +584,8 @@ export function MaintenancePage({
                   }}
                   className={`min-h-[40px] shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                     severityFilter === 'all'
-                      ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                      : 'border-[#1e293b] bg-[#0A0E1A]/80 text-slate-300 hover:border-slate-600'
+                      ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
+                      : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
                   }`}
                 >
                   الكل
@@ -605,8 +600,8 @@ export function MaintenancePage({
                     }}
                     className={`min-h-[40px] shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                       severityFilter === sev
-                        ? 'border-amber-400/70 bg-amber-500/20 text-amber-200'
-                        : 'border-[#1e293b] bg-[#0A0E1A]/80 text-slate-300 hover:border-slate-600'
+                        ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
+                        : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
                     }`}
                   >
                     {labelSeverity(sev)}
@@ -619,15 +614,15 @@ export function MaintenancePage({
       )}
 
       {/* Results Header + Sort */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
-        <p className="text-xs font-medium text-slate-300 sm:text-sm tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--divider)] pb-3">
+        <p className="text-xs font-medium text-[var(--text-muted)] sm:text-sm tabular-nums">
           عدد النتائج:{' '}
-          <span className="font-mono font-extrabold text-amber-300">
+          <span className="font-mono font-extrabold text-[var(--link-and-active)]">
             {total.toLocaleString('en-US')}
           </span>
         </p>
 
-        <label className="inline-flex items-center gap-2 text-xs text-slate-400">
+        <label className="inline-flex items-center gap-2 text-xs text-[var(--text-muted)]">
           <span>الترتيب:</span>
           <select
             value={sortBy}
@@ -636,7 +631,7 @@ export function MaintenancePage({
               setPage(1);
             }}
             aria-label="ترتيب أعطال الصيانة"
-            className="min-h-[44px] rounded-xl border border-[#1e293b] bg-[#0D1324] px-3 py-2 text-xs font-semibold text-white focus:border-amber-400 focus:outline-none"
+            className="min-h-[44px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
           >
             <option value="newest">الأحدث</option>
             <option value="oldest">الأقدم</option>
@@ -646,7 +641,7 @@ export function MaintenancePage({
       </div>
 
       {error && (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm text-rose-200">
+        <div className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-4 text-sm text-[var(--danger)]">
           {error}
         </div>
       )}
@@ -657,21 +652,21 @@ export function MaintenancePage({
           {Array.from({ length: 8 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-64 animate-pulse rounded-2xl border border-[#1e293b] bg-[#0D1324]/85"
+              className="h-64 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
             />
           ))}
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-2xl border border-[#1e293b] bg-[#0D1324]/85 p-10 text-center space-y-4">
-          <p className="text-lg font-extrabold text-white">مفيش أعطال مطابقة حالياً</p>
-          <p className="text-sm text-slate-400">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-10 text-center space-y-4">
+          <p className="text-lg font-extrabold text-[var(--ink)]">مفيش أعطال مطابقة حالياً</p>
+          <p className="text-sm text-[var(--text-muted)]">
             جرّب تغيير كلمات البحث أو مسح الفلاتر لمشاهدة كل شروحات الصيانة المنشورة.
           </p>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={clearAll}
-              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+              className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)]"
             >
               <RotateCcw className="h-4 w-4" />
               <span>مسح الفلاتر</span>
@@ -699,13 +694,13 @@ export function MaintenancePage({
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-amber-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <ChevronRight className="h-4 w-4" />
                 <span>السابق</span>
               </button>
 
-              <span className="px-3 font-mono text-xs font-bold tabular-nums text-amber-300">
+              <span className="px-3 font-mono text-xs font-bold tabular-nums text-[var(--link-and-active)]">
                 {page} / {totalPages}
               </span>
 
@@ -713,7 +708,7 @@ export function MaintenancePage({
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[#1e293b] bg-[#0D1324] px-4 py-2 text-xs font-bold text-slate-200 hover:border-amber-400/50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <span>التالي</span>
                 <ChevronLeft className="h-4 w-4" />

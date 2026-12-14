@@ -30,16 +30,16 @@ export function SectionHeader({
     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="space-y-2">
         {eyebrow ? (
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#22D3EE]">
+          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--link-and-active)]">
             {icon ?? <Layers className="h-3.5 w-3.5" />}
             <span>{eyebrow}</span>
           </div>
         ) : null}
-        <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+        <h1 className="text-2xl font-extrabold tracking-tight text-[var(--ink)] sm:text-3xl">
           {title}
         </h1>
         {subtitle ? (
-          <p className="max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+          <p className="max-w-2xl text-sm leading-relaxed text-[var(--text-muted)] sm:text-base">
             {subtitle}
           </p>
         ) : null}
@@ -63,7 +63,7 @@ export function SearchBar({
   return (
     <div className={`relative w-full ${className}`}>
       <Search
-        className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+        className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-faint)]"
         aria-hidden="true"
       />
       <input
@@ -72,14 +72,14 @@ export function SearchBar({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className="h-12 w-full rounded-[16px] border border-white/[0.08] bg-[#0F1629]/80 pr-11 pl-10 text-sm text-white placeholder:text-slate-400 backdrop-blur-[16px] transition focus:border-[#2F6BFF] focus:outline-none focus:ring-2 focus:ring-[#2F6BFF]/25"
+        className="h-12 w-full rounded-[16px] border border-[var(--border)] bg-[var(--surface)] pr-11 pl-10 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] transition focus:border-[var(--brand)] focus:outline-none focus:ring-2 focus:ring-[var(--brand)]/25"
       />
       {value ? (
         <button
           type="button"
           onClick={() => onChange('')}
           aria-label="مسح البحث"
-          className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 transition hover:bg-white/10 hover:text-white"
+          className="absolute left-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-[var(--text-faint)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
         >
           <X className="h-4 w-4" />
         </button>
@@ -108,8 +108,8 @@ export function FilterChip({
       aria-pressed={active}
       className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-xl border px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
         active
-          ? 'border-[#2F6BFF] bg-[#2F6BFF]/20 text-white shadow-[0_0_20px_-6px_rgba(47,107,255,0.65)]'
-          : 'border-white/[0.08] bg-white/[0.03] text-slate-300 hover:border-white/20 hover:bg-white/[0.07] hover:text-white'
+          ? 'border-[var(--brand)] bg-[var(--brand)] text-[var(--on-dark)] dark:text-[#07100E]'
+          : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]'
       }`}
     >
       {icon}
@@ -117,7 +117,9 @@ export function FilterChip({
       {typeof count === 'number' ? (
         <span
           className={`rounded-md px-1.5 py-0.5 text-[11px] font-mono tabular-nums ${
-            active ? 'bg-[#2F6BFF]/40 text-[#22D3EE]' : 'bg-white/[0.06] text-slate-400'
+            active
+              ? 'bg-white/20 text-[var(--on-dark)] dark:bg-[#07100E]/20 dark:text-[#07100E]'
+              : 'bg-[var(--surface-muted)] text-[var(--text-muted)]'
           }`}
         >
           {count}
@@ -136,12 +138,12 @@ export type BadgeTone =
   | 'neutral';
 
 const BADGE_STYLES: Record<BadgeTone, string> = {
-  primary: 'border-[#2F6BFF]/35 bg-[#2F6BFF]/15 text-blue-200',
-  cyan: 'border-[#22D3EE]/35 bg-[#22D3EE]/12 text-cyan-200',
-  success: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-200',
-  warning: 'border-amber-500/35 bg-amber-500/12 text-amber-200',
-  danger: 'border-rose-500/35 bg-rose-500/12 text-rose-200',
-  neutral: 'border-white/10 bg-white/[0.05] text-slate-300',
+  primary: 'border-[var(--brand)]/35 bg-[var(--surface-muted)] text-[var(--link-and-active)]',
+  cyan: 'border-[var(--info-border)] bg-[var(--info-bg)] text-[var(--info)]',
+  success: 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success)]',
+  warning: 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]',
+  danger: 'border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger)]',
+  neutral: 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)]',
 };
 
 export function Badge({
@@ -240,20 +242,20 @@ export function Breadcrumb({
         return (
           <React.Fragment key={`${item.label}-${idx}`}>
             {idx > 0 ? (
-              <ChevronLeft className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+              <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--text-faint)]" aria-hidden="true" />
             ) : null}
             {item.href && !isLast ? (
               <button
                 type="button"
                 onClick={() => onNavigate(item.href!)}
-                className="rounded-lg px-2 py-1 font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-[#22D3EE]"
+                className="rounded-lg px-2 py-1 font-medium text-[var(--text-muted)] transition hover:bg-[var(--surface-muted)] hover:text-[var(--link-and-active)]"
               >
                 {item.label}
               </button>
             ) : (
               <span
                 className={`px-2 py-1 font-semibold ${
-                  isLast ? 'text-[#22D3EE]' : 'text-slate-400'
+                  isLast ? 'text-[var(--link-and-active)]' : 'text-[var(--text-faint)]'
                 }`}
                 aria-current={isLast ? 'page' : undefined}
               >
@@ -274,17 +276,17 @@ export function SkeletonCard({ className = '' }: { className?: string }) {
       aria-hidden="true"
     >
       <div className="flex items-start justify-between gap-4">
-        <div className="h-12 w-12 rounded-2xl bg-white/[0.07]" />
-        <div className="h-6 w-20 rounded-lg bg-white/[0.07]" />
+        <div className="h-12 w-12 rounded-2xl bg-[var(--surface-muted)]" />
+        <div className="h-6 w-20 rounded-lg bg-[var(--surface-muted)]" />
       </div>
       <div className="mt-5 space-y-2.5">
-        <div className="h-5 w-2/3 rounded-lg bg-white/[0.08]" />
-        <div className="h-4 w-full rounded-lg bg-white/[0.05]" />
-        <div className="h-4 w-4/5 rounded-lg bg-white/[0.05]" />
+        <div className="h-5 w-2/3 rounded-lg bg-[var(--surface-muted)]" />
+        <div className="h-4 w-full rounded-lg bg-[var(--surface-muted)] opacity-70" />
+        <div className="h-4 w-4/5 rounded-lg bg-[var(--surface-muted)] opacity-70" />
       </div>
-      <div className="mt-6 flex items-center justify-between border-t border-white/[0.06] pt-4">
-        <div className="h-4 w-24 rounded-md bg-white/[0.06]" />
-        <div className="h-4 w-16 rounded-md bg-white/[0.06]" />
+      <div className="mt-6 flex items-center justify-between border-t border-[var(--divider)] pt-4">
+        <div className="h-4 w-24 rounded-md bg-[var(--surface-muted)]" />
+        <div className="h-4 w-16 rounded-md bg-[var(--surface-muted)]" />
       </div>
     </div>
   );
@@ -305,18 +307,18 @@ export function EmptyState({
 }) {
   return (
     <div className="bv-glass-surface flex flex-col items-center justify-center rounded-[20px] px-6 py-12 text-center">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#22D3EE]/25 bg-[#2F6BFF]/15 text-[#22D3EE]">
+      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] text-[var(--link-and-active)]">
         {icon ?? <Cpu className="h-7 w-7" />}
       </div>
-      <h3 className="mt-4 text-lg font-bold text-white">{title}</h3>
-      <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-300">
+      <h3 className="mt-4 text-lg font-bold text-[var(--ink)]">{title}</h3>
+      <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--text-muted)]">
         {description}
       </p>
       {actionLabel && onAction ? (
         <button
           type="button"
           onClick={onAction}
-          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#2F6BFF] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2558DB]"
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-sm font-semibold text-[var(--on-dark)] dark:text-[#07100E] transition hover:bg-[var(--brand-hover)]"
         >
           {actionLabel}
         </button>
