@@ -359,6 +359,28 @@ export function DashboardPage({
       });
     }
 
+    if (hasPermission('site_videos.manage')) {
+      staffCards.push({
+        id: 'site_videos',
+        title: 'فيديوهات الموقع',
+        description: 'إضافة وتعديل ونشر الفيديوهات الخاصة بالموقع.',
+        actionLabel: 'فتح فيديوهات الموقع',
+        path: '/admin/site_videos',
+        icon: Video,
+      });
+    }
+
+    if (hasPermission('isp_videos.manage')) {
+      staffCards.push({
+        id: 'isp',
+        title: 'isp',
+        description: 'إضافة وتعديل ونشر فيديوهات قسم isp.',
+        actionLabel: 'فتح إدارة isp',
+        path: '/admin/isp',
+        icon: Video,
+      });
+    }
+
     if (hasPermission('services.manage')) {
       staffCards.push({
         id: 'services',
@@ -421,6 +443,8 @@ export function DashboardPage({
         'boardviews.manage',
         'videos.manage',
         'maintenance.manage',
+        'site_videos.manage',
+        'isp_videos.manage',
         'services.manage',
         'courses.manage',
         'servers.manage',

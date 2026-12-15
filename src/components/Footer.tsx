@@ -13,6 +13,8 @@ export function Footer({ onNavigate }: { onNavigate: (path: string) => void }) {
         'boardviews.manage',
         'videos.manage',
         'maintenance.manage',
+        'site_videos.manage',
+        'isp_videos.manage',
         'services.manage',
         'courses.manage',
         'servers.manage',
@@ -101,6 +103,24 @@ export function Footer({ onNavigate }: { onNavigate: (path: string) => void }) {
                   className="cursor-pointer hover:text-[var(--link-and-active)] transition-colors"
                 >
                   أعطال الصيانة والشروحات العملية
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/site-videos')}
+                  className="cursor-pointer hover:text-[var(--link-and-active)] transition-colors"
+                >
+                  فيديوهات خاصة بالموقع
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/isp')}
+                  className="cursor-pointer hover:text-[var(--link-and-active)] transition-colors"
+                >
+                  isp
                 </button>
               </li>
               <li>

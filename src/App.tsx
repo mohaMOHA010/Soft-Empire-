@@ -136,6 +136,26 @@ const MaintenanceDetailPage = lazy(() =>
     default: m.MaintenanceDetailPage,
   }))
 );
+const SiteVideosPage = lazy(() =>
+  import('./pages/SiteVideosPage').then((m) => ({
+    default: m.SiteVideosPage,
+  }))
+);
+const SiteVideoDetailPage = lazy(() =>
+  import('./pages/SiteVideoDetailPage').then((m) => ({
+    default: m.SiteVideoDetailPage,
+  }))
+);
+const IspPage = lazy(() =>
+  import('./pages/IspPage').then((m) => ({
+    default: m.IspPage,
+  }))
+);
+const IspDetailPage = lazy(() =>
+  import('./pages/IspDetailPage').then((m) => ({
+    default: m.IspDetailPage,
+  }))
+);
 
 function RouteLoadingFallback({ viewer = false }: { viewer?: boolean }) {
   return (
@@ -252,6 +272,54 @@ export default function App() {
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
           <MaintenancePage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname === '/site-videos' || pathname === '/site-videos/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <SiteVideosPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname.startsWith('/site-videos/')) {
+      const slug = decodeURIComponent(
+        pathname.replace('/site-videos/', '').split('/')[0] || ''
+      );
+      if (slug) {
+        return (
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <SiteVideoDetailPage slug={slug} onNavigate={navigate} />
+          </Suspense>
+        );
+      }
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <SiteVideosPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname === '/isp' || pathname === '/isp/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <IspPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname.startsWith('/isp/')) {
+      const slug = decodeURIComponent(
+        pathname.replace('/isp/', '').split('/')[0] || ''
+      );
+      if (slug) {
+        return (
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <IspDetailPage slug={slug} onNavigate={navigate} />
+          </Suspense>
+        );
+      }
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <IspPage onNavigate={navigate} />
         </Suspense>
       );
     }
@@ -412,7 +480,7 @@ export default function App() {
       );
     }
     const adminTabMatch = pathname.match(
-      /^\/admin\/(store_orders|boardviews|vulnerabilities|maintenance|store_services|store_categories|courses|lessons|brands|servers|messages)\/?$/
+      /^\/admin\/(store_orders|boardviews|vulnerabilities|maintenance|site_videos|isp|store_services|store_categories|courses|lessons|brands|servers|messages)\/?$/
     );
     if (adminTabMatch) {
       return (

@@ -1,5 +1,7 @@
 import { handleVulnerabilitiesApi } from './vulnerabilitiesD1';
 import { handleMaintenanceApi } from './maintenanceD1';
+import { handleSiteVideosApi } from './siteVideosD1';
+import { handleIspVideosApi } from './ispVideosD1';
 
 export interface D1Result<T = Record<string, unknown>> {
   results: T[];
@@ -543,6 +545,16 @@ export async function handleAuthApi(
   const maintenanceResponse = await handleMaintenanceApi(request, env);
   if (maintenanceResponse) {
     return maintenanceResponse;
+  }
+
+  const siteVideosResponse = await handleSiteVideosApi(request, env);
+  if (siteVideosResponse) {
+    return siteVideosResponse;
+  }
+
+  const ispVideosResponse = await handleIspVideosApi(request, env);
+  if (ispVideosResponse) {
+    return ispVideosResponse;
   }
 
   const url = new URL(request.url);

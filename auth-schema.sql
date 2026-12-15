@@ -118,6 +118,48 @@ CREATE INDEX IF NOT EXISTS idx_maintenance_faults_brand ON maintenance_faults(br
 CREATE INDEX IF NOT EXISTS idx_maintenance_faults_device_type ON maintenance_faults(device_type);
 CREATE INDEX IF NOT EXISTS idx_maintenance_faults_severity ON maintenance_faults(severity);
 
+CREATE TABLE IF NOT EXISTS site_videos (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  summary TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  video_url TEXT NOT NULL DEFAULT '',
+  youtube_id TEXT NOT NULL DEFAULT '',
+  thumbnail_url TEXT NOT NULL DEFAULT '',
+  is_short INTEGER NOT NULL DEFAULT 0 CHECK (is_short IN (0, 1)),
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_site_videos_slug ON site_videos(slug);
+CREATE INDEX IF NOT EXISTS idx_site_videos_status_updated ON site_videos(status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_site_videos_youtube_id ON site_videos(youtube_id);
+CREATE INDEX IF NOT EXISTS idx_site_videos_is_short ON site_videos(is_short);
+
+CREATE TABLE IF NOT EXISTS isp_videos (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  summary TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  video_url TEXT NOT NULL DEFAULT '',
+  youtube_id TEXT NOT NULL DEFAULT '',
+  thumbnail_url TEXT NOT NULL DEFAULT '',
+  is_short INTEGER NOT NULL DEFAULT 0 CHECK (is_short IN (0, 1)),
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+  created_by TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_isp_videos_slug ON isp_videos(slug);
+CREATE INDEX IF NOT EXISTS idx_isp_videos_status_updated ON isp_videos(status, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_isp_videos_youtube_id ON isp_videos(youtube_id);
+CREATE INDEX IF NOT EXISTS idx_isp_videos_is_short ON isp_videos(is_short);
+
 -- Seed Permissions
 INSERT OR IGNORE INTO permissions (key, group_ar, label_ar, description_ar, sort_order) VALUES
   ('orders.view', 'الطلبات', 'عرض الطلبات', 'الاطلاع على طلبات الخدمات والزوار وتفاصيلها', 10),
@@ -128,6 +170,8 @@ INSERT OR IGNORE INTO permissions (key, group_ar, label_ar, description_ar, sort
   ('videos.manage', 'المحتوى والأكاديمية', 'إدارة فيديوهات الثغرات', 'إضافة وتعديل وحذف فيديوهات مكتبة الثغرات وحالة نشرها', 45),
   ('boardviews.manage', 'المخططات', 'إدارة المخططات (Boardviews)', 'إدارة الماركات والموديلات ولوحات البورد فيو', 50),
   ('maintenance.manage', 'المحتوى والأكاديمية', 'إدارة أعطال الصيانة', 'إضافة وتعديل وحذف شروحات وفيديوهات أعطال الصيانة ونشرها', 55),
+  ('site_videos.manage', 'المحتوى والأكاديمية', 'إدارة فيديوهات الموقع', 'إضافة وتعديل ونشر شروحات وفيديوهات الموقع الخاصة', 57),
+  ('isp_videos.manage', 'المحتوى والأكاديمية', 'إدارة قسم isp', 'إضافة وتعديل ونشر فيديوهات وشروحات قسم isp', 58),
   ('messages.view', 'التواصل', 'عرض رسائل التواصل', 'الاطلاع على رسائل العملاء المرسلة من صفحة تواصل معنا', 60),
   ('users.view', 'المستخدمون والصلاحيات', 'عرض المستخدمين', 'الاطلاع على قائمة الحسابات وأدوارهم وآخر دخول', 70),
   ('users.invite', 'المستخدمون والصلاحيات', 'دعوة موظفين', 'إنشاء روابط دعوة لموظفين جدد', 80),

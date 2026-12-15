@@ -573,5 +573,39 @@ export interface MaintenanceFaultItem {
   updatedAt: string;
 }
 
+export type SiteVideoStatus = 'draft' | 'published';
 
+export interface SiteVideoItem {
+  id: string;
+  title: string;
+  slug: string;
+  summary: string;
+  description: string;
+  videoUrl: string;
+  youtubeId: string;
+  thumbnailUrl: string;
+  isShort: boolean;
+  status: SiteVideoStatus;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type IspVideoStatus = 'draft' | 'published';
+
+export interface IspVideoItem {
+  id: string;
+  title: string;
+  slug: string;
+  summary: string;
+  description: string;
+  videoUrl: string;
+  youtubeId: string;
+  thumbnailUrl: string;
+  isShort: boolean;
+  status: IspVideoStatus;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
 

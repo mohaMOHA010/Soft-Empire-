@@ -12,32 +12,32 @@ interface HeroSlide {
 const HERO_SLIDES: HeroSlide[] = [
   {
     id: 1,
-    desktop: 'https://i.img402.dev/8qcdpvr3an.png',
-    mobile: 'https://i.img402.dev/sl129grf5r.png',
+    desktop: 'https://files.catbox.moe/rnkrjl.png',
+    mobile: 'https://files.catbox.moe/0ygk4w.png',
     alt: 'Soft Empire إمبراطورية السوفت – تدريب صيانة الموبايل والسوفت وير والسيرفرات',
   },
   {
     id: 2,
-    desktop: 'https://i.img402.dev/h5sbhpbir9.png',
-    mobile: 'https://i.img402.dev/q0jmf3g3od.png',
+    desktop: 'https://files.catbox.moe/8sn6hm.png',
+    mobile: 'https://files.catbox.moe/zihkhm.png',
     alt: 'خدمات السوفت وير وفك الشفرات وتفعيل الأدوات في Soft Empire',
   },
   {
     id: 3,
-    desktop: 'https://files.catbox.moe/n6ld6j.png',
-    mobile: 'https://files.catbox.moe/x98zuq.png',
+    desktop: 'https://files.catbox.moe/ia6sto.png',
+    mobile: 'https://files.catbox.moe/k9ix19.png',
     alt: 'كورسات صيانة الهواتف أونلاين وأوفلاين في معامل Soft Empire',
   },
   {
     id: 4,
-    desktop: 'https://i.img402.dev/mtp1y5a4ga.png',
-    mobile: 'https://i.img402.dev/u51bt4yh75.png',
+    desktop: 'https://files.catbox.moe/peyy15.png',
+    mobile: 'https://files.catbox.moe/mfoix3.png',
     alt: 'مكتبة مخططات البورد فيو وتشخيص أعطال الهارد وير في Soft Empire',
   },
   {
     id: 5,
-    desktop: 'https://files.catbox.moe/og07ym.png',
-    mobile: 'https://files.catbox.moe/93vrxm.png',
+    desktop: 'https://files.catbox.moe/8fakux.png',
+    mobile: 'https://files.catbox.moe/vvf9ps.png',
     alt: 'سيرفرات الهواتف المحمولة والطلب المباشر في Soft Empire',
   },
 ];

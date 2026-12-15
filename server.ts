@@ -416,6 +416,8 @@ async function startServer() {
       'servers.manage',
       'videos.manage',
       'maintenance.manage',
+      'site_videos.manage',
+      'isp_videos.manage',
       'users.manage',
       'messages.view'
     ),
@@ -1841,6 +1843,9 @@ async function startServer() {
         { loc: `${origin}/courses`, priority: '0.9', changefreq: 'weekly', lastmod: today },
         { loc: `${origin}/services`, priority: '0.9', changefreq: 'weekly', lastmod: today },
         { loc: `${origin}/vulnerabilities`, priority: '0.85', changefreq: 'weekly', lastmod: today },
+        { loc: `${origin}/maintenance`, priority: '0.85', changefreq: 'weekly', lastmod: today },
+        { loc: `${origin}/site-videos`, priority: '0.85', changefreq: 'weekly', lastmod: today },
+        { loc: `${origin}/isp`, priority: '0.85', changefreq: 'weekly', lastmod: today },
         { loc: `${origin}/servers`, priority: '0.8', changefreq: 'weekly', lastmod: today },
         { loc: `${origin}/boardviews`, priority: '0.95', changefreq: 'daily', lastmod: today },
         { loc: `${origin}/about`, priority: '0.6', changefreq: 'monthly' },

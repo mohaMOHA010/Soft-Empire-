@@ -23,6 +23,8 @@ export function AccountPage({
         'boardviews.manage',
         'videos.manage',
         'maintenance.manage',
+        'site_videos.manage',
+        'isp_videos.manage',
         'services.manage',
         'courses.manage',
         'servers.manage',

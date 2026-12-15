@@ -30,11 +30,15 @@ import {
 import { BoardviewsAdminSection } from '../components/admin/boardviews/BoardviewsAdminSection';
 import { VulnerabilitiesAdminSection } from '../components/admin/vulnerabilities/VulnerabilitiesAdminSection';
 import { MaintenanceAdminSection } from '../components/admin/maintenance/MaintenanceAdminSection';
+import { SiteVideosAdminSection } from '../components/admin/siteVideos/SiteVideosAdminSection';
+import { IspAdminSection } from '../components/admin/isp/IspAdminSection';
 
 type AdminTab =
   | 'boardviews'
   | 'vulnerabilities'
   | 'maintenance'
+  | 'site_videos'
+  | 'isp'
   | 'courses'
   | 'lessons'
   | 'brands'
@@ -50,6 +54,8 @@ const ADMIN_TAB_PERMISSIONS: Record<AdminTab, string> = {
   boardviews: 'boardviews.manage',
   vulnerabilities: 'videos.manage',
   maintenance: 'maintenance.manage',
+  site_videos: 'site_videos.manage',
+  isp: 'isp_videos.manage',
   store_services: 'services.manage',
   store_categories: 'services.manage',
   courses: 'courses.manage',
@@ -65,6 +71,8 @@ const ADMIN_TAB_ORDER: AdminTab[] = [
   'boardviews',
   'vulnerabilities',
   'maintenance',
+  'site_videos',
+  'isp',
   'store_services',
   'store_categories',
   'courses',
@@ -722,6 +730,8 @@ export function AdminPage({
     { id: 'boardviews', label: 'إدارة المخططات (Boardviews)' },
     { id: 'vulnerabilities', label: 'فيديوهات الثغرات' },
     { id: 'maintenance', label: 'إدارة الصيانة' },
+    { id: 'site_videos', label: 'فيديوهات الموقع' },
+    { id: 'isp', label: 'isp' },
     { id: 'store_services', label: `خدمات المتجر (${storeServices.length})` },
     { id: 'store_categories', label: `أقسام المتجر (${storeCategories.length})` },
     { id: 'courses', label: `الكورسات (${courses.length})` },
@@ -819,6 +829,16 @@ export function AdminPage({
       {/* MAINTENANCE ADMIN SECTION */}
       {tab === 'maintenance' && canAccessTab('maintenance') && (
         <MaintenanceAdminSection onNavigate={onNavigate} />
+      )}
+
+      {/* SITE VIDEOS ADMIN SECTION */}
+      {tab === 'site_videos' && canAccessTab('site_videos') && (
+        <SiteVideosAdminSection onNavigate={onNavigate} />
+      )}
+
+      {/* ISP ADMIN SECTION */}
+      {tab === 'isp' && canAccessTab('isp') && (
+        <IspAdminSection onNavigate={onNavigate} />
       )}
 
       {/* STORE TAB A: ORDERS MANAGEMENT */}
