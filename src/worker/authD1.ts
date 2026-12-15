@@ -2,6 +2,7 @@ import { handleVulnerabilitiesApi } from './vulnerabilitiesD1';
 import { handleMaintenanceApi } from './maintenanceD1';
 import { handleSiteVideosApi } from './siteVideosD1';
 import { handleIspVideosApi } from './ispVideosD1';
+import { ensureVideoPermissionsCatalog } from './videoSchemaD1';
 
 export interface D1Result<T = Record<string, unknown>> {
   results: T[];
@@ -352,6 +353,7 @@ export async function permissionsFor(
   if (!user || user.status !== 'active') {
     return new Set();
   }
+  await ensureVideoPermissionsCatalog(db).catch(() => undefined);
   if (user.role === 'admin') {
     const res = await db.prepare('SELECT key FROM permissions ORDER BY sort_order ASC').all<{
       key: string;
@@ -526,9 +528,10 @@ export async function authenticateD1Session(
 
 function internalAuthErrorResponse(path: string, err: unknown): Response {
   const requestId = crypto.randomUUID();
+  const detail = err instanceof Error ? err.message : String(err);
   console.error(`[auth] ${path} failed (requestId=${requestId}):`, err);
   return jsonResp(
-    { error: 'حصل خطأ غير متوقع، جرب تاني', requestId },
+    { error: 'حصل خطأ غير متوقع، جرب تاني', detail, requestId },
     500
   );
 }
@@ -537,29 +540,33 @@ export async function handleAuthApi(
   request: Request,
   env?: AuthD1Env
 ): Promise<Response | null> {
-  const vulnResponse = await handleVulnerabilitiesApi(request, env);
-  if (vulnResponse) {
-    return vulnResponse;
-  }
-
-  const maintenanceResponse = await handleMaintenanceApi(request, env);
-  if (maintenanceResponse) {
-    return maintenanceResponse;
-  }
-
-  const siteVideosResponse = await handleSiteVideosApi(request, env);
-  if (siteVideosResponse) {
-    return siteVideosResponse;
-  }
-
-  const ispVideosResponse = await handleIspVideosApi(request, env);
-  if (ispVideosResponse) {
-    return ispVideosResponse;
-  }
-
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
+
+  try {
+    const vulnResponse = await handleVulnerabilitiesApi(request, env);
+    if (vulnResponse) {
+      return vulnResponse;
+    }
+
+    const maintenanceResponse = await handleMaintenanceApi(request, env);
+    if (maintenanceResponse) {
+      return maintenanceResponse;
+    }
+
+    const siteVideosResponse = await handleSiteVideosApi(request, env);
+    if (siteVideosResponse) {
+      return siteVideosResponse;
+    }
+
+    const ispVideosResponse = await handleIspVideosApi(request, env);
+    if (ispVideosResponse) {
+      return ispVideosResponse;
+    }
+  } catch (e: unknown) {
+    return internalAuthErrorResponse(path, e);
+  }
 
   const isAuthPath = path.startsWith('/api/auth/');
   const isAdminUsersPath =
@@ -1162,6 +1169,8 @@ export async function handleAuthApi(
       const check = await requirePermission(env, actor, 'users.view');
       if (check.ok === false) return check.response;
 
+      await ensureVideoPermissionsCatalog(db).catch(() => undefined);
+
       const totalPermsRow = await db
         .prepare('SELECT COUNT(*) AS cnt FROM permissions')
         .first<{ cnt: number }>();
@@ -1438,6 +1447,8 @@ export async function handleAuthApi(
         return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
       }
 
+      await ensureVideoPermissionsCatalog(db).catch(() => undefined);
+
       const targetIdStr = target.id !== null && target.id !== undefined ? String(target.id) : '';
       const [allPermsRes, grantedRes] = await Promise.all([
         db
@@ -1500,6 +1511,8 @@ export async function handleAuthApi(
       if (grant === null) {
         return jsonResp({ error: 'قيمة grant مطلوبة (true أو false).' }, 400);
       }
+
+      await ensureVideoPermissionsCatalog(db).catch(() => undefined);
 
       const [target, permExists] = await Promise.all([
         db

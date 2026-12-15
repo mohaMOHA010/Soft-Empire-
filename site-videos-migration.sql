@@ -9,10 +9,11 @@ CREATE TABLE IF NOT EXISTS site_videos (
   summary TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '',
   video_url TEXT NOT NULL DEFAULT '',
+  youtube_url TEXT NOT NULL DEFAULT '',
   youtube_id TEXT NOT NULL DEFAULT '',
   thumbnail_url TEXT NOT NULL DEFAULT '',
   is_short INTEGER NOT NULL DEFAULT 0 CHECK (is_short IN (0, 1)),
-  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+  status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published')),
   created_by TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -25,3 +26,8 @@ CREATE INDEX IF NOT EXISTS idx_site_videos_is_short ON site_videos(is_short);
 
 INSERT OR IGNORE INTO permissions (key, group_ar, label_ar, description_ar, sort_order) VALUES
   ('site_videos.manage', 'المحتوى والأكاديمية', 'إدارة فيديوهات الموقع', 'إضافة وتعديل ونشر شروحات وفيديوهات الموقع الخاصة', 57);
+
+INSERT OR IGNORE INTO user_permissions (user_id, permission_key)
+SELECT id, 'site_videos.manage'
+FROM users
+WHERE role = 'staff' AND status = 'active';

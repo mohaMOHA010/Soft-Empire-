@@ -271,6 +271,7 @@ export async function handleMaintenanceApi(
     return null;
   }
 
+  try {
   // 1) GET /api/maintenance — Public, published only, with search, filter, sort & pagination
   if (isPublicList && method === 'GET') {
     if (!env?.DB) {
@@ -864,4 +865,15 @@ export async function handleMaintenanceApi(
   }
 
   return jsonResp({ error: 'Method not allowed' }, 405);
+  } catch (err: unknown) {
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error('[maintenance] D1/handler error:', err);
+    return jsonResp(
+      {
+        error: 'حدث خطأ أثناء معالجة طلب أعطال الصيانة',
+        detail,
+      },
+      500
+    );
+  }
 }

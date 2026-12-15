@@ -11,6 +11,10 @@ import {
 } from './authD1';
 import { resolveYouTubeTitle } from './vulnerabilitiesD1';
 import { buildYouTubeThumbnailUrl, parseYouTubeUrl } from '../lib/youtube';
+import {
+  ensureVideoTableSchema,
+  resetVideoTableSchemaCache,
+} from './videoSchemaD1';
 
 export type SiteVideoStatus = 'draft' | 'published';
 
@@ -21,6 +25,7 @@ export interface SiteVideoRow {
   summary: string | null;
   description: string | null;
   video_url: string | null;
+  youtube_url?: string | null;
   youtube_id: string | null;
   thumbnail_url: string | null;
   is_short: number | null;
@@ -91,7 +96,7 @@ function isSafeHttpUrl(raw: string): boolean {
 }
 
 function mapRowToDto(row: SiteVideoRow): SiteVideoDto {
-  const rawVideoUrl = (row.video_url || '').trim();
+  const rawVideoUrl = (row.video_url || row.youtube_url || '').trim();
   const parsedFromUrl = rawVideoUrl ? parseYouTubeUrl(rawVideoUrl) : null;
   const youtubeId =
     (row.youtube_id || '').trim() || parsedFromUrl?.youtubeId || '';
@@ -113,7 +118,7 @@ function mapRowToDto(row: SiteVideoRow): SiteVideoDto {
   return {
     id: row.id,
     title: row.title,
-    slug: row.slug,
+    slug: row.slug || row.id,
     summary: (row.summary || '').trim(),
     description: (row.description || '').trim(),
     videoUrl: canonicalVideoUrl,
@@ -209,6 +214,11 @@ export async function handleSiteVideosApi(
     return null;
   }
 
+  try {
+    if (env?.DB) {
+      await ensureVideoTableSchema(env.DB, 'site_videos');
+    }
+
   // 1) Public GET /api/site-videos — Published only (with search, type filter, sort & pagination)
   if (isRootCollection && method === 'GET') {
     const pageRaw = Number(url.searchParams.get('page') || 1);
@@ -271,7 +281,7 @@ export async function handleSiteVideosApi(
         .first<{ cnt: number }>(),
       db
         .prepare(
-          `SELECT id, title, slug, summary, '' AS description, video_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+          `SELECT id, title, slug, summary, '' AS description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
            FROM site_videos
            WHERE ${whereSql}
            ORDER BY ${orderSql}
@@ -318,7 +328,7 @@ export async function handleSiteVideosApi(
     }
 
     const row = await env.DB.prepare(
-      `SELECT id, title, slug, summary, description, video_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+      `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
        FROM site_videos
        WHERE (slug = ? OR id = ?) AND status = 'published'
        LIMIT 1`
@@ -400,7 +410,7 @@ export async function handleSiteVideosApi(
         .first<{ cnt: number }>(),
       db
         .prepare(
-          `SELECT id, title, slug, summary, '' AS description, video_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+          `SELECT id, title, slug, summary, '' AS description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
            FROM site_videos
            ${whereClause}
            ORDER BY updated_at DESC, created_at DESC
@@ -501,8 +511,8 @@ export async function handleSiteVideosApi(
       db
         .prepare(
           `INSERT INTO site_videos
-            (id, title, slug, summary, description, video_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            (id, title, slug, summary, description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           id,
@@ -510,6 +520,7 @@ export async function handleSiteVideosApi(
           slug,
           summary,
           description,
+          canonicalVideoUrl,
           canonicalVideoUrl,
           parsedYt.youtubeId,
           thumbnailUrl,
@@ -542,7 +553,7 @@ export async function handleSiteVideosApi(
 
     const created = await db
       .prepare(
-        `SELECT id, title, slug, summary, description, video_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+        `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
          FROM site_videos WHERE id = ? LIMIT 1`
       )
       .bind(id)
@@ -583,7 +594,7 @@ export async function handleSiteVideosApi(
 
     const existing = await db
       .prepare(
-        `SELECT id, title, slug, summary, description, video_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+        `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
          FROM site_videos WHERE id = ? LIMIT 1`
       )
       .bind(videoId)
@@ -604,7 +615,7 @@ export async function handleSiteVideosApi(
 
       let youtubeId = (existing.youtube_id || '').trim();
       let detectedShort = Boolean(Number(existing.is_short));
-      let nextVideoUrl = (existing.video_url || '').trim();
+      let nextVideoUrl = (existing.video_url || existing.youtube_url || '').trim();
       let defaultThumb = youtubeId ? buildYouTubeThumbnailUrl(youtubeId) : '';
 
       if (hasVideoInput) {
@@ -726,6 +737,7 @@ export async function handleSiteVideosApi(
                  summary = ?,
                  description = ?,
                  video_url = ?,
+                 youtube_url = ?,
                  youtube_id = ?,
                  thumbnail_url = ?,
                  is_short = ?,
@@ -738,6 +750,7 @@ export async function handleSiteVideosApi(
             slug,
             summary,
             description,
+            nextVideoUrl,
             nextVideoUrl,
             youtubeId,
             thumbnailUrl,
@@ -761,7 +774,7 @@ export async function handleSiteVideosApi(
 
       const updated = await db
         .prepare(
-          `SELECT id, title, slug, summary, description, video_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+          `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
            FROM site_videos WHERE id = ? LIMIT 1`
         )
         .bind(videoId)
@@ -810,4 +823,18 @@ export async function handleSiteVideosApi(
   }
 
   return jsonResp({ error: 'Method not allowed' }, 405);
+  } catch (err: unknown) {
+    if (env?.DB) {
+      resetVideoTableSchemaCache(env.DB, 'site_videos');
+    }
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error('[site-videos] D1/handler error:', err);
+    return jsonResp(
+      {
+        error: 'حدث خطأ أثناء معالجة طلب فيديوهات الموقع',
+        detail,
+      },
+      500
+    );
+  }
 }

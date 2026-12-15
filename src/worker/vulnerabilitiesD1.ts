@@ -497,6 +497,7 @@ export async function handleVulnerabilitiesApi(
     return null;
   }
 
+  try {
   // Public read endpoint: GET /api/vulnerabilities (paginated + filtered server-side)
   if (isPublicList && method === 'GET') {
     const { page, limit, offset } = parsePaginationParams(url, 24);
@@ -1171,4 +1172,15 @@ export async function handleVulnerabilitiesApi(
   }
 
   return jsonResp({ error: 'Method not allowed' }, 405);
+  } catch (err: unknown) {
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error('[vulnerabilities] D1/handler error:', err);
+    return jsonResp(
+      {
+        error: 'حدث خطأ أثناء معالجة طلب مكتبة الثغرات',
+        detail,
+      },
+      500
+    );
+  }
 }

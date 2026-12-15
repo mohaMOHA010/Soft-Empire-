@@ -100,7 +100,25 @@ export default {
           `${url.pathname}${url.search}`
         );
       }
-      return handleStandaloneApi(request, env.ASSETS, env, ctx);
+      try {
+        return await handleStandaloneApi(request, env.ASSETS, env, ctx);
+      } catch (err: unknown) {
+        const detail = err instanceof Error ? err.message : String(err);
+        console.error('[worker] Unhandled API exception:', err);
+        return new Response(
+          JSON.stringify({
+            error: 'حدث خطأ غير متوقع في الخادم',
+            detail,
+          }),
+          {
+            status: 500,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Cache-Control': 'no-store',
+            },
+          }
+        );
+      }
     }
 
     return env.ASSETS.fetch(request);
