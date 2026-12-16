@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -10,16 +10,21 @@ import {
   Search,
   Trash2,
   Wrench,
-  X,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { apiRequest } from '../../../lib/api';
+import {
+  buildYouTubeFallbackThumbnailUrl,
+  parseYouTubeUrl,
+} from '../../../lib/youtube';
 import type {
   MaintenanceFaultItem,
   MaintenanceSeverity,
   MaintenanceStatus,
 } from '../../../types';
+import { SharedDeleteModal } from '../shared/SharedDeleteModal';
+import { SharedEditModal } from '../shared/SharedEditModal';
 
 const ADMIN_PAGE_LIMIT = 12;
 
@@ -79,6 +84,21 @@ const SEVERITY_DISPLAY: Record<MaintenanceSeverity, string> = {
   critical: 'حرج',
 };
 
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function isSafeThumbInput(raw: string): boolean {
+  if (!raw) return true;
+  if (raw.startsWith('/')) return !raw.startsWith('//');
+  return isSafeHttpUrl(raw);
+}
+
 function createInitialForm() {
   return {
     videoUrl: '',
@@ -99,8 +119,10 @@ export function MaintenanceAdminSection({
 }: {
   onNavigate?: (path: string) => void;
 }) {
-  const { getToken } = useAuth();
+  const { getToken, hasPermission } = useAuth();
   const { showToast } = useToast();
+
+  const canDelete = hasPermission('maintenance.delete');
 
   const [items, setItems] = useState<MaintenanceFaultItem[]>([]);
   const [page, setPage] = useState(1);
@@ -117,12 +139,15 @@ export function MaintenanceAdminSection({
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loadingEditDetail, setLoadingEditDetail] = useState(false);
+  const [thumbTouched, setThumbTouched] = useState(false);
+  const [previewFallbackThumb, setPreviewFallbackThumb] = useState(false);
   const [form, setForm] = useState(createInitialForm);
 
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [confirmDeleteItem, setConfirmDeleteItem] =
     useState<MaintenanceFaultItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -169,6 +194,8 @@ export function MaintenanceAdminSection({
   const openAddForm = () => {
     setEditingId(null);
     setLoadingEditDetail(false);
+    setThumbTouched(false);
+    setPreviewFallbackThumb(false);
     setForm(createInitialForm());
     setFormOpen(true);
     setFormError(null);
@@ -177,6 +204,8 @@ export function MaintenanceAdminSection({
 
   const openEditForm = async (item: MaintenanceFaultItem) => {
     setEditingId(item.id);
+    setThumbTouched(Boolean(item.thumbnailUrl));
+    setPreviewFallbackThumb(false);
     setForm({
       videoUrl: item.videoUrl || '',
       title: item.title || '',
@@ -219,11 +248,70 @@ export function MaintenanceAdminSection({
     setFormOpen(false);
     setEditingId(null);
     setLoadingEditDetail(false);
+    setThumbTouched(false);
+    setPreviewFallbackThumb(false);
     setFormError(null);
     setForm(createInitialForm());
   };
 
+  const handleVideoUrlChange = (value: string) => {
+    setFormError(null);
+    setPreviewFallbackThumb(false);
+    const parsed = parseYouTubeUrl(value.trim());
+    setForm((prev) => ({
+      ...prev,
+      videoUrl: value,
+      thumbnailUrl: thumbTouched
+        ? prev.thumbnailUrl
+        : parsed.valid && parsed.thumbnailUrl
+          ? parsed.thumbnailUrl
+          : prev.thumbnailUrl,
+    }));
+  };
+
+  const parsedYouTube = useMemo(
+    () => parseYouTubeUrl(form.videoUrl),
+    [form.videoUrl]
+  );
+
+  const fieldErrors = useMemo(() => {
+    const errors: {
+      videoUrl?: string;
+      title?: string;
+      thumbnailUrl?: string;
+    } = {};
+
+    const urlTrimmed = form.videoUrl.trim();
+    const isDirectVideo = urlTrimmed ? isSafeHttpUrl(urlTrimmed) : false;
+    if (!urlTrimmed) {
+      errors.videoUrl = 'يرجى إدخال رابط يوتيوب أو رابط فيديو مباشر (https://).';
+    } else if (!parsedYouTube.valid && !isDirectVideo) {
+      errors.videoUrl =
+        'الرابط غير صالح. استخدم رابط يوتيوب أو رابط فيديو مباشر يبدأ بـ http:// أو https://';
+    }
+
+    const titleTrimmed = form.title.trim();
+    if (!parsedYouTube.valid) {
+      if (titleTrimmed.length < 2) {
+        errors.title = 'العنوان مطلوب (حرفين على الأقل) عند استخدام رابط مباشر.';
+      }
+    } else if (titleTrimmed && titleTrimmed.length < 2) {
+      errors.title = 'إذا أدخلت عنواناً يجب أن يكون حرفين على الأقل.';
+    }
+
+    const thumbTrimmed = form.thumbnailUrl.trim();
+    if (thumbTrimmed && !isSafeThumbInput(thumbTrimmed)) {
+      errors.thumbnailUrl = 'رابط الصورة غير صالح (يجب أن يبدأ بـ http/https أو /).';
+    }
+
+    return errors;
+  }, [form.thumbnailUrl, form.title, form.videoUrl, parsedYouTube.valid]);
+
+  const isFormValid = Object.keys(fieldErrors).length === 0;
+
   const saveFault = async (targetStatus: MaintenanceStatus) => {
+    if (!isFormValid || loadingEditDetail) return;
+
     setSaving(true);
     setFormError(null);
     setError(null);
@@ -238,7 +326,10 @@ export function MaintenanceAdminSection({
         deviceType: form.deviceType || 'mobile',
         brand: form.brand || 'generic',
         severity: form.severity || 'medium',
-        thumbnailUrl: form.thumbnailUrl.trim(),
+        thumbnailUrl: (
+          form.thumbnailUrl.trim() ||
+          (parsedYouTube.valid ? parsedYouTube.thumbnailUrl : '')
+        ).trim(),
         status: targetStatus,
       };
 
@@ -301,7 +392,7 @@ export function MaintenanceAdminSection({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await saveFault(form.status);
+    await saveFault('published');
   };
 
   const handleToggleStatus = async (item: MaintenanceFaultItem) => {
@@ -348,8 +439,9 @@ export function MaintenanceAdminSection({
   };
 
   const handleConfirmDelete = async () => {
-    if (!confirmDeleteItem) return;
+    if (!confirmDeleteItem || !canDelete) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
       const token = await getToken();
       await apiRequest(
@@ -369,7 +461,8 @@ export function MaintenanceAdminSection({
       setItems(remainingOnPage);
       setTotal((prevTotal) => {
         const nextTotal = Math.max(0, prevTotal - 1);
-        const nextPages = nextTotal === 0 ? 0 : Math.ceil(nextTotal / ADMIN_PAGE_LIMIT);
+        const nextPages =
+          nextTotal === 0 ? 0 : Math.ceil(nextTotal / ADMIN_PAGE_LIMIT);
         setTotalPages(nextPages);
         if (remainingOnPage.length === 0 && page > 1) {
           setPage((p) => Math.max(1, p - 1));
@@ -378,12 +471,19 @@ export function MaintenanceAdminSection({
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'تعذر حذف عطل الصيانة';
-      setError(msg);
+      setDeleteError(msg);
       showToast(msg, 'error');
     } finally {
       setDeleting(false);
     }
   };
+
+  const previewThumbUrl =
+    parsedYouTube.valid && parsedYouTube.youtubeId
+      ? previewFallbackThumb
+        ? buildYouTubeFallbackThumbnailUrl(parsedYouTube.youtubeId)
+        : form.thumbnailUrl.trim() || parsedYouTube.thumbnailUrl
+      : form.thumbnailUrl.trim();
 
   return (
     <div className="space-y-6">
@@ -398,27 +498,18 @@ export function MaintenanceAdminSection({
               إدارة أعطال الصيانة ({total.toLocaleString('en-US')})
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              إضافة وتعديل ونشر شروحات وفيديوهات أعطال الصيانة (روابط يوتيوب أو MP4 مباشر)
+              اضغط على أي صف للتحرير، أو أضف شرح صيانة جديد من يوتيوب أو رابط MP4 مباشر
             </p>
           </div>
         </div>
 
         <button
           type="button"
-          onClick={formOpen && !editingId ? closeForm : openAddForm}
+          onClick={openAddForm}
           className="cursor-pointer inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs sm:text-sm font-bold text-[var(--accent-ink)] hover:opacity-90 transition-opacity shrink-0"
         >
-          {formOpen && !editingId ? (
-            <>
-              <X className="h-4 w-4" />
-              <span>إغلاق الفورم</span>
-            </>
-          ) : (
-            <>
-              <Plus className="h-4 w-4" />
-              <span>إضافة فيديو عطل</span>
-            </>
-          )}
+          <Plus className="h-4 w-4" />
+          <span>إضافة فيديو عطل</span>
         </button>
       </div>
 
@@ -426,232 +517,6 @@ export function MaintenanceAdminSection({
         <div className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger)]">
           {error}
         </div>
-      )}
-
-      {/* Add / Edit Form */}
-      {formOpen && (
-        <form
-          onSubmit={handleSubmit}
-          className="glass-card rounded-2xl p-6 space-y-4"
-        >
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--divider)] pb-3">
-            <h3 className="text-base font-extrabold text-[var(--ink)]">
-              {editingId ? 'تعديل عطل الصيانة' : 'إضافة فيديو عطل صيانة جديد'}
-            </h3>
-            <button
-              type="button"
-              onClick={closeForm}
-              className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-1.5 text-[var(--text-muted)] hover:text-[var(--ink)]"
-              aria-label="إغلاق"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          {formError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
-            >
-              {formError}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5 sm:col-span-2">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                رابط الفيديو (يوتيوب أو رابط MP4 مباشر)
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={form.videoUrl}
-                onChange={(e) => {
-                  setFormError(null);
-                  setForm((p) => ({ ...p, videoUrl: e.target.value }));
-                }}
-                placeholder="https://www.youtube.com/watch?v=... أو https://.../video.mp4"
-                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                عنوان العطل
-              </label>
-              <input
-                type="text"
-                value={form.title}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, title: e.target.value }))
-                }
-                placeholder="اختياري مع يوتيوب (يُجلب تلقائياً لو فاضي)، ومطلوب مع الروابط المباشرة"
-                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                نوع الجهاز
-              </label>
-              <select
-                value={form.deviceType}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, deviceType: e.target.value }))
-                }
-                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
-              >
-                {DEVICE_TYPE_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                الماركة
-              </label>
-              <select
-                value={form.brand}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, brand: e.target.value }))
-                }
-                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
-              >
-                {BRAND_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                درجة الخطورة
-              </label>
-              <select
-                value={form.severity}
-                onChange={(e) =>
-                  setForm((p) => ({
-                    ...p,
-                    severity: e.target.value as MaintenanceSeverity,
-                  }))
-                }
-                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
-              >
-                {SEVERITY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                رابط الصورة المصغرة (اختياري)
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={form.thumbnailUrl}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, thumbnailUrl: e.target.value }))
-                }
-                placeholder="يُستخرج تلقائياً من يوتيوب لو فاضي"
-                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                ملخص سريع (اختياري)
-              </label>
-              <input
-                type="text"
-                value={form.summary}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, summary: e.target.value }))
-                }
-                placeholder="وصف مختصر يظهر في كارت العطل"
-                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                الوصف التفصيلي وخطوات الصيانة (اختياري)
-              </label>
-              <textarea
-                rows={4}
-                disabled={loadingEditDetail}
-                value={form.description}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, description: e.target.value }))
-                }
-                placeholder={
-                  loadingEditDetail
-                    ? 'جاري تحميل الوصف التفصيلي...'
-                    : 'اكتب خطوات التشخيص أو القياسات والملاحظات الفنية...'
-                }
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none disabled:opacity-60"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-2">
-            {editingId ? (
-              <>
-                <button
-                  type="button"
-                  disabled={saving || loadingEditDetail}
-                  onClick={() => void saveFault('published')}
-                  className="cursor-pointer min-h-[42px] rounded-xl bg-[var(--accent)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--accent-ink)] hover:opacity-90 disabled:opacity-60"
-                >
-                  {saving ? 'جاري الحفظ...' : 'حفظ ونشر'}
-                </button>
-                <button
-                  type="button"
-                  disabled={saving || loadingEditDetail}
-                  onClick={() => void saveFault('draft')}
-                  className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--warning)] disabled:opacity-60"
-                >
-                  حفظ كمسودة
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void saveFault('published')}
-                  className="cursor-pointer min-h-[42px] rounded-xl bg-[var(--accent)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--accent-ink)] hover:opacity-90 disabled:opacity-60"
-                >
-                  {saving ? 'جاري النشر...' : 'نشر الفيديو'}
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void saveFault('draft')}
-                  className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--warning)] disabled:opacity-60"
-                >
-                  حفظ كمسودة
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={closeForm}
-              className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
-            >
-              إلغاء
-            </button>
-          </div>
-        </form>
       )}
 
       {/* Search Bar */}
@@ -693,7 +558,8 @@ export function MaintenanceAdminSection({
                 {items.map((item) => (
                   <tr
                     key={item.id}
-                    className="hover:bg-[var(--surface-muted)]/60 transition-colors"
+                    onClick={() => void openEditForm(item)}
+                    className="cursor-pointer hover:bg-[var(--surface-muted)]/60 transition-colors"
                   >
                     <td className="px-4 py-3.5 max-w-md">
                       <div className="font-bold text-[var(--ink)] line-clamp-2" dir="auto">
@@ -716,11 +582,17 @@ export function MaintenanceAdminSection({
                     <td className="px-4 py-3.5 text-xs font-semibold text-[var(--ink)] whitespace-nowrap">
                       {SEVERITY_DISPLAY[item.severity] || item.severity}
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td
+                      className="px-4 py-3.5 whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <button
                         type="button"
                         disabled={togglingId === item.id}
-                        onClick={() => void handleToggleStatus(item)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleToggleStatus(item);
+                        }}
                         className={`cursor-pointer inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${
                           item.status === 'published'
                             ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success)]'
@@ -745,14 +617,20 @@ export function MaintenanceAdminSection({
                         )}
                       </button>
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td
+                      className="px-4 py-3.5 whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <div className="flex items-center gap-2">
                         {item.status === 'published' && onNavigate && (
                           <button
                             type="button"
-                            onClick={() =>
-                              onNavigate(`/maintenance/${encodeURIComponent(item.slug)}`)
-                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onNavigate(
+                                `/maintenance/${encodeURIComponent(item.slug)}`
+                              );
+                            }}
                             title="عرض في الموقع"
                             aria-label={`عرض ${item.title || item.slug}`}
                             className="cursor-pointer rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-2 text-[var(--warning)]"
@@ -762,22 +640,31 @@ export function MaintenanceAdminSection({
                         )}
                         <button
                           type="button"
-                          onClick={() => void openEditForm(item)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void openEditForm(item);
+                          }}
                           title="تعديل"
                           aria-label={`تعديل ${item.title || item.slug}`}
                           className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-2 text-[var(--link-and-active)]"
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteItem(item)}
-                          title="حذف"
-                          aria-label={`حذف ${item.title || item.slug}`}
-                          className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)]"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteError(null);
+                              setConfirmDeleteItem(item);
+                            }}
+                            title="حذف نهائي"
+                            aria-label={`حذف ${item.title || item.slug}`}
+                            className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)]"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -817,53 +704,285 @@ export function MaintenanceAdminSection({
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
-      {confirmDeleteItem && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="تأكيد حذف عطل الصيانة"
-          onClick={() => {
-            if (!deleting) setConfirmDeleteItem(null);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="glass-card w-full max-w-md rounded-2xl border border-[var(--danger-border)] bg-[var(--surface)] p-6 space-y-4 shadow-[var(--shadow)]"
+      {/* Shared Edit / Add Modal */}
+      <SharedEditModal
+        open={formOpen}
+        title={editingId ? 'تعديل عطل الصيانة' : 'إضافة فيديو عطل صيانة جديد'}
+        subtitle="يمكنك تعديل جميع الحقول أدناه؛ زر الحفظ يتفعل تلقائياً عند صحة البيانات."
+        onClose={closeForm}
+        onSubmit={handleSubmit}
+        submitLabel={
+          saving ? 'جاري الحفظ...' : editingId ? 'حفظ ونشر' : 'نشر الفيديو'
+        }
+        isValid={isFormValid && !loadingEditDetail}
+        saving={saving}
+        error={formError}
+        extraActions={
+          <button
+            type="button"
+            disabled={saving || loadingEditDetail || !isFormValid}
+            onClick={() => void saveFault('draft')}
+            className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-2.5 text-sm font-bold text-[var(--warning)] disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <h3 className="text-lg font-extrabold text-[var(--ink)]">
-              تأكيد حذف عطل الصيانة
-            </h3>
-            <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-              هل أنت متأكد من حذف هذا الشرح نهائياً من قسم أعطال الصيانة؟
-            </p>
-            <div
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs font-bold text-[var(--warning)]"
-              dir="auto"
+            حفظ كمسودة
+          </button>
+        }
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5 sm:col-span-2">
+            <label
+              htmlFor="maint-video-url"
+              className="block text-xs font-bold text-[var(--text-muted)]"
             >
-              {confirmDeleteItem.title || confirmDeleteItem.slug}
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setConfirmDeleteItem(null)}
-                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--ink)] disabled:opacity-50"
-              >
-                إلغاء
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => void handleConfirmDelete()}
-                className="cursor-pointer rounded-xl bg-[var(--danger)] px-4 py-2 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:opacity-90 disabled:opacity-50"
-              >
-                {deleting ? 'جاري الحذف...' : 'تأكيد الحذف'}
-              </button>
-            </div>
+              رابط الفيديو (يوتيوب أو رابط MP4 مباشر)
+            </label>
+            <input
+              id="maint-video-url"
+              type="text"
+              dir="ltr"
+              value={form.videoUrl}
+              onChange={(e) => handleVideoUrlChange(e.target.value)}
+              aria-invalid={Boolean(fieldErrors.videoUrl)}
+              placeholder="https://www.youtube.com/watch?v=... أو https://.../video.mp4"
+              className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
+                fieldErrors.videoUrl
+                  ? 'border-[var(--danger)] focus:border-[var(--danger)]'
+                  : 'border-[var(--border)] focus:border-[var(--brand)]'
+              }`}
+            />
+            {fieldErrors.videoUrl && (
+              <p className="text-xs font-semibold text-[var(--danger)]">
+                {fieldErrors.videoUrl}
+              </p>
+            )}
+
+            {parsedYouTube.valid && parsedYouTube.youtubeId && (
+              <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
+                {previewThumbUrl && (
+                  <img
+                    src={previewThumbUrl}
+                    alt="معاينة الصورة المصغرة"
+                    onError={() => setPreviewFallbackThumb(true)}
+                    className="h-14 w-24 shrink-0 rounded-lg border border-[var(--border)] object-cover bg-black"
+                  />
+                )}
+                <div className="min-w-0 flex-1 space-y-1 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-[var(--link-and-active)]">
+                      {parsedYouTube.isShort
+                        ? 'تم اكتشاف YouTube Short'
+                        : 'فيديو يوتيوب'}
+                    </span>
+                    <span className="font-mono text-[var(--text-muted)]" dir="ltr">
+                      ID: {parsedYouTube.youtubeId}
+                    </span>
+                  </div>
+                  <p
+                    className="truncate font-mono text-[11px] text-[var(--text-faint)]"
+                    dir="ltr"
+                  >
+                    {previewThumbUrl}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <label
+              htmlFor="maint-title"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              عنوان العطل
+            </label>
+            <input
+              id="maint-title"
+              type="text"
+              value={form.title}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, title: e.target.value }))
+              }
+              aria-invalid={Boolean(fieldErrors.title)}
+              placeholder="اختياري مع يوتيوب (يُجلب تلقائياً لو فاضي)، ومطلوب مع الروابط المباشرة"
+              className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
+                fieldErrors.title
+                  ? 'border-[var(--danger)] focus:border-[var(--danger)]'
+                  : 'border-[var(--border)] focus:border-[var(--brand)]'
+              }`}
+            />
+            {fieldErrors.title && (
+              <p className="text-xs font-semibold text-[var(--danger)]">
+                {fieldErrors.title}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="maint-device-type"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              نوع الجهاز
+            </label>
+            <select
+              id="maint-device-type"
+              value={form.deviceType}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, deviceType: e.target.value }))
+              }
+              className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            >
+              {DEVICE_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="maint-brand"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              الماركة
+            </label>
+            <select
+              id="maint-brand"
+              value={form.brand}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, brand: e.target.value }))
+              }
+              className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            >
+              {BRAND_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="maint-severity"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              درجة الخطورة
+            </label>
+            <select
+              id="maint-severity"
+              value={form.severity}
+              onChange={(e) =>
+                setForm((p) => ({
+                  ...p,
+                  severity: e.target.value as MaintenanceSeverity,
+                }))
+              }
+              className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            >
+              {SEVERITY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="maint-thumb"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              رابط الصورة المصغرة (اختياري)
+            </label>
+            <input
+              id="maint-thumb"
+              type="text"
+              dir="ltr"
+              value={form.thumbnailUrl}
+              onChange={(e) => {
+                setThumbTouched(e.target.value.trim().length > 0);
+                setPreviewFallbackThumb(false);
+                setForm((p) => ({ ...p, thumbnailUrl: e.target.value }));
+              }}
+              aria-invalid={Boolean(fieldErrors.thumbnailUrl)}
+              placeholder="يُستخرج تلقائياً من يوتيوب لو فاضي"
+              className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
+                fieldErrors.thumbnailUrl
+                  ? 'border-[var(--danger)] focus:border-[var(--danger)]'
+                  : 'border-[var(--border)] focus:border-[var(--brand)]'
+              }`}
+            />
+            {fieldErrors.thumbnailUrl && (
+              <p className="text-xs font-semibold text-[var(--danger)]">
+                {fieldErrors.thumbnailUrl}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <label
+              htmlFor="maint-summary"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              ملخص سريع (اختياري)
+            </label>
+            <input
+              id="maint-summary"
+              type="text"
+              value={form.summary}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, summary: e.target.value }))
+              }
+              placeholder="وصف مختصر يظهر في كارت العطل"
+              className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
+            />
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <label
+              htmlFor="maint-description"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              الوصف التفصيلي وخطوات الصيانة (اختياري)
+            </label>
+            <textarea
+              id="maint-description"
+              rows={4}
+              disabled={loadingEditDetail}
+              value={form.description}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, description: e.target.value }))
+              }
+              placeholder={
+                loadingEditDetail
+                  ? 'جاري تحميل الوصف التفصيلي...'
+                  : 'اكتب خطوات التشخيص أو القياسات والملاحظات الفنية...'
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none disabled:opacity-60"
+            />
           </div>
         </div>
+      </SharedEditModal>
+
+      {/* Shared Delete Confirmation Modal */}
+      {canDelete && (
+        <SharedDeleteModal
+          open={Boolean(confirmDeleteItem)}
+          title="تأكيد حذف عطل الصيانة"
+          description="هل أنت متأكد من حذف هذا الشرح نهائياً من قسم أعطال الصيانة؟ لا يمكن التراجع عن هذا الإجراء."
+          itemName={
+            confirmDeleteItem?.title || confirmDeleteItem?.slug || ''
+          }
+          deleting={deleting}
+          error={deleteError}
+          onCancel={() => {
+            setDeleteError(null);
+            setConfirmDeleteItem(null);
+          }}
+          onConfirm={handleConfirmDelete}
+        />
       )}
     </div>
   );

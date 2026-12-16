@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -10,7 +10,6 @@ import {
   Plus,
   Search,
   Trash2,
-  X,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
@@ -20,8 +19,21 @@ import {
   parseYouTubeUrl,
 } from '../../../lib/youtube';
 import type { IspVideoItem, IspVideoStatus } from '../../../types';
+import { SharedDeleteModal } from '../shared/SharedDeleteModal';
+import { SharedEditModal } from '../shared/SharedEditModal';
 
 const ADMIN_PAGE_LIMIT = 12;
+
+function isSafeThumbInput(raw: string): boolean {
+  if (!raw) return true;
+  if (raw.startsWith('/')) return !raw.startsWith('//');
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 function createInitialForm() {
   return {
@@ -42,10 +54,10 @@ export function IspAdminSection({
 }: {
   onNavigate?: (path: string) => void;
 }) {
-  const { user, dbUser, getToken } = useAuth();
+  const { getToken, hasPermission } = useAuth();
   const { showToast } = useToast();
 
-  const isAdmin = user?.role === 'admin' || dbUser?.role === 'admin';
+  const canDelete = hasPermission('isp_videos.delete');
 
   const [items, setItems] = useState<IspVideoItem[]>([]);
   const [page, setPage] = useState(1);
@@ -57,7 +69,6 @@ export function IspAdminSection({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [urlError, setUrlError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [formOpen, setFormOpen] = useState(false);
@@ -72,6 +83,7 @@ export function IspAdminSection({
   const [confirmDeleteItem, setConfirmDeleteItem] =
     useState<IspVideoItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -124,7 +136,6 @@ export function IspAdminSection({
     setForm(createInitialForm());
     setFormOpen(true);
     setFormError(null);
-    setUrlError(null);
     setError(null);
   };
 
@@ -152,7 +163,6 @@ export function IspAdminSection({
     });
     setFormOpen(true);
     setFormError(null);
-    setUrlError(null);
     setError(null);
 
     if (!item.description) {
@@ -185,7 +195,6 @@ export function IspAdminSection({
     setIsShortTouched(false);
     setPreviewFallbackThumb(false);
     setFormError(null);
-    setUrlError(null);
     setForm(createInitialForm());
   };
 
@@ -195,7 +204,6 @@ export function IspAdminSection({
     const trimmed = rawValue.trim();
 
     if (!trimmed) {
-      setUrlError(null);
       setForm((prev) => ({
         ...prev,
         videoUrl: rawValue,
@@ -208,10 +216,6 @@ export function IspAdminSection({
 
     const parsed = parseYouTubeUrl(trimmed);
     if (!parsed.valid || !parsed.youtubeId) {
-      setUrlError(
-        parsed.error ||
-          'رابط يوتيوب غير صحيح. الصق رابط watch أو youtu.be أو shorts.'
-      );
       setForm((prev) => ({
         ...prev,
         videoUrl: rawValue,
@@ -222,7 +226,6 @@ export function IspAdminSection({
       return;
     }
 
-    setUrlError(null);
     setForm((prev) => ({
       ...prev,
       videoUrl: rawValue,
@@ -232,28 +235,56 @@ export function IspAdminSection({
     }));
   };
 
+  const parsedYouTube = useMemo(
+    () => parseYouTubeUrl(form.videoUrl),
+    [form.videoUrl]
+  );
+
+  const fieldErrors = useMemo(() => {
+    const errors: {
+      videoUrl?: string;
+      title?: string;
+      thumbnailUrl?: string;
+    } = {};
+
+    if (!form.videoUrl.trim()) {
+      errors.videoUrl =
+        'يرجى لصق رابط فيديو يوتيوب (watch أو youtu.be أو shorts).';
+    } else if (!parsedYouTube.valid || !parsedYouTube.youtubeId) {
+      errors.videoUrl =
+        parsedYouTube.error ||
+        'رابط يوتيوب غير صحيح. الصق رابط watch أو youtu.be أو shorts.';
+    }
+
+    const titleTrimmed = form.title.trim();
+    if (titleTrimmed && titleTrimmed.length < 2) {
+      errors.title = 'إذا أدخلت عنواناً يجب أن يكون حرفين على الأقل.';
+    }
+
+    const thumbTrimmed = form.thumbnailUrl.trim();
+    if (thumbTrimmed && !isSafeThumbInput(thumbTrimmed)) {
+      errors.thumbnailUrl =
+        'رابط الصورة المصغرة غير صالح (يسمح بـ https:// أو http:// أو مسار داخلي).';
+    }
+
+    return errors;
+  }, [form.thumbnailUrl, form.title, form.videoUrl, parsedYouTube]);
+
+  const isFormValid = Object.keys(fieldErrors).length === 0;
+
   const saveVideo = async (targetStatus: IspVideoStatus) => {
+    if (!isFormValid || loadingEditDetail) return;
     setFormError(null);
     setError(null);
-
-    const parsed = parseYouTubeUrl(form.videoUrl);
-    if (!parsed.valid || !parsed.youtubeId) {
-      const msg =
-        parsed.error ||
-        'رابط يوتيوب غير صحيح. الصق رابط watch أو youtu.be أو shorts.';
-      setUrlError(msg);
-      setFormError(msg);
-      return;
-    }
-    setUrlError(null);
-
     setSaving(true);
     try {
       const token = await getToken();
       const payload = {
         videoUrl: form.videoUrl.trim(),
-        youtubeId: parsed.youtubeId,
-        thumbnailUrl: (form.thumbnailUrl || parsed.thumbnailUrl).trim(),
+        youtubeId: parsedYouTube.youtubeId!,
+        thumbnailUrl: (
+          form.thumbnailUrl.trim() || parsedYouTube.thumbnailUrl
+        ).trim(),
         isShort: form.isShort,
         title: form.title.trim(),
         slug: form.slug.trim(),
@@ -321,7 +352,7 @@ export function IspAdminSection({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await saveVideo(form.status);
+    await saveVideo('published');
   };
 
   const handleToggleStatus = async (item: IspVideoItem) => {
@@ -367,8 +398,9 @@ export function IspAdminSection({
   };
 
   const handleConfirmDelete = async () => {
-    if (!confirmDeleteItem || !isAdmin) return;
+    if (!confirmDeleteItem || !canDelete) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
       const token = await getToken();
       await apiRequest(
@@ -398,18 +430,20 @@ export function IspAdminSection({
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'تعذر حذف الفيديو';
-      setError(msg);
+      setDeleteError(msg);
       showToast(msg, 'error');
     } finally {
       setDeleting(false);
     }
   };
 
-  const previewThumbUrl = form.youtubeId
+  const activeYoutubeId =
+    (parsedYouTube.valid && parsedYouTube.youtubeId) || form.youtubeId;
+  const previewThumbUrl = activeYoutubeId
     ? previewFallbackThumb
-      ? buildYouTubeFallbackThumbnailUrl(form.youtubeId)
-      : form.thumbnailUrl ||
-        `https://i.ytimg.com/vi/${encodeURIComponent(form.youtubeId)}/maxresdefault.jpg`
+      ? buildYouTubeFallbackThumbnailUrl(activeYoutubeId)
+      : form.thumbnailUrl.trim() ||
+        `https://i.ytimg.com/vi/${encodeURIComponent(activeYoutubeId)}/maxresdefault.jpg`
     : '';
 
   return (
@@ -425,27 +459,18 @@ export function IspAdminSection({
               إدارة isp ({total.toLocaleString('en-US')})
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              إضافة وتعديل ونشر فيديوهات قسم isp من روابط يوتيوب (watch أو youtu.be أو shorts)
+              اضغط على أي صف للتعديل، أو أضف فيديو isp جديد من روابط يوتيوب (watch أو youtu.be أو shorts)
             </p>
           </div>
         </div>
 
         <button
           type="button"
-          onClick={formOpen && !editingId ? closeForm : openAddForm}
+          onClick={openAddForm}
           className="cursor-pointer inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-5 py-2.5 text-xs sm:text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors shrink-0"
         >
-          {formOpen && !editingId ? (
-            <>
-              <X className="h-4 w-4" />
-              <span>إغلاق الفورم</span>
-            </>
-          ) : (
-            <>
-              <Plus className="h-4 w-4" />
-              <span>إضافة فيديو isp</span>
-            </>
-          )}
+          <Plus className="h-4 w-4" />
+          <span>إضافة فيديو isp</span>
         </button>
       </div>
 
@@ -457,235 +482,6 @@ export function IspAdminSection({
         >
           {error}
         </div>
-      )}
-
-      {/* Add / Edit Form */}
-      {formOpen && (
-        <form
-          onSubmit={handleSubmit}
-          className="glass-card rounded-2xl p-6 space-y-4"
-        >
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--divider)] pb-3">
-            <h3 className="text-base font-extrabold text-[var(--ink)]">
-              {editingId ? 'تعديل فيديو isp' : 'إضافة فيديو إلى isp'}
-            </h3>
-            <button
-              type="button"
-              onClick={closeForm}
-              className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-1.5 text-[var(--text-muted)] hover:text-[var(--ink)]"
-              aria-label="إغلاق"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          {formError && (
-            <div
-              role="alert"
-              className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-4 py-3 text-sm font-semibold text-[var(--danger)]"
-            >
-              {formError}
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* YouTube URL Input + Inline Validation + Auto Extraction Preview */}
-            <div className="space-y-1.5 sm:col-span-2">
-              <label
-                htmlFor="isp-video-url-input"
-                className="block text-xs font-bold text-[var(--text-muted)]"
-              >
-                رابط فيديو يوتيوب (watch أو youtu.be أو shorts)
-              </label>
-              <input
-                id="isp-video-url-input"
-                type="text"
-                dir="ltr"
-                value={form.videoUrl}
-                onChange={(e) => handleVideoUrlChange(e.target.value)}
-                aria-invalid={Boolean(urlError)}
-                aria-describedby={urlError ? 'isp-video-url-error' : undefined}
-                placeholder="https://www.youtube.com/watch?v=... أو https://youtu.be/... أو https://www.youtube.com/shorts/..."
-                className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
-                  urlError
-                    ? 'border-[var(--danger)] focus:border-[var(--danger)]'
-                    : 'border-[var(--border)] focus:border-[var(--brand)]'
-                }`}
-              />
-
-              {urlError && (
-                <p
-                  id="isp-video-url-error"
-                  role="alert"
-                  className="text-xs font-semibold text-[var(--danger)] pt-0.5"
-                >
-                  {urlError}
-                </p>
-              )}
-
-              {!urlError && form.youtubeId && (
-                <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
-                  {previewThumbUrl && (
-                    <img
-                      src={previewThumbUrl}
-                      alt="معاينة الصورة المصغرة"
-                      onError={() => setPreviewFallbackThumb(true)}
-                      className="h-14 w-24 shrink-0 rounded-lg border border-[var(--border)] object-cover bg-black"
-                    />
-                  )}
-                  <div className="min-w-0 flex-1 space-y-1 text-xs">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-[var(--link-and-active)]">
-                        {form.isShort ? 'تم اكتشاف YouTube Short' : 'فيديو يوتيوب عادي'}
-                      </span>
-                      <span className="font-mono text-[var(--text-muted)]" dir="ltr">
-                        ID: {form.youtubeId}
-                      </span>
-                    </div>
-                    <p
-                      className="truncate font-mono text-[11px] text-[var(--text-faint)]"
-                      dir="ltr"
-                    >
-                      {form.thumbnailUrl}
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                عنوان الفيديو
-              </label>
-              <input
-                type="text"
-                value={form.title}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, title: e.target.value }))
-                }
-                placeholder="اختياري مع يوتيوب (يُجلب تلقائياً لو فاضي)"
-                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                رابط الصورة المصغرة (تلقائي من يوتيوب)
-              </label>
-              <input
-                type="text"
-                dir="ltr"
-                value={form.thumbnailUrl}
-                onChange={(e) => {
-                  setThumbTouched(e.target.value.trim().length > 0);
-                  setForm((p) => ({ ...p, thumbnailUrl: e.target.value }));
-                }}
-                placeholder="https://i.ytimg.com/vi/{id}/maxresdefault.jpg"
-                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            </div>
-
-            <div className="flex items-end pb-1">
-              <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--ink)]">
-                <input
-                  type="checkbox"
-                  checked={form.isShort}
-                  onChange={(e) => {
-                    setIsShortTouched(true);
-                    setForm((p) => ({ ...p, isShort: e.target.checked }));
-                  }}
-                  className="accent-[var(--brand)]"
-                />
-                <span>فيديو قصير (YouTube Short)</span>
-              </label>
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                ملخص سريع (اختياري)
-              </label>
-              <input
-                type="text"
-                value={form.summary}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, summary: e.target.value }))
-                }
-                placeholder="وصف مختصر يظهر في كارت الفيديو"
-                className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5 sm:col-span-2">
-              <label className="block text-xs font-bold text-[var(--text-muted)]">
-                الوصف التفصيلي (اختياري)
-              </label>
-              <textarea
-                rows={4}
-                disabled={loadingEditDetail}
-                value={form.description}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, description: e.target.value }))
-                }
-                placeholder={
-                  loadingEditDetail
-                    ? 'جاري تحميل الوصف التفصيلي...'
-                    : 'اكتب تفاصيل أو ملاحظات الفيديو...'
-                }
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none disabled:opacity-60"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 pt-2">
-            {editingId ? (
-              <>
-                <button
-                  type="button"
-                  disabled={saving || loadingEditDetail}
-                  onClick={() => void saveVideo('published')}
-                  className="cursor-pointer min-h-[42px] rounded-xl bg-[var(--brand)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] disabled:opacity-60"
-                >
-                  {saving ? 'جاري الحفظ...' : 'حفظ ونشر'}
-                </button>
-                <button
-                  type="button"
-                  disabled={saving || loadingEditDetail}
-                  onClick={() => void saveVideo('draft')}
-                  className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--warning)] disabled:opacity-60"
-                >
-                  حفظ كمسودة
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void saveVideo('published')}
-                  className="cursor-pointer min-h-[42px] rounded-xl bg-[var(--brand)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] disabled:opacity-60"
-                >
-                  {saving ? 'جاري النشر...' : 'نشر الفيديو'}
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void saveVideo('draft')}
-                  className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--warning)] disabled:opacity-60"
-                >
-                  حفظ كمسودة
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={closeForm}
-              className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-2 text-xs sm:text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
-            >
-              إلغاء
-            </button>
-          </div>
-        </form>
       )}
 
       {/* Search Bar */}
@@ -726,7 +522,8 @@ export function IspAdminSection({
                 {items.map((item) => (
                   <tr
                     key={item.id}
-                    className="hover:bg-[var(--surface-muted)]/60 transition-colors"
+                    onClick={() => void openEditForm(item)}
+                    className="cursor-pointer hover:bg-[var(--surface-muted)]/60 transition-colors"
                   >
                     <td className="px-4 py-3.5 max-w-md">
                       <div className="flex items-center gap-3">
@@ -763,11 +560,17 @@ export function IspAdminSection({
                         {item.isShort ? 'Shorts' : 'فيديو عادي'}
                       </span>
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td
+                      className="px-4 py-3.5 whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <button
                         type="button"
                         disabled={togglingId === item.id}
-                        onClick={() => void handleToggleStatus(item)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleToggleStatus(item);
+                        }}
                         className={`cursor-pointer inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${
                           item.status === 'published'
                             ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success)]'
@@ -792,14 +595,20 @@ export function IspAdminSection({
                         )}
                       </button>
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td
+                      className="px-4 py-3.5 whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <div className="flex items-center gap-2">
                         {item.status === 'published' && onNavigate && (
                           <button
                             type="button"
-                            onClick={() =>
-                              onNavigate(`/isp/${encodeURIComponent(item.slug)}`)
-                            }
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onNavigate(
+                                `/isp/${encodeURIComponent(item.slug)}`
+                              );
+                            }}
                             title="عرض في الموقع"
                             aria-label={`عرض ${item.title || item.slug}`}
                             className="cursor-pointer rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-2 text-[var(--warning)]"
@@ -809,17 +618,24 @@ export function IspAdminSection({
                         )}
                         <button
                           type="button"
-                          onClick={() => void openEditForm(item)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void openEditForm(item);
+                          }}
                           title="تعديل"
                           aria-label={`تعديل ${item.title || item.slug}`}
                           className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-2 text-[var(--link-and-active)]"
                         >
                           <Edit3 className="h-4 w-4" />
                         </button>
-                        {isAdmin && (
+                        {canDelete && (
                           <button
                             type="button"
-                            onClick={() => setConfirmDeleteItem(item)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteError(null);
+                              setConfirmDeleteItem(item);
+                            }}
                             title="حذف نهائي"
                             aria-label={`حذف ${item.title || item.slug}`}
                             className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)]"
@@ -866,53 +682,232 @@ export function IspAdminSection({
         </div>
       )}
 
-      {/* Admin-only Delete Confirmation Modal */}
-      {isAdmin && confirmDeleteItem && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="تأكيد حذف الفيديو"
-          onClick={() => {
-            if (!deleting) setConfirmDeleteItem(null);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="glass-card w-full max-w-md rounded-2xl border border-[var(--danger-border)] bg-[var(--surface)] p-6 space-y-4 shadow-[var(--shadow)]"
+      {/* Shared Edit / Add Modal */}
+      <SharedEditModal
+        open={formOpen}
+        title={editingId ? 'تعديل فيديو isp' : 'إضافة فيديو إلى isp'}
+        subtitle="عدّل بيانات الفيديو؛ زر الحفظ يظل معطلاً حتى تصبح جميع الحقول صحيحة."
+        onClose={closeForm}
+        onSubmit={handleSubmit}
+        submitLabel={
+          saving ? 'جاري الحفظ...' : editingId ? 'حفظ ونشر' : 'نشر الفيديو'
+        }
+        isValid={isFormValid && !loadingEditDetail}
+        saving={saving}
+        error={formError}
+        extraActions={
+          <button
+            type="button"
+            disabled={saving || loadingEditDetail || !isFormValid}
+            onClick={() => void saveVideo('draft')}
+            className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-2.5 text-sm font-bold text-[var(--warning)] disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <h3 className="text-lg font-extrabold text-[var(--ink)]">
-              تأكيد الحذف النهائي للفيديو
-            </h3>
-            <p className="text-sm leading-relaxed text-[var(--text-muted)]">
-              هل أنت متأكد من حذف هذا الفيديو نهائياً من قسم isp؟ لا يمكن التراجع عن هذا الإجراء.
-            </p>
-            <div
-              className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs font-bold text-[var(--warning)]"
-              dir="auto"
+            حفظ كمسودة
+          </button>
+        }
+      >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5 sm:col-span-2">
+            <label
+              htmlFor="isp-video-url-input"
+              className="block text-xs font-bold text-[var(--text-muted)]"
             >
-              {confirmDeleteItem.title || confirmDeleteItem.slug}
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => setConfirmDeleteItem(null)}
-                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold text-[var(--text-muted)] hover:text-[var(--ink)] disabled:opacity-50"
+              رابط فيديو يوتيوب (watch أو youtu.be أو shorts)
+            </label>
+            <input
+              id="isp-video-url-input"
+              type="text"
+              dir="ltr"
+              value={form.videoUrl}
+              onChange={(e) => handleVideoUrlChange(e.target.value)}
+              aria-invalid={Boolean(fieldErrors.videoUrl)}
+              aria-describedby={
+                fieldErrors.videoUrl ? 'isp-video-url-error' : undefined
+              }
+              placeholder="https://www.youtube.com/watch?v=... أو https://youtu.be/... أو https://www.youtube.com/shorts/..."
+              className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
+                fieldErrors.videoUrl
+                  ? 'border-[var(--danger)] focus:border-[var(--danger)]'
+                  : 'border-[var(--border)] focus:border-[var(--brand)]'
+              }`}
+            />
+
+            {fieldErrors.videoUrl && (
+              <p
+                id="isp-video-url-error"
+                role="alert"
+                className="text-xs font-semibold text-[var(--danger)] pt-0.5"
               >
-                إلغاء
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
-                onClick={() => void handleConfirmDelete()}
-                className="cursor-pointer rounded-xl bg-[var(--danger)] px-4 py-2 text-xs font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:opacity-90 disabled:opacity-50"
-              >
-                {deleting ? 'جاري الحذف...' : 'تأكيد الحذف'}
-              </button>
-            </div>
+                {fieldErrors.videoUrl}
+              </p>
+            )}
+
+            {!fieldErrors.videoUrl && activeYoutubeId && (
+              <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
+                {previewThumbUrl && (
+                  <img
+                    src={previewThumbUrl}
+                    alt="معاينة الصورة المصغرة"
+                    onError={() => setPreviewFallbackThumb(true)}
+                    className="h-14 w-24 shrink-0 rounded-lg border border-[var(--border)] object-cover bg-black"
+                  />
+                )}
+                <div className="min-w-0 flex-1 space-y-1 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-[var(--link-and-active)]">
+                      {form.isShort ? 'تم اكتشاف YouTube Short' : 'فيديو يوتيوب عادي'}
+                    </span>
+                    <span className="font-mono text-[var(--text-muted)]" dir="ltr">
+                      ID: {activeYoutubeId}
+                    </span>
+                  </div>
+                  <p
+                    className="truncate font-mono text-[11px] text-[var(--text-faint)]"
+                    dir="ltr"
+                  >
+                    {form.thumbnailUrl}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <label
+              htmlFor="isp-video-title-input"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              عنوان الفيديو
+            </label>
+            <input
+              id="isp-video-title-input"
+              type="text"
+              value={form.title}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, title: e.target.value }))
+              }
+              aria-invalid={Boolean(fieldErrors.title)}
+              placeholder="اختياري مع يوتيوب (يُجلب تلقائياً لو فاضي)"
+              className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
+                fieldErrors.title
+                  ? 'border-[var(--danger)] focus:border-[var(--danger)]'
+                  : 'border-[var(--border)] focus:border-[var(--brand)]'
+              }`}
+            />
+            {fieldErrors.title && (
+              <p className="text-xs font-semibold text-[var(--danger)]">
+                {fieldErrors.title}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="isp-video-thumb-input"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              رابط الصورة المصغرة (تلقائي من يوتيوب)
+            </label>
+            <input
+              id="isp-video-thumb-input"
+              type="text"
+              dir="ltr"
+              value={form.thumbnailUrl}
+              onChange={(e) => {
+                setThumbTouched(e.target.value.trim().length > 0);
+                setPreviewFallbackThumb(false);
+                setForm((p) => ({ ...p, thumbnailUrl: e.target.value }));
+              }}
+              aria-invalid={Boolean(fieldErrors.thumbnailUrl)}
+              placeholder="https://i.ytimg.com/vi/{id}/maxresdefault.jpg"
+              className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
+                fieldErrors.thumbnailUrl
+                  ? 'border-[var(--danger)] focus:border-[var(--danger)]'
+                  : 'border-[var(--border)] focus:border-[var(--brand)]'
+              }`}
+            />
+            {fieldErrors.thumbnailUrl && (
+              <p className="text-xs font-semibold text-[var(--danger)]">
+                {fieldErrors.thumbnailUrl}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-end pb-1">
+            <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--ink)]">
+              <input
+                type="checkbox"
+                checked={form.isShort}
+                onChange={(e) => {
+                  setIsShortTouched(true);
+                  setForm((p) => ({ ...p, isShort: e.target.checked }));
+                }}
+                className="accent-[var(--brand)]"
+              />
+              <span>فيديو قصير (YouTube Short)</span>
+            </label>
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <label
+              htmlFor="isp-video-summary-input"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              ملخص سريع (اختياري)
+            </label>
+            <input
+              id="isp-video-summary-input"
+              type="text"
+              value={form.summary}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, summary: e.target.value }))
+              }
+              placeholder="وصف مختصر يظهر في كارت الفيديو"
+              className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
+            />
+          </div>
+
+          <div className="space-y-1.5 sm:col-span-2">
+            <label
+              htmlFor="isp-video-desc-input"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              الوصف التفصيلي (اختياري)
+            </label>
+            <textarea
+              id="isp-video-desc-input"
+              rows={4}
+              disabled={loadingEditDetail}
+              value={form.description}
+              onChange={(e) =>
+                setForm((p) => ({ ...p, description: e.target.value }))
+              }
+              placeholder={
+                loadingEditDetail
+                  ? 'جاري تحميل الوصف التفصيلي...'
+                  : 'اكتب تفاصيل أو ملاحظات الفيديو...'
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none disabled:opacity-60"
+            />
           </div>
         </div>
+      </SharedEditModal>
+
+      {/* Shared Delete Confirmation Modal */}
+      {canDelete && (
+        <SharedDeleteModal
+          open={Boolean(confirmDeleteItem)}
+          title="تأكيد الحذف النهائي للفيديو"
+          description="هل أنت متأكد من حذف هذا الفيديو نهائياً من قسم isp؟ لا يمكن التراجع عن هذا الإجراء."
+          itemName={confirmDeleteItem?.title || confirmDeleteItem?.slug || ''}
+          deleting={deleting}
+          error={deleteError}
+          onCancel={() => {
+            setDeleteError(null);
+            setConfirmDeleteItem(null);
+          }}
+          onConfirm={handleConfirmDelete}
+        />
       )}
     </div>
   );

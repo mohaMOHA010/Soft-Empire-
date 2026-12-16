@@ -751,7 +751,8 @@ export async function handleVulnerabilitiesApi(
   }
 
   const actor = authSession.user;
-  const permCheck = await requirePermission(env, actor, 'videos.manage');
+  const requiredPerm = method === 'DELETE' ? 'vulnerabilities.delete' : 'videos.manage';
+  const permCheck = await requirePermission(env, actor, requiredPerm);
   if (permCheck.ok === false) {
     return permCheck.response;
   }
@@ -1135,6 +1136,11 @@ export async function handleVulnerabilitiesApi(
 
   // DELETE /api/admin/vulnerabilities/:id
   if (adminItemMatch && method === 'DELETE') {
+    const deletePermCheck = await requirePermission(env, actor, 'vulnerabilities.delete');
+    if (deletePermCheck.ok === false) {
+      return deletePermCheck.response;
+    }
+
     const videoId = decodeURIComponent(adminItemMatch[1]).trim();
     if (!videoId) {
       return jsonResp({ error: 'معرف الفيديو مطلوب.' }, 400);

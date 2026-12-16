@@ -517,7 +517,7 @@ async function startServer() {
   app.delete(
     '/api/admin/courses/:id',
     requireAuth,
-    requirePermissionAny('courses.manage'),
+    requirePermissionAny('courses.delete'),
     async (req: AuthRequest, res) => {
       try {
         const id = Number(req.params.id);
@@ -588,7 +588,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/lessons/:id', requireAuth, requirePermissionAny('courses.manage'), async (req: AuthRequest, res) => {
+  app.delete('/api/admin/lessons/:id', requireAuth, requirePermissionAny('lessons.delete'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       await adminDeleteLesson(id);
@@ -642,7 +642,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/brands/:id', requireAuth, requirePermissionAny('boardviews.manage', 'services.manage'), async (req: AuthRequest, res) => {
+  app.delete('/api/admin/brands/:id', requireAuth, requirePermissionAny('brands.delete'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       await adminDeleteBrand(id);
@@ -700,7 +700,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/servers/:id', requireAuth, requirePermissionAny('servers.manage', 'services.manage'), async (req: AuthRequest, res) => {
+  app.delete('/api/admin/servers/:id', requireAuth, requirePermissionAny('servers.delete'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       await adminDeleteServerService(id);
@@ -972,7 +972,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/store/categories/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
+  app.delete('/api/admin/store/categories/:id', requireAuth, requirePermissionAny('services.delete'), async (req: AuthRequest, res) => {
     try {
       await adminDeleteCategory(Number(req.params.id));
       await auditExpressAction(req, 'store.category_delete', 'store_category', String(req.params.id));
@@ -1035,7 +1035,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/store/services/:id', requireAuth, requirePermissionAny('services.manage'), async (req: AuthRequest, res) => {
+  app.delete('/api/admin/store/services/:id', requireAuth, requirePermissionAny('services.delete'), async (req: AuthRequest, res) => {
     try {
       await adminDeleteStoreService(Number(req.params.id));
       await auditExpressAction(req, 'store.service_delete', 'store_service', String(req.params.id));
@@ -1488,7 +1488,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/boardviews/brands/:id', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
+  app.delete('/api/admin/boardviews/brands/:id', requireAuth, requirePermissionAny('brands.delete'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
@@ -1569,7 +1569,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/boardviews/models/:id', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
+  app.delete('/api/admin/boardviews/models/:id', requireAuth, requirePermissionAny('boardviews.delete'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {
@@ -1716,7 +1716,7 @@ async function startServer() {
     }
   });
 
-  app.delete('/api/admin/boardviews/boards/:id', requireAuth, requirePermissionAny('boardviews.manage'), async (req: AuthRequest, res) => {
+  app.delete('/api/admin/boardviews/boards/:id', requireAuth, requirePermissionAny('boardviews.delete'), async (req: AuthRequest, res) => {
     try {
       const id = Number(req.params.id);
       if (!Number.isInteger(id) || id <= 0) {

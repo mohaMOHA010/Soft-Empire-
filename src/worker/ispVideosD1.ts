@@ -366,7 +366,8 @@ export async function handleIspVideosApi(
   }
 
   const actor = authSession.user;
-  const permCheck = await requirePermission(env, actor, 'isp_videos.manage');
+  const requiredPerm = method === 'DELETE' ? 'isp_videos.delete' : 'isp_videos.manage';
+  const permCheck = await requirePermission(env, actor, requiredPerm);
   if (permCheck.ok === false) {
     return permCheck.response;
   }
@@ -791,12 +792,9 @@ export async function handleIspVideosApi(
     }
 
     if (method === 'DELETE') {
-      // Permanent delete is restricted strictly to admin role only
-      if (actor.role !== 'admin') {
-        return jsonResp(
-          { error: 'الحذف النهائي متاح لمدير النظام فقط' },
-          403
-        );
+      const deletePermCheck = await requirePermission(env, actor, 'isp_videos.delete');
+      if (deletePermCheck.ok === false) {
+        return deletePermCheck.response;
       }
 
       const nowIso = new Date().toISOString();

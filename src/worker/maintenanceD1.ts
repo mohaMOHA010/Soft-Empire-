@@ -431,7 +431,8 @@ export async function handleMaintenanceApi(
   }
 
   const actor = authSession.user;
-  const permCheck = await requirePermission(env, actor, 'maintenance.manage');
+  const requiredPerm = method === 'DELETE' ? 'maintenance.delete' : 'maintenance.manage';
+  const permCheck = await requirePermission(env, actor, requiredPerm);
   if (permCheck.ok === false) {
     return permCheck.response;
   }
@@ -841,6 +842,11 @@ export async function handleMaintenanceApi(
     }
 
     if (method === 'DELETE') {
+      const deletePermCheck = await requirePermission(env, actor, 'maintenance.delete');
+      if (deletePermCheck.ok === false) {
+        return deletePermCheck.response;
+      }
+
       const nowIso = new Date().toISOString();
       const ip = getClientIp(request);
       const userAgent = getUserAgent(request);

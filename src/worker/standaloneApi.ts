@@ -331,29 +331,228 @@ function buildInitialCatalog() {
 }
 
 const catalog = buildInitialCatalog();
+let catalogHydratedFromD1 = false;
 
-// Lightweight isolate state for interactive sessions
 const userProfiles = new Map<string, VerifiedEdgeUser>();
-const userEnrollments = new Map<number, Array<{ id: number; userId: number; courseId: number; status: string; enrolledAt: string }>>();
-const userProgress = new Map<number, Array<{ userId: number; courseId: number; lessonId: number; completed: boolean; completedAt: string }>>();
-const userWallets = new Map<number, { wallet: { id: number; userId: number; balanceEgp: number; updatedAt: string }; transactions: Array<Record<string, unknown>> }>();
-const userOrders = new Map<number, Array<Record<string, unknown>>>();
-const userFavorites = new Map<number, Array<{ id: number; userId: number; modelId: number; boardId: number | null; createdAt: string }>>();
-const userRecentViews = new Map<number, Array<{ id: number; userId: number; modelId: number; boardId: number | null; viewedAt: string }>>();
+const userWallets = new Map<
+  number,
+  {
+    wallet: {
+      id: number;
+      userId: number;
+      balanceEgp: number;
+      updatedAt: string;
+    };
+    transactions: Array<{
+      id: number;
+      walletId: number;
+      userId: number;
+      type: string;
+      amountEgp: number;
+      paymentMethod: string;
+      description: string;
+      status: string;
+      createdAt: string;
+    }>;
+  }
+>();
 const modelNotesMap = new Map<number, BvNoteRecord[]>();
 const dailyViewsByKey = new Map<string, Set<number>>();
-const userSubsMap = new Map<number, Array<Record<string, unknown>>>();
-const userCreditsMap = new Map<number, number>();
-const userCreditPurchasesMap = new Map<number, Array<Record<string, unknown>>>();
-const userModelUnlocksMap = new Map<number, Array<{ id: number; modelId: number; creditsSpent: number; unlockedAt: string }>>();
-const contactMessagesList: Array<Record<string, unknown>> = [];
 const guestOrdersByRef = new Map<string, GuestOrderRecord>();
 const guestOrderIpTimestamps = new Map<string, number[]>();
+const userEnrollments = new Map<
+  number,
+  Array<{
+    id: number;
+    userId: number;
+    courseId: number;
+    status: string;
+    enrolledAt: string;
+  }>
+>();
+const userProgress = new Map<
+  number,
+  Array<{
+    userId: number;
+    courseId: number;
+    lessonId: number;
+    completed: boolean;
+    completedAt: string;
+  }>
+>();
+const userOrders = new Map<
+  number,
+  Array<{
+    id: number;
+    orderCode: string;
+    userId: number;
+    serviceId: number | null;
+    serviceName: string;
+    categorySlug: string;
+    inputValuesJson: string;
+    paymentMethod: string;
+    currency: string;
+    amountEgp: number;
+    amountUsd: string;
+    status: string;
+    ownershipConfirmed: boolean;
+    adminNotes: string;
+    resultOutput: string;
+    createdAt: string;
+    updatedAt?: string;
+  }>
+>();
+const userFavorites = new Map<
+  number,
+  Array<{
+    id: number;
+    userId: number;
+    modelId: number;
+    boardId: number | null;
+    createdAt: string;
+  }>
+>();
+const userRecentViews = new Map<
+  number,
+  Array<{
+    id: number;
+    userId: number;
+    modelId: number;
+    boardId: number | null;
+    viewedAt: string;
+  }>
+>();
+const userSubsMap = new Map<
+  number,
+  Array<{
+    id: number;
+    userId: number;
+    planCode: string;
+    planName: string;
+    priceEgp: number;
+    paymentMethod: string;
+    paymentReference: string;
+    status: string;
+    startsAt: string;
+    expiresAt: string;
+  }>
+>();
+const userCreditsMap = new Map<number, number>();
+const userCreditPurchasesMap = new Map<
+  number,
+  Array<{
+    id: number;
+    userId: number;
+    packCode: string;
+    creditsAdded: number;
+    priceEgp: number;
+    paymentMethod: string;
+    paymentReference: string;
+    createdAt: string;
+  }>
+>();
+const userModelUnlocksMap = new Map<
+  number,
+  Array<{
+    id: number;
+    modelId: number;
+    creditsSpent: number;
+    unlockedAt: string;
+  }>
+>();
+const contactMessagesList: Array<{
+  id: number;
+  name: string;
+  phone: string;
+  email: string;
+  subject: string;
+  message: string;
+  createdAt: string;
+}> = [];
+
+function isSafeCatalogImageUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) return true;
+  if (/^https?:\/\//i.test(trimmed)) return true;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed.length <= 900_000;
+  }
+  return false;
+}
 
 let seqCounter = 5000;
 function nextSeqId() {
   seqCounter += 1;
   return seqCounter;
+}
+
+async function hydrateCatalogFromD1(env?: EdgeWorkerEnv): Promise<void> {
+  if (!env?.DB || catalogHydratedFromD1) return;
+  catalogHydratedFromD1 = true;
+  try {
+    await env.DB.prepare(
+      'CREATE TABLE IF NOT EXISTS admin_catalog_state (id INTEGER PRIMARY KEY CHECK (id = 1), state_json TEXT NOT NULL, updated_at TEXT NOT NULL)'
+    ).run();
+    const row = await env.DB.prepare(
+      'SELECT state_json FROM admin_catalog_state WHERE id = 1 LIMIT 1'
+    ).first<{ state_json: string }>();
+    if (!row?.state_json) return;
+    const parsed = JSON.parse(row.state_json) as Partial<typeof catalog>;
+    if (Array.isArray(parsed.courses)) catalog.courses = parsed.courses;
+    if (Array.isArray(parsed.lessons)) catalog.lessons = parsed.lessons;
+    if (Array.isArray(parsed.brands)) catalog.brands = parsed.brands;
+    if (Array.isArray(parsed.serverServices)) catalog.serverServices = parsed.serverServices;
+    if (Array.isArray(parsed.storeCategories)) catalog.storeCategories = parsed.storeCategories;
+    if (Array.isArray(parsed.storeServices)) catalog.storeServices = parsed.storeServices;
+    if (Array.isArray(parsed.bvModels)) catalog.bvModels = parsed.bvModels;
+    if (Array.isArray(parsed.bvBoards)) catalog.bvBoards = parsed.bvBoards;
+    const maxExisting = Math.max(
+      5000,
+      ...catalog.courses.map((x) => Number(x.id) || 0),
+      ...catalog.lessons.map((x) => Number(x.id) || 0),
+      ...catalog.brands.map((x) => Number(x.id) || 0),
+      ...catalog.serverServices.map((x) => Number(x.id) || 0),
+      ...catalog.storeCategories.map((x) => Number(x.id) || 0),
+      ...catalog.storeServices.map((x) => Number(x.id) || 0),
+      ...catalog.bvModels.map((x) => Number(x.id) || 0),
+      ...catalog.bvBoards.map((x) => Number(x.id) || 0)
+    );
+    if (maxExisting > seqCounter) {
+      seqCounter = maxExisting;
+    }
+  } catch {
+    // Graceful fallback to initial in-memory catalog
+  }
+}
+
+async function persistCatalogToD1(env?: EdgeWorkerEnv): Promise<void> {
+  if (!env?.DB) return;
+  try {
+    await env.DB.prepare(
+      'CREATE TABLE IF NOT EXISTS admin_catalog_state (id INTEGER PRIMARY KEY CHECK (id = 1), state_json TEXT NOT NULL, updated_at TEXT NOT NULL)'
+    ).run();
+    const compactState = {
+      courses: catalog.courses,
+      lessons: catalog.lessons,
+      brands: catalog.brands,
+      serverServices: catalog.serverServices,
+      storeCategories: catalog.storeCategories,
+      storeServices: catalog.storeServices,
+      bvModels: catalog.bvModels,
+      bvBoards: catalog.bvBoards.map((b) => ({
+        ...b,
+        boardJson: b.boardJson && b.boardJson.length > 50000 ? '' : b.boardJson,
+      })),
+    };
+    await env.DB.prepare(
+      'INSERT OR REPLACE INTO admin_catalog_state (id, state_json, updated_at) VALUES (1, ?, ?)'
+    )
+      .bind(JSON.stringify(compactState), new Date().toISOString())
+      .run();
+  } catch {
+    // Best-effort persistence in Worker isolate
+  }
 }
 
 function jsonResponse(data: unknown, status = 200): Response {
@@ -761,6 +960,8 @@ export async function handleStandaloneApi(
   if (path === '/api/health' && method === 'GET') {
     return jsonResponse({ ok: true, brand: 'Soft Empire', mode: 'cloudflare-worker' });
   }
+
+  await hydrateCatalogFromD1(env);
 
   // SVG & Board JSON Assets
   const brandSvgMatch = path.match(/^\/api\/boardviews\/assets\/brand\/([^/]+)$/);
@@ -2731,6 +2932,966 @@ export async function handleStandaloneApi(
         boards: enrichedBoards,
         auditLogs: [],
       });
+    }
+
+    // Courses CRUD
+    if (path === '/api/admin/courses' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['courses.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const slug = String(body.slug || '').trim();
+      const title = String(body.title || '').trim();
+      const category = String(body.category || '').trim();
+      if (!slug || !title || !category) {
+        return jsonResponse({ error: 'يرجى إدخال الرابط والعنوان والتصنيف' }, 400);
+      }
+      if (catalog.courses.some((c) => c.slug.toLowerCase() === slug.toLowerCase())) {
+        return jsonResponse({ error: 'هذا الرابط (Slug) مستخدم بالفعل' }, 409);
+      }
+      const created: CourseRecord = {
+        id: nextSeqId(),
+        slug,
+        title,
+        category,
+        shortDesc: String(body.shortDesc || '').trim(),
+        description: String(body.description || '').trim(),
+        duration: String(body.duration || '30 ساعة').trim(),
+        level: String(body.level || 'متوسط').trim(),
+        price: Math.max(0, Number(body.price) || 0),
+        currency: String(body.currency || 'ج.م'),
+        instructorName: String(body.instructorName || 'فريق Soft Empire').trim(),
+        instructorTitle: String(body.instructorTitle || 'مدرب معتمد').trim(),
+        imageUrl: String(
+          body.imageUrl || '/src/assets/images/course_software_online_1796497859534.jpg'
+        ).trim(),
+        isFeatured: body.isFeatured !== false,
+        sortOrder: catalog.courses.length + 1,
+        createdAt: new Date().toISOString(),
+      };
+      catalog.courses.push(created);
+      await persistCatalogToD1(env);
+      if (d1User) {
+        await recordAuditLog(env, request, {
+          actorUserId: d1User.id,
+          actorEmail: d1User.email,
+          action: 'course.create',
+          targetType: 'course',
+          targetId: String(created.id),
+          details: { title: created.title },
+        });
+      }
+      return jsonResponse(created, 201);
+    }
+
+    const adminCourseMatch = path.match(/^\/api\/admin\/courses\/(\d+)$/);
+    if (adminCourseMatch) {
+      const courseId = Number(adminCourseMatch[1]);
+      if (method === 'PUT') {
+        const check = await requireEdgePermission(env, d1User, ['courses.manage']);
+        if (check.ok === false) return check.response;
+        const target = catalog.courses.find((c) => c.id === courseId);
+        if (!target) return jsonResponse({ error: 'الكورس غير موجود' }, 404);
+        const body = await readJsonBody(request);
+        if (body.title !== undefined) target.title = String(body.title).trim();
+        if (body.category !== undefined) target.category = String(body.category).trim();
+        if (body.shortDesc !== undefined) target.shortDesc = String(body.shortDesc).trim();
+        if (body.description !== undefined) target.description = String(body.description).trim();
+        if (body.duration !== undefined) target.duration = String(body.duration).trim();
+        if (body.level !== undefined) target.level = String(body.level).trim();
+        if (body.price !== undefined) target.price = Math.max(0, Number(body.price) || 0);
+        if (body.instructorName !== undefined) target.instructorName = String(body.instructorName).trim();
+        if (body.instructorTitle !== undefined) target.instructorTitle = String(body.instructorTitle).trim();
+        if (body.imageUrl !== undefined) target.imageUrl = String(body.imageUrl).trim();
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'course.update',
+            targetType: 'course',
+            targetId: String(courseId),
+          });
+        }
+        return jsonResponse(target);
+      }
+      if (method === 'DELETE') {
+        const check = await requireEdgePermission(env, d1User, ['courses.delete']);
+        if (check.ok === false) return check.response;
+        const idx = catalog.courses.findIndex((c) => c.id === courseId);
+        if (idx === -1) return jsonResponse({ error: 'الكورس غير موجود' }, 404);
+        catalog.courses.splice(idx, 1);
+        catalog.lessons = catalog.lessons.filter((l) => l.courseId !== courseId);
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'course.delete',
+            targetType: 'course',
+            targetId: String(courseId),
+          });
+        }
+        return jsonResponse({ ok: true, id: courseId });
+      }
+    }
+
+    // Lessons CRUD
+    if (path === '/api/admin/lessons' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['courses.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const courseId = Number(body.courseId);
+      const title = String(body.title || '').trim();
+      if (!courseId || !title) {
+        return jsonResponse({ error: 'يرجى تحديد الكورس وعنوان الدرس' }, 400);
+      }
+      const created: LessonRecord = {
+        id: nextSeqId(),
+        courseId,
+        title,
+        description: String(body.description || '').trim(),
+        durationMinutes: Math.max(1, Number(body.durationMinutes) || 20),
+        sortOrder: Math.max(1, Number(body.sortOrder) || 1),
+        videoUrl: String(
+          body.videoUrl ||
+            'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
+        ).trim(),
+        isFreePreview: Boolean(body.isFreePreview),
+        resourcesJson:
+          typeof body.resourcesJson === 'string'
+            ? body.resourcesJson
+            : JSON.stringify(body.resources || []),
+      };
+      catalog.lessons.push(created);
+      await persistCatalogToD1(env);
+      if (d1User) {
+        await recordAuditLog(env, request, {
+          actorUserId: d1User.id,
+          actorEmail: d1User.email,
+          action: 'lesson.create',
+          targetType: 'lesson',
+          targetId: String(created.id),
+          details: { title: created.title },
+        });
+      }
+      return jsonResponse(created, 201);
+    }
+
+    const adminLessonMatch = path.match(/^\/api\/admin\/lessons\/(\d+)$/);
+    if (adminLessonMatch) {
+      const lessonId = Number(adminLessonMatch[1]);
+      if (method === 'PUT') {
+        const check = await requireEdgePermission(env, d1User, ['courses.manage']);
+        if (check.ok === false) return check.response;
+        const target = catalog.lessons.find((l) => l.id === lessonId);
+        if (!target) return jsonResponse({ error: 'الدرس غير موجود' }, 404);
+        const body = await readJsonBody(request);
+        if (body.courseId !== undefined) target.courseId = Number(body.courseId);
+        if (body.title !== undefined) target.title = String(body.title).trim();
+        if (body.description !== undefined) target.description = String(body.description).trim();
+        if (body.durationMinutes !== undefined) target.durationMinutes = Number(body.durationMinutes);
+        if (body.sortOrder !== undefined) target.sortOrder = Number(body.sortOrder);
+        if (body.videoUrl !== undefined) target.videoUrl = String(body.videoUrl).trim();
+        if (body.isFreePreview !== undefined) target.isFreePreview = Boolean(body.isFreePreview);
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'lesson.update',
+            targetType: 'lesson',
+            targetId: String(lessonId),
+          });
+        }
+        return jsonResponse(target);
+      }
+      if (method === 'DELETE') {
+        const check = await requireEdgePermission(env, d1User, ['lessons.delete']);
+        if (check.ok === false) return check.response;
+        const idx = catalog.lessons.findIndex((l) => l.id === lessonId);
+        if (idx === -1) return jsonResponse({ error: 'الدرس غير موجود' }, 404);
+        catalog.lessons.splice(idx, 1);
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'lesson.delete',
+            targetType: 'lesson',
+            targetId: String(lessonId),
+          });
+        }
+        return jsonResponse({ ok: true, id: lessonId });
+      }
+    }
+
+    // Catalog Brands CRUD
+    if (path === '/api/admin/brands' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['boardviews.manage', 'services.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const slug = String(body.slug || '').trim().toLowerCase();
+      const name = String(body.name || '').trim();
+      const nameAr = String(body.nameAr || '').trim();
+      if (!slug || !name || !nameAr) {
+        return jsonResponse({ error: 'يرجى إدخال اسم الماركة باللغتين' }, 400);
+      }
+      if (catalog.brands.some((b) => b.slug.toLowerCase() === slug)) {
+        return jsonResponse({ error: 'هذا الرابط (Slug) مستخدم بالفعل' }, 409);
+      }
+      const created: BrandRecord = {
+        id: nextSeqId(),
+        slug,
+        name,
+        nameAr,
+        nameEn: name,
+        logoUrl: `/api/boardviews/assets/brand/${slug}.svg`,
+        tagline: String(body.tagline || '').trim(),
+        accentColor: String(body.accentColor || '#2F6BFF').trim(),
+        sortOrder: Number(body.sortOrder) || 99,
+      };
+      catalog.brands.push(created);
+      await persistCatalogToD1(env);
+      if (d1User) {
+        await recordAuditLog(env, request, {
+          actorUserId: d1User.id,
+          actorEmail: d1User.email,
+          action: 'brand.create',
+          targetType: 'brand',
+          targetId: String(created.id),
+          details: { slug: created.slug },
+        });
+      }
+      return jsonResponse(created, 201);
+    }
+
+    const adminBrandMatch = path.match(/^\/api\/admin\/brands\/(\d+)$/);
+    if (adminBrandMatch) {
+      const brandId = Number(adminBrandMatch[1]);
+      if (method === 'PUT') {
+        const check = await requireEdgePermission(env, d1User, ['boardviews.manage', 'services.manage']);
+        if (check.ok === false) return check.response;
+        const target = catalog.brands.find((b) => b.id === brandId);
+        if (!target) return jsonResponse({ error: 'الماركة غير موجودة' }, 404);
+        const body = await readJsonBody(request);
+        if (body.name !== undefined) {
+          target.name = String(body.name).trim();
+          target.nameEn = target.name;
+        }
+        if (body.nameAr !== undefined) target.nameAr = String(body.nameAr).trim();
+        if (body.tagline !== undefined) target.tagline = String(body.tagline).trim();
+        if (body.accentColor !== undefined) target.accentColor = String(body.accentColor).trim();
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'brand.update',
+            targetType: 'brand',
+            targetId: String(brandId),
+          });
+        }
+        return jsonResponse(target);
+      }
+      if (method === 'DELETE') {
+        const check = await requireEdgePermission(env, d1User, ['brands.delete']);
+        if (check.ok === false) return check.response;
+        const idx = catalog.brands.findIndex((b) => b.id === brandId);
+        if (idx === -1) return jsonResponse({ error: 'الماركة غير موجودة' }, 404);
+        catalog.brands.splice(idx, 1);
+        const removedModelIds = new Set(catalog.bvModels.filter((m) => m.brandId === brandId).map((m) => m.id));
+        catalog.bvModels = catalog.bvModels.filter((m) => m.brandId !== brandId);
+        catalog.bvBoards = catalog.bvBoards.filter((b) => !removedModelIds.has(b.modelId));
+        catalog.serverServices = catalog.serverServices.filter((s) => s.brandId !== brandId);
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'brand.delete',
+            targetType: 'brand',
+            targetId: String(brandId),
+          });
+        }
+        return jsonResponse({ ok: true, id: brandId });
+      }
+    }
+
+    // Catalog Servers CRUD
+    if (path === '/api/admin/servers' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['servers.manage', 'services.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const brandId = Number(body.brandId);
+      const name = String(body.name || '').trim();
+      const priceLabel = String(body.priceLabel || '').trim();
+      if (!brandId || !name || !priceLabel) {
+        return jsonResponse({ error: 'يرجى تحديد الماركة واسم الخدمة والسعر' }, 400);
+      }
+      const created: ServerServiceRecord = {
+        id: nextSeqId(),
+        brandId,
+        name,
+        description: String(body.description || '').trim(),
+        serviceType: String(body.serviceType || 'FRP').trim(),
+        priceLabel,
+        deliveryTime: String(body.deliveryTime || 'فوري').trim(),
+        isPopular: Boolean(body.isPopular),
+      };
+      catalog.serverServices.push(created);
+      await persistCatalogToD1(env);
+      if (d1User) {
+        await recordAuditLog(env, request, {
+          actorUserId: d1User.id,
+          actorEmail: d1User.email,
+          action: 'server.create',
+          targetType: 'server',
+          targetId: String(created.id),
+          details: { name: created.name },
+        });
+      }
+      return jsonResponse(created, 201);
+    }
+
+    const adminServerMatch = path.match(/^\/api\/admin\/servers\/(\d+)$/);
+    if (adminServerMatch) {
+      const serverId = Number(adminServerMatch[1]);
+      if (method === 'PUT') {
+        const check = await requireEdgePermission(env, d1User, ['servers.manage', 'services.manage']);
+        if (check.ok === false) return check.response;
+        const target = catalog.serverServices.find((s) => s.id === serverId);
+        if (!target) return jsonResponse({ error: 'الخدمة غير موجودة' }, 404);
+        const body = await readJsonBody(request);
+        if (body.brandId !== undefined) target.brandId = Number(body.brandId);
+        if (body.name !== undefined) target.name = String(body.name).trim();
+        if (body.description !== undefined) target.description = String(body.description).trim();
+        if (body.serviceType !== undefined) target.serviceType = String(body.serviceType).trim();
+        if (body.priceLabel !== undefined) target.priceLabel = String(body.priceLabel).trim();
+        if (body.deliveryTime !== undefined) target.deliveryTime = String(body.deliveryTime).trim();
+        if (body.isPopular !== undefined) target.isPopular = Boolean(body.isPopular);
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'server.update',
+            targetType: 'server',
+            targetId: String(serverId),
+          });
+        }
+        return jsonResponse(target);
+      }
+      if (method === 'DELETE') {
+        const check = await requireEdgePermission(env, d1User, ['servers.delete']);
+        if (check.ok === false) return check.response;
+        const idx = catalog.serverServices.findIndex((s) => s.id === serverId);
+        if (idx === -1) return jsonResponse({ error: 'الخدمة غير موجودة' }, 404);
+        catalog.serverServices.splice(idx, 1);
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'server.delete',
+            targetType: 'server',
+            targetId: String(serverId),
+          });
+        }
+        return jsonResponse({ ok: true, id: serverId });
+      }
+    }
+
+    // Store Categories CRUD
+    if (path === '/api/admin/store/categories' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['services.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const slug = String(body.slug || '').trim();
+      const name = String(body.name || '').trim();
+      if (!slug || !name) {
+        return jsonResponse({ error: 'يرجى إدخال الرابط واسم القسم' }, 400);
+      }
+      if (catalog.storeCategories.some((c) => c.slug.toLowerCase() === slug.toLowerCase())) {
+        return jsonResponse({ error: 'هذا الرابط (Slug) مستخدم بالفعل' }, 409);
+      }
+      const created: StoreCategoryRecord = {
+        id: nextSeqId(),
+        slug,
+        name,
+        description: String(body.description || '').trim(),
+        iconName: String(body.iconName || 'ShieldOff').trim(),
+        accentColor: String(body.accentColor || '#2F6BFF').trim(),
+        sortOrder: Number(body.sortOrder) || 10,
+        isActive: body.isActive !== false,
+      };
+      catalog.storeCategories.push(created);
+      await persistCatalogToD1(env);
+      if (d1User) {
+        await recordAuditLog(env, request, {
+          actorUserId: d1User.id,
+          actorEmail: d1User.email,
+          action: 'store.category_create',
+          targetType: 'store_category',
+          targetId: String(created.id),
+        });
+      }
+      return jsonResponse(created, 201);
+    }
+
+    const adminCategoryMatch = path.match(/^\/api\/admin\/store\/categories\/(\d+)$/);
+    if (adminCategoryMatch) {
+      const categoryId = Number(adminCategoryMatch[1]);
+      if (method === 'PUT') {
+        const check = await requireEdgePermission(env, d1User, ['services.manage']);
+        if (check.ok === false) return check.response;
+        const target = catalog.storeCategories.find((c) => c.id === categoryId);
+        if (!target) return jsonResponse({ error: 'القسم غير موجود' }, 404);
+        const body = await readJsonBody(request);
+        if (body.name !== undefined) target.name = String(body.name).trim();
+        if (body.description !== undefined) target.description = String(body.description).trim();
+        if (body.iconName !== undefined) target.iconName = String(body.iconName).trim();
+        if (body.accentColor !== undefined) target.accentColor = String(body.accentColor).trim();
+        if (body.isActive !== undefined) target.isActive = Boolean(body.isActive);
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'store.category_update',
+            targetType: 'store_category',
+            targetId: String(categoryId),
+          });
+        }
+        return jsonResponse(target);
+      }
+      if (method === 'DELETE') {
+        const check = await requireEdgePermission(env, d1User, ['services.delete']);
+        if (check.ok === false) return check.response;
+        const idx = catalog.storeCategories.findIndex((c) => c.id === categoryId);
+        if (idx === -1) return jsonResponse({ error: 'القسم غير موجود' }, 404);
+        catalog.storeCategories.splice(idx, 1);
+        catalog.storeServices = catalog.storeServices.filter((s) => s.categoryId !== categoryId);
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'store.category_delete',
+            targetType: 'store_category',
+            targetId: String(categoryId),
+          });
+        }
+        return jsonResponse({ ok: true, id: categoryId });
+      }
+    }
+
+    // Store Services CRUD
+    if (path === '/api/admin/store/services' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['services.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const categoryId = Number(body.categoryId);
+      const name = String(body.name || '').trim();
+      const priceEgp = Number(body.priceEgp);
+      if (!categoryId || !name || !Number.isFinite(priceEgp) || priceEgp <= 0) {
+        return jsonResponse({ error: 'يرجى تحديد القسم واسم الخدمة والسعر' }, 400);
+      }
+      const created: StoreServiceRecord = {
+        id: nextSeqId(),
+        categoryId,
+        brandId: null,
+        brandName: String(body.brandName || 'عام').trim(),
+        name,
+        shortDesc: String(body.shortDesc || '').trim(),
+        fullDesc: String(body.fullDesc || body.shortDesc || '').trim(),
+        serviceType: String(body.serviceType || 'خدمة رقمية').trim(),
+        priceEgp,
+        priceUsd: String(body.priceUsd || (priceEgp / 50).toFixed(2)),
+        deliveryTime: String(body.deliveryTime || 'فوري').trim(),
+        deliveryMinutes: Number(body.deliveryMinutes) || 15,
+        status: String(body.status || 'available'),
+        isPopular: Boolean(body.isPopular),
+        requirementsJson: '["imei"]',
+        notes: String(body.notes || ''),
+        faqJson: '[]',
+        metadataJson: '{}',
+      };
+      catalog.storeServices.push(created);
+      await persistCatalogToD1(env);
+      if (d1User) {
+        await recordAuditLog(env, request, {
+          actorUserId: d1User.id,
+          actorEmail: d1User.email,
+          action: 'store.service_create',
+          targetType: 'store_service',
+          targetId: String(created.id),
+        });
+      }
+      return jsonResponse(created, 201);
+    }
+
+    if (path === '/api/admin/store/services/bulk-price' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['services.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const categoryId = body.categoryId ? Number(body.categoryId) : undefined;
+      const mode = body.mode === 'fixed' ? 'fixed' : 'percent';
+      const amount = Number(body.amount) || 0;
+      let updatedCount = 0;
+      for (const s of catalog.storeServices) {
+        if (categoryId && s.categoryId !== categoryId) continue;
+        const nextEgp =
+          mode === 'percent'
+            ? Math.max(10, Math.round(s.priceEgp * (1 + amount / 100)))
+            : Math.max(10, Math.round(s.priceEgp + amount));
+        s.priceEgp = nextEgp;
+        s.priceUsd = (nextEgp / 50).toFixed(2);
+        updatedCount += 1;
+      }
+      await persistCatalogToD1(env);
+      return jsonResponse({ updatedCount });
+    }
+
+    if (path === '/api/admin/store/services/import-csv' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['services.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const rows = Array.isArray(body.rows) ? body.rows : [];
+      const catBySlug = new Map(catalog.storeCategories.map((c) => [c.slug, c.id]));
+      const fallbackCatId = catalog.storeCategories[0]?.id || 1;
+      let importedCount = 0;
+      for (const row of rows as Array<Record<string, unknown>>) {
+        const name = String(row.name || '').trim();
+        if (!name) continue;
+        const priceEgp = Math.max(10, Number(row.priceEgp) || 100);
+        const categoryId = catBySlug.get(String(row.categorySlug || '')) || fallbackCatId;
+        catalog.storeServices.push({
+          id: nextSeqId(),
+          categoryId,
+          brandId: null,
+          brandName: String(row.brandName || 'عام').trim(),
+          name,
+          shortDesc: String(row.shortDesc || name).trim(),
+          fullDesc: String(row.shortDesc || name).trim(),
+          serviceType: String(row.serviceType || 'خدمة رقمية').trim(),
+          priceEgp,
+          priceUsd: (priceEgp / 50).toFixed(2),
+          deliveryTime: String(row.deliveryTime || '1-24 ساعة').trim(),
+          deliveryMinutes: 60,
+          status: String(row.status || 'available'),
+          isPopular: false,
+          requirementsJson: '["imei"]',
+          notes: '',
+          faqJson: '[]',
+          metadataJson: '{}',
+        });
+        importedCount += 1;
+      }
+      await persistCatalogToD1(env);
+      return jsonResponse({ importedCount }, 201);
+    }
+
+    const adminStoreServiceMatch = path.match(/^\/api\/admin\/store\/services\/(\d+)$/);
+    if (adminStoreServiceMatch) {
+      const serviceId = Number(adminStoreServiceMatch[1]);
+      if (method === 'PUT') {
+        const check = await requireEdgePermission(env, d1User, ['services.manage']);
+        if (check.ok === false) return check.response;
+        const target = catalog.storeServices.find((s) => s.id === serviceId);
+        if (!target) return jsonResponse({ error: 'الخدمة غير موجودة' }, 404);
+        const body = await readJsonBody(request);
+        if (body.categoryId !== undefined) target.categoryId = Number(body.categoryId);
+        if (body.brandName !== undefined) target.brandName = String(body.brandName).trim();
+        if (body.name !== undefined) target.name = String(body.name).trim();
+        if (body.shortDesc !== undefined) target.shortDesc = String(body.shortDesc).trim();
+        if (body.serviceType !== undefined) target.serviceType = String(body.serviceType).trim();
+        if (body.priceEgp !== undefined) target.priceEgp = Number(body.priceEgp);
+        if (body.priceUsd !== undefined) target.priceUsd = String(body.priceUsd);
+        if (body.deliveryTime !== undefined) target.deliveryTime = String(body.deliveryTime).trim();
+        if (body.status !== undefined) target.status = String(body.status);
+        if (body.isPopular !== undefined) target.isPopular = Boolean(body.isPopular);
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'store.service_update',
+            targetType: 'store_service',
+            targetId: String(serviceId),
+          });
+        }
+        return jsonResponse(target);
+      }
+      if (method === 'DELETE') {
+        const check = await requireEdgePermission(env, d1User, ['services.delete']);
+        if (check.ok === false) return check.response;
+        const idx = catalog.storeServices.findIndex((s) => s.id === serviceId);
+        if (idx === -1) return jsonResponse({ error: 'الخدمة غير موجودة' }, 404);
+        catalog.storeServices.splice(idx, 1);
+        await persistCatalogToD1(env);
+        if (d1User) {
+          await recordAuditLog(env, request, {
+            actorUserId: d1User.id,
+            actorEmail: d1User.email,
+            action: 'store.service_delete',
+            targetType: 'store_service',
+            targetId: String(serviceId),
+          });
+        }
+        return jsonResponse({ ok: true, id: serviceId });
+      }
+    }
+
+    // Store Orders Update
+    const adminStoreOrderMatch = path.match(/^\/api\/admin\/store\/orders\/(\d+)$/);
+    if (adminStoreOrderMatch && method === 'PUT') {
+      const check = await requireEdgePermission(env, d1User, ['orders.edit']);
+      if (check.ok === false) return check.response;
+      const orderId = Number(adminStoreOrderMatch[1]);
+      const body = await readJsonBody(request);
+      for (const list of userOrders.values()) {
+        const found = list.find((o) => Number(o.id) === orderId);
+        if (found) {
+          found.status = String(body.status || 'pending_review');
+          if (body.adminNotes !== undefined) found.adminNotes = String(body.adminNotes);
+          if (body.resultOutput !== undefined) found.resultOutput = String(body.resultOutput);
+          found.updatedAt = new Date().toISOString();
+          return jsonResponse(found);
+        }
+      }
+      return jsonResponse({ error: 'الطلب غير موجود' }, 404);
+    }
+
+    // Boardviews Brands CRUD
+    if (path === '/api/admin/boardviews/brands' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['boardviews.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const slug = String(body.slug || '')
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-');
+      const nameEn = String(body.nameEn || body.name || '').trim();
+      const nameAr = String(body.nameAr || '').trim();
+      const logoUrl = String(body.logoUrl || '').trim();
+      if (!slug || !nameEn || !nameAr) {
+        return jsonResponse({ error: 'يرجى إدخال الرابط والاسم بالعربية والإنجليزية' }, 400);
+      }
+      if (!isSafeCatalogImageUrl(logoUrl)) {
+        return jsonResponse({ error: 'صيغة رابط أو ملف الشعار غير مدعومة' }, 400);
+      }
+      if (catalog.brands.some((b) => b.slug.toLowerCase() === slug)) {
+        return jsonResponse({ error: 'هذا الرابط (Slug) مستخدم بالفعل' }, 409);
+      }
+      const created: BrandRecord = {
+        id: nextSeqId(),
+        slug,
+        name: nameEn,
+        nameAr,
+        nameEn,
+        logoUrl: logoUrl || `/api/boardviews/assets/brand/${slug}.svg`,
+        tagline: String(body.tagline || `${nameEn} Boardviews & Schematics`).trim(),
+        accentColor: String(body.accentColor || '#2F6BFF').trim(),
+        sortOrder: Number(body.sortOrder) || 50,
+      };
+      catalog.brands.push(created);
+      await persistCatalogToD1(env);
+      return jsonResponse(created, 201);
+    }
+
+    const adminBvBrandMatch = path.match(/^\/api\/admin\/boardviews\/brands\/(\d+)$/);
+    if (adminBvBrandMatch) {
+      const id = Number(adminBvBrandMatch[1]);
+      if (method === 'PUT') {
+        const check = await requireEdgePermission(env, d1User, ['boardviews.manage']);
+        if (check.ok === false) return check.response;
+        const target = catalog.brands.find((b) => b.id === id);
+        if (!target) return jsonResponse({ error: 'الماركة غير موجودة' }, 404);
+        const body = await readJsonBody(request);
+        if (body.logoUrl !== undefined && !isSafeCatalogImageUrl(String(body.logoUrl))) {
+          return jsonResponse({ error: 'صيغة رابط أو ملف الشعار غير مدعومة' }, 400);
+        }
+        if (body.nameEn !== undefined) {
+          target.nameEn = String(body.nameEn).trim();
+          target.name = target.nameEn;
+        }
+        if (body.nameAr !== undefined) target.nameAr = String(body.nameAr).trim();
+        if (body.logoUrl !== undefined) target.logoUrl = String(body.logoUrl).trim();
+        if (body.tagline !== undefined) target.tagline = String(body.tagline).trim();
+        if (body.accentColor !== undefined) target.accentColor = String(body.accentColor).trim();
+        if (body.sortOrder !== undefined) target.sortOrder = Number(body.sortOrder) || 0;
+        await persistCatalogToD1(env);
+        return jsonResponse(target);
+      }
+      if (method === 'DELETE') {
+        const check = await requireEdgePermission(env, d1User, ['brands.delete']);
+        if (check.ok === false) return check.response;
+        const idx = catalog.brands.findIndex((b) => b.id === id);
+        if (idx === -1) return jsonResponse({ error: 'الماركة غير موجودة' }, 404);
+        catalog.brands.splice(idx, 1);
+        const removedModelIds = new Set(catalog.bvModels.filter((m) => m.brandId === id).map((m) => m.id));
+        catalog.bvModels = catalog.bvModels.filter((m) => m.brandId !== id);
+        catalog.bvBoards = catalog.bvBoards.filter((b) => !removedModelIds.has(b.modelId));
+        catalog.serverServices = catalog.serverServices.filter((s) => s.brandId !== id);
+        await persistCatalogToD1(env);
+        return jsonResponse({ ok: true, id });
+      }
+    }
+
+    // Boardviews Models CRUD
+    if (path === '/api/admin/boardviews/models' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['boardviews.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const brandId = Number(body.brandId);
+      const name = String(body.name || '').trim();
+      const slug = String(body.slug || name)
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-|-$/g, '');
+      const imageUrl = String(body.imageUrl || '').trim();
+      if (!Number.isInteger(brandId) || !name || !slug) {
+        return jsonResponse({ error: 'يرجى تحديد الماركة واسم الموديل والرابط' }, 400);
+      }
+      if (!isSafeCatalogImageUrl(imageUrl)) {
+        return jsonResponse({ error: 'صيغة صورة الموديل غير مدعومة' }, 400);
+      }
+      const brand = catalog.brands.find((b) => b.id === brandId);
+      if (!brand) return jsonResponse({ error: 'الماركة المحددة غير موجودة' }, 404);
+      const created: BvModelRecord = {
+        id: nextSeqId(),
+        brandId,
+        name,
+        slug,
+        series: String(body.series || 'General').trim(),
+        year: Number(body.year) || new Date().getFullYear(),
+        imageUrl: imageUrl || `/api/boardviews/assets/model/${brand.slug}/${slug}.svg`,
+        chipset: String(body.chipset || 'Unknown SoC').trim(),
+        boardsCount: 0,
+        isPublished: body.isPublished !== false,
+        updatedAt: new Date().toISOString(),
+      };
+      catalog.bvModels.push(created);
+      await persistCatalogToD1(env);
+      return jsonResponse(created, 201);
+    }
+
+    if (path === '/api/admin/boardviews/models/import-csv' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['boardviews.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const rows = Array.isArray(body.rows) ? (body.rows as Array<Record<string, unknown>>) : [];
+      if (rows.length === 0) return jsonResponse({ error: 'لا توجد صفوف صالحة للاستيراد' }, 400);
+      const brandBySlug = new Map(catalog.brands.map((b) => [b.slug.toLowerCase(), b]));
+      let createdCount = 0;
+      let updatedCount = 0;
+      const skipped: string[] = [];
+      for (const row of rows) {
+        const b = brandBySlug.get(String(row.brandSlug || '').trim().toLowerCase());
+        const rName = String(row.name || '').trim();
+        if (!b || !rName) {
+          skipped.push(rName || String(row.brandSlug || 'صف غير مكتمل'));
+          continue;
+        }
+        const cleanSlug =
+          String(row.slug || rName)
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9-]+/g, '-')
+            .replace(/^-|-$/g, '') || '';
+        const existing = catalog.bvModels.find((m) => m.brandId === b.id && m.slug === cleanSlug);
+        if (existing) {
+          existing.name = rName;
+          existing.series = String(row.series || 'General').trim();
+          existing.year = Number(row.year) || 2024;
+          existing.chipset = String(row.chipset || 'Unknown SoC').trim();
+          existing.isPublished = row.isPublished !== false;
+          existing.updatedAt = new Date().toISOString();
+          updatedCount += 1;
+        } else {
+          catalog.bvModels.push({
+            id: nextSeqId(),
+            brandId: b.id,
+            name: rName,
+            slug: cleanSlug,
+            series: String(row.series || 'General').trim(),
+            year: Number(row.year) || 2024,
+            imageUrl:
+              String(row.imageUrl || '').trim() ||
+              `/api/boardviews/assets/model/${b.slug}/${cleanSlug}.svg`,
+            chipset: String(row.chipset || 'Unknown SoC').trim(),
+            boardsCount: 0,
+            isPublished: row.isPublished !== false,
+            updatedAt: new Date().toISOString(),
+          });
+          createdCount += 1;
+        }
+      }
+      await persistCatalogToD1(env);
+      return jsonResponse({ createdCount, updatedCount, skipped }, 201);
+    }
+
+    if (path === '/api/admin/boardviews/models/bulk-edit' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['boardviews.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const modelIds = new Set(
+        Array.isArray(body.modelIds)
+          ? body.modelIds.map((x: unknown) => Number(x)).filter((n: number) => Number.isInteger(n) && n > 0)
+          : []
+      );
+      if (modelIds.size === 0) return jsonResponse({ error: 'يرجى تحديد موديل واحد على الأقل' }, 400);
+      let updatedCount = 0;
+      for (const m of catalog.bvModels) {
+        if (!modelIds.has(m.id)) continue;
+        if (typeof body.series === 'string' && body.series.trim()) m.series = body.series.trim();
+        if (body.year !== undefined && body.year !== '') m.year = Number(body.year) || m.year;
+        if (typeof body.chipset === 'string' && body.chipset.trim()) m.chipset = body.chipset.trim();
+        if (body.isPublished !== undefined) m.isPublished = Boolean(body.isPublished);
+        m.updatedAt = new Date().toISOString();
+        updatedCount += 1;
+      }
+      await persistCatalogToD1(env);
+      return jsonResponse({ updatedCount });
+    }
+
+    const adminBvModelMatch = path.match(/^\/api\/admin\/boardviews\/models\/(\d+)$/);
+    if (adminBvModelMatch) {
+      const id = Number(adminBvModelMatch[1]);
+      if (method === 'PUT') {
+        const check = await requireEdgePermission(env, d1User, ['boardviews.manage']);
+        if (check.ok === false) return check.response;
+        const target = catalog.bvModels.find((m) => m.id === id);
+        if (!target) return jsonResponse({ error: 'الموديل غير موجود' }, 404);
+        const body = await readJsonBody(request);
+        if (body.imageUrl !== undefined && !isSafeCatalogImageUrl(String(body.imageUrl))) {
+          return jsonResponse({ error: 'صيغة صورة الموديل غير مدعومة' }, 400);
+        }
+        if (body.brandId !== undefined) target.brandId = Number(body.brandId);
+        if (body.name !== undefined) target.name = String(body.name).trim();
+        if (body.series !== undefined) target.series = String(body.series).trim();
+        if (body.year !== undefined) target.year = Number(body.year);
+        if (body.chipset !== undefined) target.chipset = String(body.chipset).trim();
+        if (body.imageUrl !== undefined) target.imageUrl = String(body.imageUrl).trim();
+        if (body.isPublished !== undefined) target.isPublished = Boolean(body.isPublished);
+        target.updatedAt = new Date().toISOString();
+        await persistCatalogToD1(env);
+        return jsonResponse(target);
+      }
+      if (method === 'DELETE') {
+        const check = await requireEdgePermission(env, d1User, ['boardviews.delete']);
+        if (check.ok === false) return check.response;
+        const idx = catalog.bvModels.findIndex((m) => m.id === id);
+        if (idx === -1) return jsonResponse({ error: 'الموديل غير موجود' }, 404);
+        catalog.bvModels.splice(idx, 1);
+        catalog.bvBoards = catalog.bvBoards.filter((b) => b.modelId !== id);
+        await persistCatalogToD1(env);
+        return jsonResponse({ ok: true, id });
+      }
+    }
+
+    // Boardviews Boards CRUD
+    if (path === '/api/admin/boardviews/boards' && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['boardviews.manage']);
+      if (check.ok === false) return check.response;
+      const body = await readJsonBody(request);
+      const modelId = Number(body.modelId);
+      const boardVersion = String(body.boardVersion || '').trim();
+      if (!Number.isInteger(modelId) || !boardVersion) {
+        return jsonResponse({ error: 'يرجى تحديد الموديل وإصدار البوردة' }, 400);
+      }
+      const model = catalog.bvModels.find((m) => m.id === modelId);
+      if (!model) return jsonResponse({ error: 'الموديل المحدد غير موجود' }, 404);
+      const brand = catalog.brands.find((b) => b.id === model.brandId);
+      const safeSlug = boardVersion.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'main';
+      const created: BvBoardRecord = {
+        id: nextSeqId(),
+        modelId,
+        boardVersion,
+        sideViews: typeof body.sideViews === 'string' ? body.sideViews : '["top","bottom"]',
+        status: String(body.status || 'available'),
+        accessLevel: String(body.accessLevel || 'free'),
+        dataUrl: `/api/boardviews/data/${brand?.slug || 'device'}/${model.slug}/${safeSlug}.json`,
+        boardJson: '',
+        sourceFormat: 'connectivity_v2',
+        componentsCount: 28,
+        netsCount: 48,
+        isPublished: body.isPublished !== false && body.status !== 'draft',
+        updatedAt: new Date().toISOString(),
+      };
+      catalog.bvBoards.push(created);
+      model.boardsCount = catalog.bvBoards.filter((b) => b.modelId === modelId).length;
+      await persistCatalogToD1(env);
+      return jsonResponse(created, 201);
+    }
+
+    const adminBvBoardUploadMatch = path.match(/^\/api\/admin\/boardviews\/boards\/(\d+)\/upload-data$/);
+    if (adminBvBoardUploadMatch && method === 'POST') {
+      const check = await requireEdgePermission(env, d1User, ['boardviews.manage']);
+      if (check.ok === false) return check.response;
+      const boardId = Number(adminBvBoardUploadMatch[1]);
+      const target = catalog.bvBoards.find((b) => b.id === boardId);
+      if (!target) return jsonResponse({ error: 'نسخة المخطط غير موجودة' }, 404);
+      const body = await readJsonBody(request);
+      const docObj = body.document as { components?: Array<{ side?: string; pins?: Array<{ net?: string }> }> } | undefined;
+      if (!docObj || typeof docObj !== 'object' || !Array.isArray(docObj.components)) {
+        return jsonResponse({ error: 'ملف المخطط المحلل غير صالح' }, 400);
+      }
+      const sides = new Set<string>();
+      const netsSet = new Set<string>();
+      for (const comp of docObj.components) {
+        if (comp?.side === 'top' || comp?.side === 'bottom') sides.add(comp.side);
+        if (Array.isArray(comp?.pins)) {
+          for (const pin of comp.pins) {
+            if (pin?.net && pin.net !== 'NC' && pin.net !== 'GND') netsSet.add(String(pin.net));
+          }
+        }
+      }
+      target.boardJson = JSON.stringify(docObj);
+      target.sourceFormat = String(body.sourceFormat || 'json');
+      target.componentsCount = docObj.components.length;
+      target.netsCount = Number(body.netsCount) || netsSet.size;
+      target.sideViews = JSON.stringify(sides.size > 0 ? Array.from(sides) : ['top', 'bottom']);
+      target.status = body.publish ? 'available' : 'draft';
+      target.isPublished = Boolean(body.publish);
+      target.updatedAt = new Date().toISOString();
+      await persistCatalogToD1(env);
+      return jsonResponse(target);
+    }
+
+    const adminBvBoardMatch = path.match(/^\/api\/admin\/boardviews\/boards\/(\d+)$/);
+    if (adminBvBoardMatch) {
+      const id = Number(adminBvBoardMatch[1]);
+      if (method === 'PUT') {
+        const check = await requireEdgePermission(env, d1User, ['boardviews.manage']);
+        if (check.ok === false) return check.response;
+        const target = catalog.bvBoards.find((b) => b.id === id);
+        if (!target) return jsonResponse({ error: 'المخطط غير موجود' }, 404);
+        const body = await readJsonBody(request);
+        if (body.boardVersion !== undefined) target.boardVersion = String(body.boardVersion).trim();
+        if (body.sideViews !== undefined) target.sideViews = String(body.sideViews);
+        if (body.status !== undefined) target.status = String(body.status);
+        if (body.accessLevel !== undefined) target.accessLevel = String(body.accessLevel);
+        if (body.isPublished !== undefined) target.isPublished = Boolean(body.isPublished);
+        target.updatedAt = new Date().toISOString();
+        await persistCatalogToD1(env);
+        return jsonResponse(target);
+      }
+      if (method === 'DELETE') {
+        const check = await requireEdgePermission(env, d1User, ['boardviews.delete']);
+        if (check.ok === false) return check.response;
+        const idx = catalog.bvBoards.findIndex((b) => b.id === id);
+        if (idx === -1) return jsonResponse({ error: 'المخطط غير موجود' }, 404);
+        const removed = catalog.bvBoards[idx];
+        catalog.bvBoards.splice(idx, 1);
+        const model = catalog.bvModels.find((m) => m.id === removed.modelId);
+        if (model) {
+          model.boardsCount = catalog.bvBoards.filter((b) => b.modelId === model.id).length;
+        }
+        await persistCatalogToD1(env);
+        return jsonResponse({ ok: true, id });
+      }
     }
   }
 

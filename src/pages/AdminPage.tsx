@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -32,6 +32,34 @@ import { VulnerabilitiesAdminSection } from '../components/admin/vulnerabilities
 import { MaintenanceAdminSection } from '../components/admin/maintenance/MaintenanceAdminSection';
 import { SiteVideosAdminSection } from '../components/admin/siteVideos/SiteVideosAdminSection';
 import { IspAdminSection } from '../components/admin/isp/IspAdminSection';
+import { SharedEditModal } from '../components/admin/shared/SharedEditModal';
+import { SharedDeleteModal } from '../components/admin/shared/SharedDeleteModal';
+
+const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
+const HEX_COLOR_REGEX = /^#[0-9a-f]{6}$/i;
+
+function isSafePathOrUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('/')) return !trimmed.startsWith('//');
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function isSafeHttpUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 type AdminTab =
   | 'boardviews'
@@ -109,10 +137,22 @@ export function AdminPage({
   const canAccessTab = useCallback(
     (tabId: AdminTab) => {
       if (isAdmin) return true;
+      if (tabId === 'brands') {
+        return hasAnyPermission('boardviews.manage', 'services.manage');
+      }
+      if (tabId === 'messages') {
+        return hasAnyPermission('messages.view', 'users.manage');
+      }
       return hasPermission(ADMIN_TAB_PERMISSIONS[tabId]);
     },
-    [hasPermission, isAdmin]
+    [hasAnyPermission, hasPermission, isAdmin]
   );
+
+  const canDeleteServices = isAdmin || hasPermission('services.delete');
+  const canDeleteCourses = isAdmin || hasPermission('courses.delete');
+  const canDeleteLessons = isAdmin || hasPermission('lessons.delete');
+  const canDeleteBrands = isAdmin || hasPermission('brands.delete');
+  const canDeleteServers = isAdmin || hasPermission('servers.delete');
 
   const visibleTabIds = useMemo(
     () => ADMIN_TAB_ORDER.filter((id) => canAccessTab(id)),
@@ -156,8 +196,11 @@ export function AdminPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Course form state
+  // Modal Open & Saving States
+  const [courseModalOpen, setCourseModalOpen] = useState(false);
   const [editingCourseId, setEditingCourseId] = useState<number | null>(null);
+  const [courseSaving, setCourseSaving] = useState(false);
+  const [courseModalError, setCourseModalError] = useState<string | null>(null);
   const [courseForm, setCourseForm] = useState({
     slug: '',
     title: '',
@@ -173,7 +216,10 @@ export function AdminPage({
   });
 
   // Lesson form state
+  const [lessonModalOpen, setLessonModalOpen] = useState(false);
   const [editingLessonId, setEditingLessonId] = useState<number | null>(null);
+  const [lessonSaving, setLessonSaving] = useState(false);
+  const [lessonModalError, setLessonModalError] = useState<string | null>(null);
   const [lessonForm, setLessonForm] = useState({
     courseId: 0,
     title: '',
@@ -186,7 +232,10 @@ export function AdminPage({
   });
 
   // Brand form state
+  const [brandModalOpen, setBrandModalOpen] = useState(false);
   const [editingBrandId, setEditingBrandId] = useState<number | null>(null);
+  const [brandSaving, setBrandSaving] = useState(false);
+  const [brandModalError, setBrandModalError] = useState<string | null>(null);
   const [brandForm, setBrandForm] = useState({
     slug: '',
     name: '',
@@ -196,7 +245,10 @@ export function AdminPage({
   });
 
   // Server service form state
+  const [serverModalOpen, setServerModalOpen] = useState(false);
   const [editingServerId, setEditingServerId] = useState<number | null>(null);
+  const [serverSaving, setServerSaving] = useState(false);
+  const [serverModalError, setServerModalError] = useState<string | null>(null);
   const [serverForm, setServerForm] = useState({
     brandId: 0,
     name: '',
@@ -208,7 +260,10 @@ export function AdminPage({
   });
 
   // Store Category Form
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
+  const [categorySaving, setCategorySaving] = useState(false);
+  const [categoryModalError, setCategoryModalError] = useState<string | null>(null);
   const [categoryForm, setCategoryForm] = useState({
     slug: '',
     name: '',
@@ -219,7 +274,12 @@ export function AdminPage({
   });
 
   // Store Service Form
+  const [storeServiceModalOpen, setStoreServiceModalOpen] = useState(false);
   const [editingStoreServiceId, setEditingStoreServiceId] = useState<number | null>(
+    null
+  );
+  const [storeServiceSaving, setStoreServiceSaving] = useState(false);
+  const [storeServiceModalError, setStoreServiceModalError] = useState<string | null>(
     null
   );
   const [storeServiceForm, setStoreServiceForm] = useState({
@@ -227,6 +287,7 @@ export function AdminPage({
     brandName: 'Samsung',
     name: '',
     shortDesc: '',
+    fullDesc: '',
     serviceType: 'تخطي حساب جوجل',
     priceEgp: 350,
     priceUsd: '7.00',
@@ -234,6 +295,16 @@ export function AdminPage({
     status: 'available',
     isPopular: false,
   });
+
+  // Shared Delete Modal Target
+  const [deleteTarget, setDeleteTarget] = useState<{
+    kind: 'store_service' | 'store_category' | 'course' | 'lesson' | 'brand' | 'server';
+    id: number;
+    name: string;
+    endpoint: string;
+  } | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Bulk Price Update
   const [bulkCategoryId, setBulkCategoryId] = useState<string>('all');
@@ -260,6 +331,7 @@ export function AdminPage({
       'boardviews.manage',
       'servers.manage',
       'users.manage',
+      'messages.view',
       'services.manage'
     );
   const needStoreOverview =
@@ -451,188 +523,650 @@ export function AdminPage({
     showToast(msg, 'success');
   };
 
-  // Existing Platform Handlers
-  const handleCourseSubmit = async (e: React.FormEvent) => {
+  // Per-field live validation objects
+  const storeServiceFieldErrors = useMemo(() => {
+    const errs: Record<string, string> = {};
+    if (!storeServiceForm.categoryId || storeServiceForm.categoryId <= 0) {
+      errs.categoryId = 'يرجى اختيار القسم';
+    }
+    if (storeServiceForm.brandName.trim().length < 2) {
+      errs.brandName = 'يرجى إدخال اسم الماركة أو الأداة (حرفان على الأقل)';
+    }
+    if (storeServiceForm.serviceType.trim().length < 2) {
+      errs.serviceType = 'يرجى تحديد نوع الخدمة';
+    }
+    if (storeServiceForm.name.trim().length < 2) {
+      errs.name = 'يرجى إدخال اسم الخدمة (حرفان على الأقل)';
+    }
+    if (!Number.isFinite(storeServiceForm.priceEgp) || storeServiceForm.priceEgp <= 0) {
+      errs.priceEgp = 'السعر بالجنيه يجب أن يكون رقمًا أكبر من صفر';
+    }
+    const usdNum = Number(storeServiceForm.priceUsd);
+    if (!storeServiceForm.priceUsd.trim() || !Number.isFinite(usdNum) || usdNum < 0) {
+      errs.priceUsd = 'أدخل قيمة صالحة بالدولار';
+    }
+    return errs;
+  }, [storeServiceForm]);
+  const isStoreServiceValid = Object.keys(storeServiceFieldErrors).length === 0;
+
+  const categoryFieldErrors = useMemo(() => {
+    const errs: Record<string, string> = {};
+    if (!editingCategoryId) {
+      if (!SLUG_REGEX.test(categoryForm.slug.trim())) {
+        errs.slug = 'الرابط يجب أن يحتوي على حروف إنجليزية وأرقام وشرطات فقط (مثل frp-unlock)';
+      }
+    }
+    if (categoryForm.name.trim().length < 2) {
+      errs.name = 'يرجى إدخال اسم القسم (حرفان على الأقل)';
+    }
+    if (categoryForm.accentColor.trim() && !HEX_COLOR_REGEX.test(categoryForm.accentColor.trim())) {
+      errs.accentColor = 'لون التمييز يجب أن يكون بصيغة Hex مثل #2F6BFF';
+    }
+    return errs;
+  }, [categoryForm, editingCategoryId]);
+  const isCategoryValid = Object.keys(categoryFieldErrors).length === 0;
+
+  const courseFieldErrors = useMemo(() => {
+    const errs: Record<string, string> = {};
+    if (!editingCourseId) {
+      if (!SLUG_REGEX.test(courseForm.slug.trim())) {
+        errs.slug = 'الرابط يجب أن يحتوي على حروف إنجليزية وأرقام وشرطات فقط';
+      }
+    }
+    if (courseForm.title.trim().length < 2) {
+      errs.title = 'يرجى إدخال عنوان الكورس (حرفان على الأقل)';
+    }
+    if (!courseForm.duration.trim()) {
+      errs.duration = 'يرجى إدخال مدة الكورس';
+    }
+    if (!Number.isFinite(courseForm.price) || courseForm.price < 0) {
+      errs.price = 'السعر يجب أن يكون صفرًا أو رقمًا موجبًا';
+    }
+    if (!isSafePathOrUrl(courseForm.imageUrl)) {
+      errs.imageUrl = 'رابط الصورة غير صالح';
+    }
+    return errs;
+  }, [courseForm, editingCourseId]);
+  const isCourseValid = Object.keys(courseFieldErrors).length === 0;
+
+  const lessonFieldErrors = useMemo(() => {
+    const errs: Record<string, string> = {};
+    if (!lessonForm.courseId || lessonForm.courseId <= 0) {
+      errs.courseId = 'يرجى اختيار الكورس';
+    }
+    if (lessonForm.title.trim().length < 2) {
+      errs.title = 'يرجى إدخال عنوان الدرس (حرفان على الأقل)';
+    }
+    if (!Number.isFinite(lessonForm.durationMinutes) || lessonForm.durationMinutes < 1) {
+      errs.durationMinutes = 'المدة بالدقائق يجب أن تكون 1 على الأقل';
+    }
+    if (!Number.isFinite(lessonForm.sortOrder) || lessonForm.sortOrder < 1) {
+      errs.sortOrder = 'الترتيب يجب أن يكون 1 على الأقل';
+    }
+    if (!isSafeHttpUrl(lessonForm.videoUrl)) {
+      errs.videoUrl = 'رابط الفيديو يجب أن يبدأ بـ http:// أو https://';
+    }
+    return errs;
+  }, [lessonForm]);
+  const isLessonValid = Object.keys(lessonFieldErrors).length === 0;
+
+  const brandFieldErrors = useMemo(() => {
+    const errs: Record<string, string> = {};
+    if (!editingBrandId) {
+      if (!SLUG_REGEX.test(brandForm.slug.trim())) {
+        errs.slug = 'الرابط يجب أن يحتوي على حروف إنجليزية وأرقام وشرطات فقط';
+      }
+    }
+    if (brandForm.name.trim().length < 2) {
+      errs.name = 'يرجى إدخال اسم الماركة بالإنجليزية (حرفان على الأقل)';
+    }
+    if (brandForm.nameAr.trim().length < 2) {
+      errs.nameAr = 'يرجى إدخال اسم الماركة بالعربية (حرفان على الأقل)';
+    }
+    if (brandForm.accentColor.trim() && !HEX_COLOR_REGEX.test(brandForm.accentColor.trim())) {
+      errs.accentColor = 'لون التمييز يجب أن يكون بصيغة Hex مثل #2F6BFF';
+    }
+    return errs;
+  }, [brandForm, editingBrandId]);
+  const isBrandValid = Object.keys(brandFieldErrors).length === 0;
+
+  const serverFieldErrors = useMemo(() => {
+    const errs: Record<string, string> = {};
+    if (!serverForm.brandId || serverForm.brandId <= 0) {
+      errs.brandId = 'يرجى اختيار الماركة';
+    }
+    if (serverForm.name.trim().length < 2) {
+      errs.name = 'يرجى إدخال اسم الخدمة (حرفان على الأقل)';
+    }
+    if (!serverForm.priceLabel.trim()) {
+      errs.priceLabel = 'يرجى إدخال السعر الظاهر للخدمة';
+    }
+    return errs;
+  }, [serverForm]);
+  const isServerValid = Object.keys(serverFieldErrors).length === 0;
+
+  // Open modal helpers
+  const openCreateCourseModal = () => {
+    setEditingCourseId(null);
+    setCourseModalError(null);
+    setCourseForm({
+      slug: '',
+      title: '',
+      category: 'software_online',
+      shortDesc: '',
+      description: '',
+      duration: '30 ساعة',
+      level: 'متوسط',
+      price: 2500,
+      instructorName: '',
+      instructorTitle: '',
+      imageUrl: '/src/assets/images/course_software_online_1796497859534.jpg',
+    });
+    setCourseModalOpen(true);
+  };
+
+  const openEditCourseModal = (c: Course) => {
+    setEditingCourseId(c.id);
+    setCourseModalError(null);
+    setCourseForm({
+      slug: c.slug,
+      title: c.title,
+      category: c.category,
+      shortDesc: c.shortDesc,
+      description: c.description,
+      duration: c.duration,
+      level: c.level,
+      price: c.price,
+      instructorName: c.instructorName,
+      instructorTitle: c.instructorTitle,
+      imageUrl: c.imageUrl,
+    });
+    setCourseModalOpen(true);
+  };
+
+  const openCreateLessonModal = () => {
+    setEditingLessonId(null);
+    setLessonModalError(null);
+    setLessonForm({
+      courseId: courses[0]?.id || 0,
+      title: '',
+      description: '',
+      durationMinutes: 25,
+      sortOrder: lessons.length + 1,
+      videoUrl:
+        'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+      isFreePreview: false,
+    });
+    setLessonModalOpen(true);
+  };
+
+  const openEditLessonModal = (l: Lesson) => {
+    setEditingLessonId(l.id);
+    setLessonModalError(null);
+    setLessonForm({
+      courseId: l.courseId,
+      title: l.title,
+      description: l.description,
+      durationMinutes: l.durationMinutes,
+      sortOrder: l.sortOrder,
+      videoUrl: l.videoUrl,
+      isFreePreview: l.isFreePreview,
+    });
+    setLessonModalOpen(true);
+  };
+
+  const openCreateBrandModal = () => {
+    setEditingBrandId(null);
+    setBrandModalError(null);
+    setBrandForm({
+      slug: '',
+      name: '',
+      nameAr: '',
+      tagline: '',
+      accentColor: '#2F6BFF',
+    });
+    setBrandModalOpen(true);
+  };
+
+  const openEditBrandModal = (b: Brand) => {
+    setEditingBrandId(b.id);
+    setBrandModalError(null);
+    setBrandForm({
+      slug: b.slug,
+      name: b.name,
+      nameAr: b.nameAr,
+      tagline: b.tagline,
+      accentColor: b.accentColor,
+    });
+    setBrandModalOpen(true);
+  };
+
+  const openCreateServerModal = () => {
+    setEditingServerId(null);
+    setServerModalError(null);
+    setServerForm({
+      brandId: brands[0]?.id || 0,
+      name: '',
+      description: '',
+      serviceType: 'FRP',
+      priceLabel: '300 ج.م',
+      deliveryTime: 'فوري · 10 دقائق',
+      isPopular: false,
+    });
+    setServerModalOpen(true);
+  };
+
+  const openEditServerModal = (s: ServerService) => {
+    setEditingServerId(s.id);
+    setServerModalError(null);
+    setServerForm({
+      brandId: s.brandId,
+      name: s.name,
+      description: s.description,
+      serviceType: s.serviceType,
+      priceLabel: s.priceLabel,
+      deliveryTime: s.deliveryTime,
+      isPopular: s.isPopular,
+    });
+    setServerModalOpen(true);
+  };
+
+  const openCreateCategoryModal = () => {
+    setEditingCategoryId(null);
+    setCategoryModalError(null);
+    setCategoryForm({
+      slug: '',
+      name: '',
+      description: '',
+      iconName: 'ShieldOff',
+      accentColor: '#2F6BFF',
+      isActive: true,
+    });
+    setCategoryModalOpen(true);
+  };
+
+  const openEditCategoryModal = (c: ServiceCategory) => {
+    setEditingCategoryId(c.id);
+    setCategoryModalError(null);
+    setCategoryForm({
+      slug: c.slug,
+      name: c.name,
+      description: c.description,
+      iconName: c.iconName,
+      accentColor: c.accentColor,
+      isActive: c.isActive,
+    });
+    setCategoryModalOpen(true);
+  };
+
+  const openCreateStoreServiceModal = () => {
+    setEditingStoreServiceId(null);
+    setStoreServiceModalError(null);
+    setStoreServiceForm({
+      categoryId: storeCategories[0]?.id || 0,
+      brandName: 'Samsung',
+      name: '',
+      shortDesc: '',
+      fullDesc: '',
+      serviceType: 'تخطي حساب جوجل',
+      priceEgp: 350,
+      priceUsd: '7.00',
+      deliveryTime: 'فوري · 10 دقائق',
+      status: 'available',
+      isPopular: false,
+    });
+    setStoreServiceModalOpen(true);
+  };
+
+  const openEditStoreServiceModal = (s: StoreService) => {
+    setEditingStoreServiceId(s.id);
+    setStoreServiceModalError(null);
+    setStoreServiceForm({
+      categoryId: s.categoryId,
+      brandName: s.brandName,
+      name: s.name,
+      shortDesc: s.shortDesc,
+      fullDesc: s.fullDesc || s.shortDesc,
+      serviceType: s.serviceType,
+      priceEgp: s.priceEgp,
+      priceUsd: s.priceUsd,
+      deliveryTime: s.deliveryTime,
+      status: s.status,
+      isPopular: s.isPopular,
+    });
+    setStoreServiceModalOpen(true);
+  };
+
+  // Helper to recompute category servicesCount locally
+  const syncCategoryServiceCounts = useCallback((servicesList: StoreService[]) => {
+    const countMap = new Map<number, number>();
+    for (const s of servicesList) {
+      countMap.set(s.categoryId, (countMap.get(s.categoryId) || 0) + 1);
+    }
+    setStoreCategories((prev) =>
+      prev.map((cat) => ({
+        ...cat,
+        servicesCount: countMap.get(cat.id) || 0,
+      }))
+    );
+  }, []);
+
+  // Existing Platform Handlers (Local state update, zero follow-up GET)
+  const handleCourseSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isCourseValid) return;
+    setCourseSaving(true);
+    setCourseModalError(null);
     try {
       const token = await getToken();
       if (editingCourseId) {
-        await apiRequest(`/api/admin/courses/${editingCourseId}`, {
-          method: 'PUT',
-          token,
-          body: courseForm,
-        });
+        const updated = await apiRequest<Course>(
+          `/api/admin/courses/${editingCourseId}`,
+          {
+            method: 'PUT',
+            token,
+            body: courseForm,
+          }
+        );
+        setCourses((prev) =>
+          prev.map((item) => (item.id === editingCourseId ? { ...item, ...updated } : item))
+        );
         notify('تم تحديث الكورس بنجاح.');
       } else {
-        await apiRequest('/api/admin/courses', {
+        const created = await apiRequest<Course>('/api/admin/courses', {
           method: 'POST',
           token,
           body: courseForm,
         });
+        setCourses((prev) => [...prev, created]);
         notify('تم إضافة الكورس بنجاح.');
       }
       setEditingCourseId(null);
-      await loadAll();
+      setCourseModalOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر حفظ الكورس');
+      setCourseModalError(err instanceof Error ? err.message : 'تعذر حفظ الكورس');
+    } finally {
+      setCourseSaving(false);
     }
   };
 
-  const handleLessonSubmit = async (e: React.FormEvent) => {
+  const handleLessonSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isLessonValid) return;
+    setLessonSaving(true);
+    setLessonModalError(null);
     try {
       const token = await getToken();
       if (editingLessonId) {
-        await apiRequest(`/api/admin/lessons/${editingLessonId}`, {
-          method: 'PUT',
-          token,
-          body: lessonForm,
-        });
+        const updated = await apiRequest<Lesson>(
+          `/api/admin/lessons/${editingLessonId}`,
+          {
+            method: 'PUT',
+            token,
+            body: lessonForm,
+          }
+        );
+        setLessons((prev) =>
+          prev.map((item) => (item.id === editingLessonId ? { ...item, ...updated } : item))
+        );
         notify('تم تحديث الدرس بنجاح.');
       } else {
-        await apiRequest('/api/admin/lessons', {
+        const created = await apiRequest<Lesson>('/api/admin/lessons', {
           method: 'POST',
           token,
           body: lessonForm,
         });
+        setLessons((prev) => [...prev, created]);
         notify('تم إضافة الدرس بنجاح.');
       }
       setEditingLessonId(null);
-      await loadAll();
+      setLessonModalOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر حفظ الدرس');
+      setLessonModalError(err instanceof Error ? err.message : 'تعذر حفظ الدرس');
+    } finally {
+      setLessonSaving(false);
     }
   };
 
-  const handleBrandSubmit = async (e: React.FormEvent) => {
+  const handleBrandSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isBrandValid) return;
+    setBrandSaving(true);
+    setBrandModalError(null);
     try {
       const token = await getToken();
       if (editingBrandId) {
-        await apiRequest(`/api/admin/brands/${editingBrandId}`, {
-          method: 'PUT',
-          token,
-          body: brandForm,
-        });
+        const updated = await apiRequest<Brand>(
+          `/api/admin/brands/${editingBrandId}`,
+          {
+            method: 'PUT',
+            token,
+            body: brandForm,
+          }
+        );
+        setBrands((prev) =>
+          prev.map((item) => (item.id === editingBrandId ? { ...item, ...updated } : item))
+        );
+        setServers((prev) =>
+          prev.map((srv) =>
+            srv.brandId === editingBrandId
+              ? { ...srv, brandName: updated.name, brandNameAr: updated.nameAr }
+              : srv
+          )
+        );
         notify('تم تحديث الماركة بنجاح.');
       } else {
-        await apiRequest('/api/admin/brands', {
+        const created = await apiRequest<Brand>('/api/admin/brands', {
           method: 'POST',
           token,
           body: brandForm,
         });
+        setBrands((prev) => [...prev, created]);
         notify('تم إضافة الماركة بنجاح.');
       }
       setEditingBrandId(null);
-      await loadAll();
+      setBrandModalOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر حفظ الماركة');
+      setBrandModalError(err instanceof Error ? err.message : 'تعذر حفظ الماركة');
+    } finally {
+      setBrandSaving(false);
     }
   };
 
-  const handleServerSubmit = async (e: React.FormEvent) => {
+  const handleServerSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isServerValid) return;
+    setServerSaving(true);
+    setServerModalError(null);
     try {
       const token = await getToken();
+      const matchedBrand = brands.find((b) => b.id === Number(serverForm.brandId));
       if (editingServerId) {
-        await apiRequest(`/api/admin/servers/${editingServerId}`, {
-          method: 'PUT',
-          token,
-          body: serverForm,
-        });
+        const updated = await apiRequest<ServerService>(
+          `/api/admin/servers/${editingServerId}`,
+          {
+            method: 'PUT',
+            token,
+            body: serverForm,
+          }
+        );
+        const enriched: ServerService = {
+          ...updated,
+          brandName: updated.brandName || matchedBrand?.name,
+          brandNameAr: updated.brandNameAr || matchedBrand?.nameAr,
+          brandSlug: updated.brandSlug || matchedBrand?.slug,
+        };
+        setServers((prev) =>
+          prev.map((item) => (item.id === editingServerId ? enriched : item))
+        );
         notify('تم تحديث خدمة السيرفر بنجاح.');
       } else {
-        await apiRequest('/api/admin/servers', {
+        const created = await apiRequest<ServerService>('/api/admin/servers', {
           method: 'POST',
           token,
           body: serverForm,
         });
+        const enriched: ServerService = {
+          ...created,
+          brandName: created.brandName || matchedBrand?.name,
+          brandNameAr: created.brandNameAr || matchedBrand?.nameAr,
+          brandSlug: created.brandSlug || matchedBrand?.slug,
+        };
+        setServers((prev) => [...prev, enriched]);
         notify('تم إضافة خدمة السيرفر بنجاح.');
       }
       setEditingServerId(null);
-      await loadAll();
+      setServerModalOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر حفظ الخدمة');
+      setServerModalError(err instanceof Error ? err.message : 'تعذر حفظ الخدمة');
+    } finally {
+      setServerSaving(false);
     }
   };
 
-  // Store Admin Handlers
-  const handleCategorySubmit = async (e: React.FormEvent) => {
+  // Store Admin Handlers (Local state update, zero follow-up GET)
+  const handleCategorySubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isCategoryValid) return;
+    setCategorySaving(true);
+    setCategoryModalError(null);
     try {
       const token = await getToken();
       if (editingCategoryId) {
-        await apiRequest(`/api/admin/store/categories/${editingCategoryId}`, {
-          method: 'PUT',
-          token,
-          body: categoryForm,
-        });
+        const updated = await apiRequest<ServiceCategory>(
+          `/api/admin/store/categories/${editingCategoryId}`,
+          {
+            method: 'PUT',
+            token,
+            body: categoryForm,
+          }
+        );
+        setStoreCategories((prev) =>
+          prev.map((item) =>
+            item.id === editingCategoryId
+              ? { ...item, ...updated, servicesCount: item.servicesCount ?? 0 }
+              : item
+          )
+        );
+        setStoreServices((prev) =>
+          prev.map((srv) =>
+            srv.categoryId === editingCategoryId
+              ? { ...srv, categoryName: updated.name, categorySlug: updated.slug }
+              : srv
+          )
+        );
         notify('تم تحديث القسم بنجاح.');
       } else {
-        await apiRequest('/api/admin/store/categories', {
+        const created = await apiRequest<ServiceCategory>('/api/admin/store/categories', {
           method: 'POST',
           token,
           body: categoryForm,
         });
+        setStoreCategories((prev) => [...prev, { ...created, servicesCount: 0 }]);
         notify('تم إضافة القسم بنجاح.');
       }
       setEditingCategoryId(null);
-      await loadAll();
+      setCategoryModalOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر حفظ القسم');
+      setCategoryModalError(err instanceof Error ? err.message : 'تعذر حفظ القسم');
+    } finally {
+      setCategorySaving(false);
     }
   };
 
-  const handleStoreServiceSubmit = async (e: React.FormEvent) => {
+  const handleStoreServiceSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isStoreServiceValid) return;
+    setStoreServiceSaving(true);
+    setStoreServiceModalError(null);
     try {
       const token = await getToken();
+      const matchedCat = storeCategories.find(
+        (c) => c.id === Number(storeServiceForm.categoryId)
+      );
       if (editingStoreServiceId) {
-        await apiRequest(`/api/admin/store/services/${editingStoreServiceId}`, {
-          method: 'PUT',
-          token,
-          body: storeServiceForm,
-        });
+        const updated = await apiRequest<StoreService>(
+          `/api/admin/store/services/${editingStoreServiceId}`,
+          {
+            method: 'PUT',
+            token,
+            body: storeServiceForm,
+          }
+        );
+        const enriched: StoreService = {
+          ...updated,
+          categoryName: updated.categoryName || matchedCat?.name,
+          categorySlug: updated.categorySlug || matchedCat?.slug,
+        };
+        const nextList = storeServices.map((item) =>
+          item.id === editingStoreServiceId ? enriched : item
+        );
+        setStoreServices(nextList);
+        syncCategoryServiceCounts(nextList);
         notify('تم تحديث خدمة المتجر بنجاح.');
       } else {
-        await apiRequest('/api/admin/store/services', {
+        const created = await apiRequest<StoreService>('/api/admin/store/services', {
           method: 'POST',
           token,
           body: storeServiceForm,
         });
+        const enriched: StoreService = {
+          ...created,
+          categoryName: created.categoryName || matchedCat?.name,
+          categorySlug: created.categorySlug || matchedCat?.slug,
+        };
+        const nextList = [...storeServices, enriched];
+        setStoreServices(nextList);
+        syncCategoryServiceCounts(nextList);
         notify('تم إضافة خدمة المتجر بنجاح.');
       }
       setEditingStoreServiceId(null);
-      await loadAll();
+      setStoreServiceModalOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر حفظ الخدمة');
+      setStoreServiceModalError(err instanceof Error ? err.message : 'تعذر حفظ الخدمة');
+    } finally {
+      setStoreServiceSaving(false);
     }
   };
 
-  const handleBulkPriceSubmit = async (e: React.FormEvent) => {
+  const handleBulkPriceSubmit = async (e: FormEvent) => {
     e.preventDefault();
     try {
       const token = await getToken();
+      const catId = bulkCategoryId === 'all' ? undefined : Number(bulkCategoryId);
       const res = await apiRequest<{ updatedCount: number }>(
         '/api/admin/store/services/bulk-price',
         {
           method: 'POST',
           token,
           body: {
-            categoryId: bulkCategoryId === 'all' ? undefined : Number(bulkCategoryId),
+            categoryId: catId,
             mode: bulkMode,
             amount: bulkAmount,
           },
         }
       );
+      setStoreServices((prev) =>
+        prev.map((s) => {
+          if (catId && s.categoryId !== catId) return s;
+          const nextEgp =
+            bulkMode === 'percent'
+              ? Math.max(10, Math.round(s.priceEgp * (1 + bulkAmount / 100)))
+              : Math.max(10, Math.round(s.priceEgp + bulkAmount));
+          return {
+            ...s,
+            priceEgp: nextEgp,
+            priceUsd: (nextEgp / 50).toFixed(2),
+          };
+        })
+      );
       notify(`تم تحديث أسعار ${res.updatedCount} خدمة بنجاح.`);
-      await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تحديث الأسعار');
     }
   };
 
-  const handleCsvImport = async (e: React.FormEvent) => {
+  const handleCsvImport = async (e: FormEvent) => {
     e.preventDefault();
     try {
       const lines = csvText
@@ -677,26 +1211,53 @@ export function AdminPage({
     if (!edit) return;
     try {
       const token = await getToken();
-      await apiRequest(`/api/admin/store/orders/${orderId}`, {
+      const updated = await apiRequest<StoreOrder>(`/api/admin/store/orders/${orderId}`, {
         method: 'PUT',
         token,
         body: edit,
       });
+      setStoreOrders((prev) =>
+        prev.map((ord) => (Number(ord.id) === Number(orderId) ? { ...ord, ...updated } : ord))
+      );
       notify('تم تحديث حالة الطلب وإشعار العميل.');
-      await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تحديث الطلب');
     }
   };
 
-  const handleDelete = async (endpoint: string) => {
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleteLoading(true);
+    setDeleteError(null);
     try {
       const token = await getToken();
-      await apiRequest(endpoint, { method: 'DELETE', token });
+      await apiRequest(deleteTarget.endpoint, { method: 'DELETE', token });
+
+      if (deleteTarget.kind === 'store_service') {
+        const nextList = storeServices.filter((s) => s.id !== deleteTarget.id);
+        setStoreServices(nextList);
+        syncCategoryServiceCounts(nextList);
+      } else if (deleteTarget.kind === 'store_category') {
+        setStoreCategories((prev) => prev.filter((c) => c.id !== deleteTarget.id));
+        setStoreServices((prev) => prev.filter((s) => s.categoryId !== deleteTarget.id));
+      } else if (deleteTarget.kind === 'course') {
+        setCourses((prev) => prev.filter((c) => c.id !== deleteTarget.id));
+        setLessons((prev) => prev.filter((l) => l.courseId !== deleteTarget.id));
+      } else if (deleteTarget.kind === 'lesson') {
+        setLessons((prev) => prev.filter((l) => l.id !== deleteTarget.id));
+      } else if (deleteTarget.kind === 'brand') {
+        setBrands((prev) => prev.filter((b) => b.id !== deleteTarget.id));
+        setServers((prev) => prev.filter((s) => s.brandId !== deleteTarget.id));
+      } else if (deleteTarget.kind === 'server') {
+        setServers((prev) => prev.filter((s) => s.id !== deleteTarget.id));
+      }
+
       notify('تم الحذف بنجاح.');
-      await loadAll();
+      setDeleteTarget(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر الحذف');
+      setDeleteError(err instanceof Error ? err.message : 'تعذر الحذف');
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -1078,910 +1639,534 @@ export function AdminPage({
             </form>
           </div>
 
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            <form
-              onSubmit={handleStoreServiceSubmit}
-              className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-3.5 h-fit"
-            >
-              <h2 className="text-lg font-extrabold text-[var(--ink)]">
-                {editingStoreServiceId ? 'تعديل خدمة متجر' : 'إضافة خدمة متجر جديدة'}
-              </h2>
-              <select
-                value={storeServiceForm.categoryId}
-                onChange={(e) =>
-                  setStoreServiceForm((p) => ({
-                    ...p,
-                    categoryId: Number(e.target.value),
-                  }))
-                }
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-extrabold text-[var(--ink)]">
+                  خدمات المتجر ({storeServices.length})
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  اضغط على أي خدمة لفتح نافذة التحرير الفوري، أو أضف خدمة جديدة.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openCreateStoreServiceModal}
+                className="cursor-pointer inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-xs sm:text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
               >
-                {storeCategories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  required
-                  value={storeServiceForm.brandName}
-                  onChange={(e) =>
-                    setStoreServiceForm((p) => ({ ...p, brandName: e.target.value }))
-                  }
-                  placeholder="الماركة / الأداة"
-                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-                />
-                <input
-                  type="text"
-                  required
-                  value={storeServiceForm.serviceType}
-                  onChange={(e) =>
-                    setStoreServiceForm((p) => ({ ...p, serviceType: e.target.value }))
-                  }
-                  placeholder="نوع الخدمة"
-                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-                />
-              </div>
-              <input
-                type="text"
-                required
-                value={storeServiceForm.name}
-                onChange={(e) =>
-                  setStoreServiceForm((p) => ({ ...p, name: e.target.value }))
-                }
-                placeholder="اسم الخدمة"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-              <textarea
-                rows={2}
-                value={storeServiceForm.shortDesc}
-                onChange={(e) =>
-                  setStoreServiceForm((p) => ({ ...p, shortDesc: e.target.value }))
-                }
-                placeholder="وصف مختصر"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="number"
-                  required
-                  value={storeServiceForm.priceEgp}
-                  onChange={(e) =>
-                    setStoreServiceForm((p) => ({
-                      ...p,
-                      priceEgp: Number(e.target.value),
-                      priceUsd: (Number(e.target.value) / 50).toFixed(2),
-                    }))
-                  }
-                  placeholder="ج.م"
-                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={storeServiceForm.priceUsd}
-                  onChange={(e) =>
-                    setStoreServiceForm((p) => ({ ...p, priceUsd: e.target.value }))
-                  }
-                  placeholder="USD"
-                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm font-mono text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-                />
-                <select
-                  value={storeServiceForm.status}
-                  onChange={(e) =>
-                    setStoreServiceForm((p) => ({ ...p, status: e.target.value }))
-                  }
-                  className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-2.5 text-xs text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
-                >
-                  <option value="available">متاح</option>
-                  <option value="coming_soon">قريبًا</option>
-                  <option value="unavailable">غير متاح</option>
-                </select>
-              </div>
-              <input
-                type="text"
-                value={storeServiceForm.deliveryTime}
-                onChange={(e) =>
-                  setStoreServiceForm((p) => ({ ...p, deliveryTime: e.target.value }))
-                }
-                placeholder="زمن التنفيذ (مثال: فوري · 10 دقائق)"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-              <div className="flex gap-2">
-                <button
-                  type="submit"
-                  className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
-                >
-                  {editingStoreServiceId ? 'حفظ التعديل' : 'إضافة الخدمة'}
-                </button>
-                {editingStoreServiceId && (
-                  <button
-                    type="button"
-                    onClick={() => setEditingStoreServiceId(null)}
-                    className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
-                  >
-                    إلغاء
-                  </button>
-                )}
-              </div>
-            </form>
-
-            <div className="lg:col-span-7 space-y-3 max-h-[650px] overflow-y-auto">
-              {storeServices.map((s) => (
-                <div
-                  key={s.id}
-                  className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
-                >
-                  <div className="min-w-0">
-                    <div className="font-bold text-[var(--ink)] truncate" dir="auto">
-                      {s.name}
-                    </div>
-                    <div className="text-xs text-[var(--text-muted)]">
-                      {s.categoryName} · {s.brandName} ·{' '}
-                      <span className="font-mono font-bold text-[var(--link-and-active)]">
-                        {s.priceEgp} ج.م
-                      </span>{' '}
-                      · {s.status}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingStoreServiceId(s.id);
-                        setStoreServiceForm({
-                          categoryId: s.categoryId,
-                          brandName: s.brandName,
-                          name: s.name,
-                          shortDesc: s.shortDesc,
-                          serviceType: s.serviceType,
-                          priceEgp: s.priceEgp,
-                          priceUsd: s.priceUsd,
-                          deliveryTime: s.deliveryTime,
-                          status: s.status,
-                          isPopular: s.isPopular,
-                        });
-                      }}
-                      className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-2 text-[var(--link-and-active)]"
-                    >
-                      <Edit3 className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleDelete(`/api/admin/store/services/${s.id}`)
-                      }
-                      className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                <Plus className="h-4 w-4" />
+                <span>إضافة خدمة متجر</span>
+              </button>
             </div>
+
+            {storeServices.length === 0 ? (
+              <div className="glass-card rounded-2xl p-10 text-center text-sm text-[var(--text-muted)]">
+                لا توجد خدمات مسجلة في المتجر حتى الآن.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {storeServices.map((s) => (
+                  <div
+                    key={s.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openEditStoreServiceModal(s)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openEditStoreServiceModal(s);
+                      }
+                    }}
+                    className="glass-card cursor-pointer rounded-2xl p-4 flex items-center justify-between gap-4 hover:border-[var(--brand)] transition-colors text-right"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-[var(--ink)] truncate" dir="auto">
+                        {s.name}
+                      </div>
+                      <div className="mt-0.5 text-xs text-[var(--text-muted)]">
+                        {s.categoryName || 'متجر'} · {s.brandName} ·{' '}
+                        <span className="font-mono font-bold text-[var(--link-and-active)]">
+                          {s.priceEgp} ج.م
+                        </span>{' '}
+                        · {s.status}
+                      </div>
+                    </div>
+                    <div
+                      className="flex items-center gap-2 shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        aria-label={`تعديل ${s.name}`}
+                        onClick={() => openEditStoreServiceModal(s)}
+                        className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-2 text-[var(--link-and-active)] hover:opacity-85"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </button>
+                      {canDeleteServices && (
+                        <button
+                          type="button"
+                          aria-label={`حذف ${s.name}`}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setDeleteTarget({
+                              kind: 'store_service',
+                              id: s.id,
+                              name: s.name,
+                              endpoint: `/api/admin/store/services/${s.id}`,
+                            });
+                          }}
+                          className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {/* STORE TAB C: CATEGORIES CRUD */}
       {tab === 'store_categories' && canAccessTab('store_categories') && (
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <form
-            onSubmit={handleCategorySubmit}
-            className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
-          >
-            <h2 className="text-lg font-extrabold text-[var(--ink)]">
-              {editingCategoryId ? 'تعديل قسم خدمة' : 'إضافة قسم خدمة جديد'}
-            </h2>
-            {!editingCategoryId && (
-              <input
-                type="text"
-                required
-                dir="ltr"
-                value={categoryForm.slug}
-                onChange={(e) =>
-                  setCategoryForm((p) => ({ ...p, slug: e.target.value }))
-                }
-                placeholder="Slug (e.g. cloud-backup)"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            )}
-            <input
-              type="text"
-              required
-              value={categoryForm.name}
-              onChange={(e) =>
-                setCategoryForm((p) => ({ ...p, name: e.target.value }))
-              }
-              placeholder="اسم القسم"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <textarea
-              rows={3}
-              value={categoryForm.description}
-              onChange={(e) =>
-                setCategoryForm((p) => ({ ...p, description: e.target.value }))
-              }
-              placeholder="وصف القسم"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <select
-                value={categoryForm.iconName}
-                onChange={(e) =>
-                  setCategoryForm((p) => ({ ...p, iconName: e.target.value }))
-                }
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
-              >
-                <option value="ShieldOff">ShieldOff</option>
-                <option value="Cloud">Cloud</option>
-                <option value="KeyRound">KeyRound</option>
-                <option value="Terminal">Terminal</option>
-                <option value="Cpu">Cpu</option>
-                <option value="Gamepad2">Gamepad2</option>
-              </select>
-              <input
-                type="text"
-                dir="ltr"
-                value={categoryForm.accentColor}
-                onChange={(e) =>
-                  setCategoryForm((p) => ({ ...p, accentColor: e.target.value }))
-                }
-                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
-              />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-[var(--ink)]">
+                أقسام المتجر ({storeCategories.length})
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                اضغط على أي قسم لتعديل بياناته أو حالته.
+              </p>
             </div>
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
-              >
-                {editingCategoryId ? 'حفظ التعديل' : 'إضافة القسم'}
-              </button>
-              {editingCategoryId && (
-                <button
-                  type="button"
-                  onClick={() => setEditingCategoryId(null)}
-                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
-                >
-                  إلغاء
-                </button>
-              )}
-            </div>
-          </form>
+            <button
+              type="button"
+              onClick={openCreateCategoryModal}
+              className="cursor-pointer inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-xs sm:text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              <span>إضافة قسم خدمة</span>
+            </button>
+          </div>
 
-          <div className="lg:col-span-7 space-y-3">
-            {storeCategories.map((c) => (
-              <div
-                key={c.id}
-                className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
-              >
-                <div className="min-w-0">
-                  <div className="font-bold text-[var(--ink)]">{c.name}</div>
-                  <div className="text-xs text-[var(--text-muted)] truncate">
-                    {c.slug} · {c.servicesCount || 0} خدمة
+          {storeCategories.length === 0 ? (
+            <div className="glass-card rounded-2xl p-10 text-center text-sm text-[var(--text-muted)]">
+              لا توجد أقسام خدمات مسجلة بعد.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {storeCategories.map((c) => (
+                <div
+                  key={c.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openEditCategoryModal(c)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openEditCategoryModal(c);
+                    }
+                  }}
+                  className="glass-card cursor-pointer rounded-2xl p-4 flex items-center justify-between gap-4 hover:border-[var(--brand)] transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-[var(--ink)]">{c.name}</div>
+                    <div className="mt-0.5 text-xs text-[var(--text-muted)] truncate">
+                      {c.slug} · {c.servicesCount || 0} خدمة ·{' '}
+                      {c.isActive ? 'نشط' : 'مخفي'}
+                    </div>
+                  </div>
+                  <div
+                    className="flex items-center gap-2 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`تعديل ${c.name}`}
+                      onClick={() => openEditCategoryModal(c)}
+                      className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-2 text-[var(--link-and-active)] hover:opacity-85"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </button>
+                    {canDeleteServices && (
+                      <button
+                        type="button"
+                        aria-label={`حذف ${c.name}`}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteTarget({
+                            kind: 'store_category',
+                            id: c.id,
+                            name: c.name,
+                            endpoint: `/api/admin/store/categories/${c.id}`,
+                          });
+                        }}
+                        className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingCategoryId(c.id);
-                      setCategoryForm({
-                        slug: c.slug,
-                        name: c.name,
-                        description: c.description,
-                        iconName: c.iconName,
-                        accentColor: c.accentColor,
-                        isActive: c.isActive,
-                      });
-                    }}
-                    className="cursor-pointer rounded-lg border border-[var(--info-border)] bg-[var(--info-bg)] p-2 text-[var(--link-and-active)]"
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleDelete(`/api/admin/store/categories/${c.id}`)
-                    }
-                    className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)]"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {/* EXISTING TAB 1: COURSES */}
       {tab === 'courses' && canAccessTab('courses') && (
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <form
-            onSubmit={handleCourseSubmit}
-            className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
-          >
-            <h2 className="text-lg font-extrabold text-[var(--ink)]">
-              {editingCourseId ? 'تعديل الكورس' : 'إضافة كورس جديد'}
-            </h2>
-            {!editingCourseId && (
-              <input
-                type="text"
-                required
-                dir="ltr"
-                value={courseForm.slug}
-                onChange={(e) =>
-                  setCourseForm((p) => ({ ...p, slug: e.target.value }))
-                }
-                placeholder="Slug (e.g. advanced-bga)"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            )}
-            <input
-              type="text"
-              required
-              value={courseForm.title}
-              onChange={(e) =>
-                setCourseForm((p) => ({ ...p, title: e.target.value }))
-              }
-              placeholder="عنوان الكورس"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <select
-              value={courseForm.category}
-              onChange={(e) =>
-                setCourseForm((p) => ({ ...p, category: e.target.value }))
-              }
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-[var(--ink)]">
+                الكورسات التدريبية ({courses.length})
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                اضغط على أي كورس لفتح نافذة التعديل الشاملة.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openCreateCourseModal}
+              className="cursor-pointer inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-xs sm:text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
             >
-              <option value="software_online">سوفت وير أونلاين</option>
-              <option value="software_offline">سوفت وير أوفلاين</option>
-              <option value="hardware">هارد وير الموبايل</option>
-              <option value="servers">سيرفرات الهواتف</option>
-            </select>
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="text"
-                value={courseForm.duration}
-                onChange={(e) =>
-                  setCourseForm((p) => ({ ...p, duration: e.target.value }))
-                }
-                placeholder="المدة"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-              <input
-                type="number"
-                value={courseForm.price}
-                onChange={(e) =>
-                  setCourseForm((p) => ({ ...p, price: Number(e.target.value) }))
-                }
-                placeholder="السعر"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            </div>
-            <input
-              type="text"
-              value={courseForm.instructorName}
-              onChange={(e) =>
-                setCourseForm((p) => ({ ...p, instructorName: e.target.value }))
-              }
-              placeholder="اسم المحاضر"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <textarea
-              rows={2}
-              value={courseForm.shortDesc}
-              onChange={(e) =>
-                setCourseForm((p) => ({ ...p, shortDesc: e.target.value }))
-              }
-              placeholder="وصف مختصر"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <textarea
-              rows={3}
-              value={courseForm.description}
-              onChange={(e) =>
-                setCourseForm((p) => ({ ...p, description: e.target.value }))
-              }
-              placeholder="الوصف التفصيلي"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                className="cursor-pointer flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
-              >
-                <Plus className="h-4 w-4" />
-                <span>{editingCourseId ? 'حفظ التعديل' : 'إضافة الكورس'}</span>
-              </button>
-              {editingCourseId && (
-                <button
-                  type="button"
-                  onClick={() => setEditingCourseId(null)}
-                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
-                >
-                  إلغاء
-                </button>
-              )}
-            </div>
-          </form>
+              <Plus className="h-4 w-4" />
+              <span>إضافة كورس</span>
+            </button>
+          </div>
 
-          <div className="lg:col-span-7 space-y-3">
-            {courses.map((c) => (
-              <div
-                key={c.id}
-                className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
-              >
-                <div className="min-w-0">
-                  <div className="font-bold text-[var(--ink)] truncate">{c.title}</div>
-                  <div className="text-xs text-[var(--text-muted)] font-mono">
-                    {c.slug} · {c.price} {c.currency}
+          {courses.length === 0 ? (
+            <div className="glass-card rounded-2xl p-10 text-center text-sm text-[var(--text-muted)]">
+              لا توجد كورسات مضافة بعد.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {courses.map((c) => (
+                <div
+                  key={c.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openEditCourseModal(c)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openEditCourseModal(c);
+                    }
+                  }}
+                  className="glass-card cursor-pointer rounded-2xl p-4 flex items-center justify-between gap-4 hover:border-[var(--brand)] transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-[var(--ink)] truncate">{c.title}</div>
+                    <div className="mt-0.5 text-xs text-[var(--text-muted)] font-mono">
+                      {c.slug} · {c.price} {c.currency || 'ج.م'} · {c.duration}
+                    </div>
+                  </div>
+                  <div
+                    className="flex items-center gap-2 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`تعديل ${c.title}`}
+                      onClick={() => openEditCourseModal(c)}
+                      className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </button>
+                    {canDeleteCourses && (
+                      <button
+                        type="button"
+                        aria-label={`حذف ${c.title}`}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteTarget({
+                            kind: 'course',
+                            id: c.id,
+                            name: c.title,
+                            endpoint: `/api/admin/courses/${c.id}`,
+                          });
+                        }}
+                        className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingCourseId(c.id);
-                      setCourseForm({
-                        slug: c.slug,
-                        title: c.title,
-                        category: c.category,
-                        shortDesc: c.shortDesc,
-                        description: c.description,
-                        duration: c.duration,
-                        level: c.level,
-                        price: c.price,
-                        instructorName: c.instructorName,
-                        instructorTitle: c.instructorTitle,
-                        imageUrl: c.imageUrl,
-                      });
-                    }}
-                    className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(`/api/admin/courses/${c.id}`)}
-                    className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {/* EXISTING TAB 2: LESSONS */}
       {tab === 'lessons' && canAccessTab('lessons') && (
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <form
-            onSubmit={handleLessonSubmit}
-            className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
-          >
-            <h2 className="text-lg font-extrabold text-[var(--ink)]">
-              {editingLessonId ? 'تعديل الدرس' : 'إضافة درس جديد'}
-            </h2>
-            <select
-              value={lessonForm.courseId}
-              onChange={(e) =>
-                setLessonForm((p) => ({ ...p, courseId: Number(e.target.value) }))
-              }
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-[var(--ink)]">
+                الدروس التدريبية ({lessons.length})
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                اضغط على أي درس لتعديل بياناته ورابط الفيديو والترتيب.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openCreateLessonModal}
+              className="cursor-pointer inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-xs sm:text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
             >
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.title}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              required
-              value={lessonForm.title}
-              onChange={(e) =>
-                setLessonForm((p) => ({ ...p, title: e.target.value }))
-              }
-              placeholder="عنوان الدرس"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="number"
-                value={lessonForm.durationMinutes}
-                onChange={(e) =>
-                  setLessonForm((p) => ({
-                    ...p,
-                    durationMinutes: Number(e.target.value),
-                  }))
-                }
-                placeholder="المدة بالدقائق"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-              <input
-                type="number"
-                value={lessonForm.sortOrder}
-                onChange={(e) =>
-                  setLessonForm((p) => ({ ...p, sortOrder: Number(e.target.value) }))
-                }
-                placeholder="الترتيب"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            </div>
-            <input
-              type="url"
-              dir="ltr"
-              value={lessonForm.videoUrl}
-              onChange={(e) =>
-                setLessonForm((p) => ({ ...p, videoUrl: e.target.value }))
-              }
-              placeholder="رابط الفيديو MP4"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <textarea
-              rows={3}
-              value={lessonForm.description}
-              onChange={(e) =>
-                setLessonForm((p) => ({ ...p, description: e.target.value }))
-              }
-              placeholder="وصف الدرس"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <label className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
-              <input
-                type="checkbox"
-                checked={lessonForm.isFreePreview}
-                onChange={(e) =>
-                  setLessonForm((p) => ({ ...p, isFreePreview: e.target.checked }))
-                }
-                className="accent-[var(--brand)]"
-              />
-              <span>معاينة مجانية للزوار</span>
-            </label>
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
-              >
-                {editingLessonId ? 'حفظ التعديل' : 'إضافة الدرس'}
-              </button>
-              {editingLessonId && (
-                <button
-                  type="button"
-                  onClick={() => setEditingLessonId(null)}
-                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
-                >
-                  إلغاء
-                </button>
-              )}
-            </div>
-          </form>
-
-          <div className="lg:col-span-7 space-y-3 max-h-[600px] overflow-y-auto">
-            {lessons.map((l) => (
-              <div
-                key={l.id}
-                className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
-              >
-                <div className="min-w-0">
-                  <div className="font-bold text-[var(--ink)] truncate">{l.title}</div>
-                  <div className="text-xs text-[var(--text-muted)] font-mono">
-                    كورس #{l.courseId} · {l.durationMinutes} دقيقة
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingLessonId(l.id);
-                      setLessonForm({
-                        courseId: l.courseId,
-                        title: l.title,
-                        description: l.description,
-                        durationMinutes: l.durationMinutes,
-                        sortOrder: l.sortOrder,
-                        videoUrl: l.videoUrl,
-                        isFreePreview: l.isFreePreview,
-                      });
-                    }}
-                    className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(`/api/admin/lessons/${l.id}`)}
-                    className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              <Plus className="h-4 w-4" />
+              <span>إضافة درس</span>
+            </button>
           </div>
+
+          {lessons.length === 0 ? (
+            <div className="glass-card rounded-2xl p-10 text-center text-sm text-[var(--text-muted)]">
+              لا توجد دروس مضافة بعد.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {lessons.map((l) => {
+                const parentCourse = courses.find((c) => c.id === l.courseId);
+                return (
+                  <div
+                    key={l.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openEditLessonModal(l)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openEditLessonModal(l);
+                      }
+                    }}
+                    className="glass-card cursor-pointer rounded-2xl p-4 flex items-center justify-between gap-4 hover:border-[var(--brand)] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-[var(--ink)] truncate">{l.title}</div>
+                      <div className="mt-0.5 text-xs text-[var(--text-muted)]">
+                        {parentCourse?.title || `كورس #${l.courseId}`} · {l.durationMinutes}{' '}
+                        دقيقة · #{l.sortOrder}
+                      </div>
+                    </div>
+                    <div
+                      className="flex items-center gap-2 shrink-0"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        aria-label={`تعديل ${l.title}`}
+                        onClick={() => openEditLessonModal(l)}
+                        className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
+                      >
+                        <Edit3 className="h-4 w-4" />
+                      </button>
+                      {canDeleteLessons && (
+                        <button
+                          type="button"
+                          aria-label={`حذف ${l.title}`}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setDeleteTarget({
+                              kind: 'lesson',
+                              id: l.id,
+                              name: l.title,
+                              endpoint: `/api/admin/lessons/${l.id}`,
+                            });
+                          }}
+                          className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
       {/* EXISTING TAB 3: BRANDS */}
       {tab === 'brands' && canAccessTab('brands') && (
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <form
-            onSubmit={handleBrandSubmit}
-            className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
-          >
-            <h2 className="text-lg font-extrabold text-[var(--ink)]">
-              {editingBrandId ? 'تعديل الماركة' : 'إضافة ماركة جديدة'}
-            </h2>
-            {!editingBrandId && (
-              <input
-                type="text"
-                required
-                dir="ltr"
-                value={brandForm.slug}
-                onChange={(e) =>
-                  setBrandForm((p) => ({ ...p, slug: e.target.value }))
-                }
-                placeholder="Slug (e.g. oneplus)"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-            )}
-            <input
-              type="text"
-              required
-              dir="ltr"
-              value={brandForm.name}
-              onChange={(e) =>
-                setBrandForm((p) => ({ ...p, name: e.target.value }))
-              }
-              placeholder="Brand Name (English)"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <input
-              type="text"
-              required
-              value={brandForm.nameAr}
-              onChange={(e) =>
-                setBrandForm((p) => ({ ...p, nameAr: e.target.value }))
-              }
-              placeholder="اسم الماركة بالعربية"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <textarea
-              rows={2}
-              value={brandForm.tagline}
-              onChange={(e) =>
-                setBrandForm((p) => ({ ...p, tagline: e.target.value }))
-              }
-              placeholder="وصف خدمات الماركة"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <input
-              type="text"
-              dir="ltr"
-              value={brandForm.accentColor}
-              onChange={(e) =>
-                setBrandForm((p) => ({ ...p, accentColor: e.target.value }))
-              }
-              placeholder="#2F6BFF"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
-              >
-                {editingBrandId ? 'حفظ التعديل' : 'إضافة الماركة'}
-              </button>
-              {editingBrandId && (
-                <button
-                  type="button"
-                  onClick={() => setEditingBrandId(null)}
-                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
-                >
-                  إلغاء
-                </button>
-              )}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-[var(--ink)]">
+                الماركات المدعومة ({brands.length})
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                اضغط على أي ماركة لفتح نافذة التحرير السريع.
+              </p>
             </div>
-          </form>
-
-          <div className="lg:col-span-7 space-y-3">
-            {brands.map((b) => (
-              <div
-                key={b.id}
-                className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
-              >
-                <div className="min-w-0">
-                  <div className="font-bold text-[var(--ink)]">
-                    {b.name} — {b.nameAr}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)] truncate">{b.tagline}</div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingBrandId(b.id);
-                      setBrandForm({
-                        slug: b.slug,
-                        name: b.name,
-                        nameAr: b.nameAr,
-                        tagline: b.tagline,
-                        accentColor: b.accentColor,
-                      });
-                    }}
-                    className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(`/api/admin/brands/${b.id}`)}
-                    className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+            <button
+              type="button"
+              onClick={openCreateBrandModal}
+              className="cursor-pointer inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-xs sm:text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              <span>إضافة ماركة</span>
+            </button>
           </div>
+
+          {brands.length === 0 ? (
+            <div className="glass-card rounded-2xl p-10 text-center text-sm text-[var(--text-muted)]">
+              لا توجد ماركات مضافة بعد.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {brands.map((b) => (
+                <div
+                  key={b.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openEditBrandModal(b)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openEditBrandModal(b);
+                    }
+                  }}
+                  className="glass-card cursor-pointer rounded-2xl p-4 flex items-center justify-between gap-4 hover:border-[var(--brand)] transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-[var(--ink)]">
+                      {b.name} — {b.nameAr}
+                    </div>
+                    <div className="mt-0.5 text-xs text-[var(--text-muted)] truncate">
+                      {b.tagline || b.slug}
+                    </div>
+                  </div>
+                  <div
+                    className="flex items-center gap-2 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`تعديل ${b.name}`}
+                      onClick={() => openEditBrandModal(b)}
+                      className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </button>
+                    {canDeleteBrands && (
+                      <button
+                        type="button"
+                        aria-label={`حذف ${b.name}`}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteTarget({
+                            kind: 'brand',
+                            id: b.id,
+                            name: `${b.name} (${b.nameAr})`,
+                            endpoint: `/api/admin/brands/${b.id}`,
+                          });
+                        }}
+                        className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {/* EXISTING TAB 4: CATALOG SERVERS */}
       {tab === 'servers' && canAccessTab('servers') && (
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <form
-            onSubmit={handleServerSubmit}
-            className="lg:col-span-5 glass-card rounded-2xl p-6 space-y-4 h-fit"
-          >
-            <h2 className="text-lg font-extrabold text-[var(--ink)]">
-              {editingServerId ? 'تعديل خدمة السيرفر' : 'إضافة خدمة سيرفر جديدة'}
-            </h2>
-            <select
-              value={serverForm.brandId}
-              onChange={(e) =>
-                setServerForm((p) => ({ ...p, brandId: Number(e.target.value) }))
-              }
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
-            >
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} ({b.nameAr})
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              required
-              value={serverForm.name}
-              onChange={(e) =>
-                setServerForm((p) => ({ ...p, name: e.target.value }))
-              }
-              placeholder="اسم الخدمة"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <select
-              value={serverForm.serviceType}
-              onChange={(e) =>
-                setServerForm((p) => ({ ...p, serviceType: e.target.value }))
-              }
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
-            >
-              <option value="FRP">FRP</option>
-              <option value="IMEI">IMEI</option>
-              <option value="Auth">Auth</option>
-              <option value="iCloud">iCloud</option>
-              <option value="Subscription">Subscription</option>
-            </select>
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="text"
-                required
-                value={serverForm.priceLabel}
-                onChange={(e) =>
-                  setServerForm((p) => ({ ...p, priceLabel: e.target.value }))
-                }
-                placeholder="السعر (مثال: 350 ج.م)"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
-              <input
-                type="text"
-                value={serverForm.deliveryTime}
-                onChange={(e) =>
-                  setServerForm((p) => ({ ...p, deliveryTime: e.target.value }))
-                }
-                placeholder="زمن التنفيذ"
-                className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-              />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-extrabold text-[var(--ink)]">
+                خدمات وسيرفرات الكتالوج ({servers.length})
+              </h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                اضغط على أي خدمة سيرفر لتعديلها فوراً.
+              </p>
             </div>
-            <textarea
-              rows={3}
-              value={serverForm.description}
-              onChange={(e) =>
-                setServerForm((p) => ({ ...p, description: e.target.value }))
-              }
-              placeholder="وصف الخدمة"
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
-            />
-            <label className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
-              <input
-                type="checkbox"
-                checked={serverForm.isPopular}
-                onChange={(e) =>
-                  setServerForm((p) => ({ ...p, isPopular: e.target.checked }))
-                }
-                className="accent-[var(--brand)]"
-              />
-              <span>الأكثر طلباً</span>
-            </label>
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                className="cursor-pointer flex-1 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
-              >
-                {editingServerId ? 'حفظ التعديل' : 'إضافة الخدمة'}
-              </button>
-              {editingServerId && (
-                <button
-                  type="button"
-                  onClick={() => setEditingServerId(null)}
-                  className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm font-bold text-[var(--text-muted)] hover:text-[var(--ink)]"
-                >
-                  إلغاء
-                </button>
-              )}
-            </div>
-          </form>
-
-          <div className="lg:col-span-7 space-y-3 max-h-[600px] overflow-y-auto">
-            {servers.map((s) => (
-              <div
-                key={s.id}
-                className="glass-card rounded-2xl p-4 flex items-center justify-between gap-4"
-              >
-                <div className="min-w-0">
-                  <div className="font-bold text-[var(--ink)] truncate" dir="auto">
-                    {s.name}
-                  </div>
-                  <div className="text-xs text-[var(--text-muted)]">
-                    {s.brandName} · {s.serviceType} · {s.priceLabel}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingServerId(s.id);
-                      setServerForm({
-                        brandId: s.brandId,
-                        name: s.name,
-                        description: s.description,
-                        serviceType: s.serviceType,
-                        priceLabel: s.priceLabel,
-                        deliveryTime: s.deliveryTime,
-                        isPopular: s.isPopular,
-                      });
-                    }}
-                    className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(`/api/admin/servers/${s.id}`)}
-                    className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+            <button
+              type="button"
+              onClick={openCreateServerModal}
+              className="cursor-pointer inline-flex items-center gap-2 rounded-xl bg-[var(--brand)] px-4 py-2.5 text-xs sm:text-sm font-bold text-[var(--on-dark)] dark:text-[#07100E] hover:bg-[var(--brand-hover)] transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              <span>إضافة خدمة سيرفر</span>
+            </button>
           </div>
+
+          {servers.length === 0 ? (
+            <div className="glass-card rounded-2xl p-10 text-center text-sm text-[var(--text-muted)]">
+              لا توجد خدمات سيرفر مضافة بعد.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {servers.map((s) => (
+                <div
+                  key={s.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openEditServerModal(s)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openEditServerModal(s);
+                    }
+                  }}
+                  className="glass-card cursor-pointer rounded-2xl p-4 flex items-center justify-between gap-4 hover:border-[var(--brand)] transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-[var(--ink)] truncate" dir="auto">
+                      {s.name}
+                    </div>
+                    <div className="mt-0.5 text-xs text-[var(--text-muted)]">
+                      {s.brandName || `ماركة #${s.brandId}`} · {s.serviceType} ·{' '}
+                      {s.priceLabel}
+                    </div>
+                  </div>
+                  <div
+                    className="flex items-center gap-2 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      aria-label={`تعديل ${s.name}`}
+                      onClick={() => openEditServerModal(s)}
+                      className="cursor-pointer rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2 text-[var(--link-and-active)] hover:bg-[var(--surface-muted)]"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </button>
+                    {canDeleteServers && (
+                      <button
+                        type="button"
+                        aria-label={`حذف ${s.name}`}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleteTarget({
+                            kind: 'server',
+                            id: s.id,
+                            name: s.name,
+                            endpoint: `/api/admin/servers/${s.id}`,
+                          });
+                        }}
+                        className="cursor-pointer rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-2 text-[var(--danger)] hover:opacity-85"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -2148,6 +2333,948 @@ export function AdminPage({
           )}
         </div>
       )}
+
+      {/* SHARED EDIT MODAL: STORE SERVICE */}
+      <SharedEditModal
+        open={storeServiceModalOpen}
+        title={editingStoreServiceId ? 'تعديل خدمة متجر' : 'إضافة خدمة متجر جديدة'}
+        subtitle="عدّل بيانات الخدمة وسعرها وسيتم حفظ التغيير وتحديث القائمة محلياً فوراً."
+        onClose={() => {
+          if (!storeServiceSaving) {
+            setStoreServiceModalOpen(false);
+            setEditingStoreServiceId(null);
+          }
+        }}
+        onSubmit={handleStoreServiceSubmit}
+        submitLabel={editingStoreServiceId ? 'حفظ التعديل' : 'إضافة الخدمة'}
+        isValid={isStoreServiceValid}
+        saving={storeServiceSaving}
+        error={storeServiceModalError}
+      >
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">القسم</label>
+          <select
+            value={storeServiceForm.categoryId}
+            onChange={(e) =>
+              setStoreServiceForm((p) => ({
+                ...p,
+                categoryId: Number(e.target.value),
+              }))
+            }
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          >
+            <option value={0}>اختر القسم...</option>
+            {storeCategories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          {storeServiceFieldErrors.categoryId && (
+            <p className="text-xs font-bold text-[var(--danger)]">
+              {storeServiceFieldErrors.categoryId}
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              الماركة / الأداة
+            </label>
+            <input
+              type="text"
+              value={storeServiceForm.brandName}
+              onChange={(e) =>
+                setStoreServiceForm((p) => ({ ...p, brandName: e.target.value }))
+              }
+              placeholder="Samsung"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {storeServiceFieldErrors.brandName && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {storeServiceFieldErrors.brandName}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              نوع الخدمة
+            </label>
+            <input
+              type="text"
+              value={storeServiceForm.serviceType}
+              onChange={(e) =>
+                setStoreServiceForm((p) => ({ ...p, serviceType: e.target.value }))
+              }
+              placeholder="تخطي حساب جوجل"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {storeServiceFieldErrors.serviceType && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {storeServiceFieldErrors.serviceType}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">اسم الخدمة</label>
+          <input
+            type="text"
+            value={storeServiceForm.name}
+            onChange={(e) =>
+              setStoreServiceForm((p) => ({ ...p, name: e.target.value }))
+            }
+            placeholder="اسم الخدمة"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
+          />
+          {storeServiceFieldErrors.name && (
+            <p className="text-xs font-bold text-[var(--danger)]">
+              {storeServiceFieldErrors.name}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">وصف مختصر</label>
+          <textarea
+            rows={2}
+            value={storeServiceForm.shortDesc}
+            onChange={(e) =>
+              setStoreServiceForm((p) => ({ ...p, shortDesc: e.target.value }))
+            }
+            placeholder="وصف مختصر"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              السعر (ج.م)
+            </label>
+            <input
+              type="number"
+              value={storeServiceForm.priceEgp}
+              onChange={(e) =>
+                setStoreServiceForm((p) => ({
+                  ...p,
+                  priceEgp: Number(e.target.value),
+                  priceUsd: Number.isFinite(Number(e.target.value))
+                    ? (Number(e.target.value) / 50).toFixed(2)
+                    : p.priceUsd,
+                }))
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {storeServiceFieldErrors.priceEgp && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {storeServiceFieldErrors.priceEgp}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              السعر (USD)
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={storeServiceForm.priceUsd}
+              onChange={(e) =>
+                setStoreServiceForm((p) => ({ ...p, priceUsd: e.target.value }))
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {storeServiceFieldErrors.priceUsd && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {storeServiceFieldErrors.priceUsd}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">الحالة</label>
+            <select
+              value={storeServiceForm.status}
+              onChange={(e) =>
+                setStoreServiceForm((p) => ({ ...p, status: e.target.value }))
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            >
+              <option value="available">متاح</option>
+              <option value="coming_soon">قريبًا</option>
+              <option value="unavailable">غير متاح</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">
+            زمن التنفيذ
+          </label>
+          <input
+            type="text"
+            value={storeServiceForm.deliveryTime}
+            onChange={(e) =>
+              setStoreServiceForm((p) => ({ ...p, deliveryTime: e.target.value }))
+            }
+            placeholder="مثال: فوري · 10 دقائق"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
+          />
+        </div>
+
+        <label className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
+          <input
+            type="checkbox"
+            checked={storeServiceForm.isPopular}
+            onChange={(e) =>
+              setStoreServiceForm((p) => ({ ...p, isPopular: e.target.checked }))
+            }
+            className="accent-[var(--brand)]"
+          />
+          <span>خدمة مميزة / الأكثر طلباً</span>
+        </label>
+      </SharedEditModal>
+
+      {/* SHARED EDIT MODAL: STORE CATEGORY */}
+      <SharedEditModal
+        open={categoryModalOpen}
+        title={editingCategoryId ? 'تعديل قسم خدمة' : 'إضافة قسم خدمة جديد'}
+        onClose={() => {
+          if (!categorySaving) {
+            setCategoryModalOpen(false);
+            setEditingCategoryId(null);
+          }
+        }}
+        onSubmit={handleCategorySubmit}
+        submitLabel={editingCategoryId ? 'حفظ التعديل' : 'إضافة القسم'}
+        isValid={isCategoryValid}
+        saving={categorySaving}
+        error={categoryModalError}
+      >
+        {!editingCategoryId && (
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              الرابط (Slug)
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={categoryForm.slug}
+              onChange={(e) =>
+                setCategoryForm((p) => ({ ...p, slug: e.target.value }))
+              }
+              placeholder="cloud-backup"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {categoryFieldErrors.slug && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {categoryFieldErrors.slug}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">اسم القسم</label>
+          <input
+            type="text"
+            value={categoryForm.name}
+            onChange={(e) =>
+              setCategoryForm((p) => ({ ...p, name: e.target.value }))
+            }
+            placeholder="اسم القسم"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+          {categoryFieldErrors.name && (
+            <p className="text-xs font-bold text-[var(--danger)]">
+              {categoryFieldErrors.name}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">وصف القسم</label>
+          <textarea
+            rows={3}
+            value={categoryForm.description}
+            onChange={(e) =>
+              setCategoryForm((p) => ({ ...p, description: e.target.value }))
+            }
+            placeholder="وصف القسم"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">الأيقونة</label>
+            <select
+              value={categoryForm.iconName}
+              onChange={(e) =>
+                setCategoryForm((p) => ({ ...p, iconName: e.target.value }))
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            >
+              <option value="ShieldOff">ShieldOff</option>
+              <option value="Cloud">Cloud</option>
+              <option value="KeyRound">KeyRound</option>
+              <option value="Terminal">Terminal</option>
+              <option value="Cpu">Cpu</option>
+              <option value="Gamepad2">Gamepad2</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              لون التمييز (Hex)
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={categoryForm.accentColor}
+              onChange={(e) =>
+                setCategoryForm((p) => ({ ...p, accentColor: e.target.value }))
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {categoryFieldErrors.accentColor && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {categoryFieldErrors.accentColor}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <label className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
+          <input
+            type="checkbox"
+            checked={categoryForm.isActive}
+            onChange={(e) =>
+              setCategoryForm((p) => ({ ...p, isActive: e.target.checked }))
+            }
+            className="accent-[var(--brand)]"
+          />
+          <span>القسم نشط ومفعل في المتجر</span>
+        </label>
+      </SharedEditModal>
+
+      {/* SHARED EDIT MODAL: COURSE */}
+      <SharedEditModal
+        open={courseModalOpen}
+        title={editingCourseId ? 'تعديل الكورس' : 'إضافة كورس جديد'}
+        onClose={() => {
+          if (!courseSaving) {
+            setCourseModalOpen(false);
+            setEditingCourseId(null);
+          }
+        }}
+        onSubmit={handleCourseSubmit}
+        submitLabel={editingCourseId ? 'حفظ التعديل' : 'إضافة الكورس'}
+        isValid={isCourseValid}
+        saving={courseSaving}
+        error={courseModalError}
+      >
+        {!editingCourseId && (
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              الرابط (Slug)
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={courseForm.slug}
+              onChange={(e) => setCourseForm((p) => ({ ...p, slug: e.target.value }))}
+              placeholder="advanced-bga"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {courseFieldErrors.slug && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {courseFieldErrors.slug}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">
+            عنوان الكورس
+          </label>
+          <input
+            type="text"
+            value={courseForm.title}
+            onChange={(e) => setCourseForm((p) => ({ ...p, title: e.target.value }))}
+            placeholder="عنوان الكورس"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+          {courseFieldErrors.title && (
+            <p className="text-xs font-bold text-[var(--danger)]">
+              {courseFieldErrors.title}
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">التصنيف</label>
+            <select
+              value={courseForm.category}
+              onChange={(e) =>
+                setCourseForm((p) => ({ ...p, category: e.target.value }))
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            >
+              <option value="software_online">سوفت وير أونلاين</option>
+              <option value="software_offline">سوفت وير أوفلاين</option>
+              <option value="hardware">هارد وير الموبايل</option>
+              <option value="servers">سيرفرات الهواتف</option>
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">المستوى</label>
+            <input
+              type="text"
+              value={courseForm.level}
+              onChange={(e) => setCourseForm((p) => ({ ...p, level: e.target.value }))}
+              placeholder="متوسط"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">المدة</label>
+            <input
+              type="text"
+              value={courseForm.duration}
+              onChange={(e) =>
+                setCourseForm((p) => ({ ...p, duration: e.target.value }))
+              }
+              placeholder="30 ساعة"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {courseFieldErrors.duration && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {courseFieldErrors.duration}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              السعر (ج.م)
+            </label>
+            <input
+              type="number"
+              value={courseForm.price}
+              onChange={(e) =>
+                setCourseForm((p) => ({ ...p, price: Number(e.target.value) }))
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {courseFieldErrors.price && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {courseFieldErrors.price}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              اسم المحاضر
+            </label>
+            <input
+              type="text"
+              value={courseForm.instructorName}
+              onChange={(e) =>
+                setCourseForm((p) => ({ ...p, instructorName: e.target.value }))
+              }
+              placeholder="اسم المحاضر"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              المسمى الوظيفي للمحاضر
+            </label>
+            <input
+              type="text"
+              value={courseForm.instructorTitle}
+              onChange={(e) =>
+                setCourseForm((p) => ({ ...p, instructorTitle: e.target.value }))
+              }
+              placeholder="مدرب معتمد"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">
+            رابط صورة الكورس
+          </label>
+          <input
+            type="text"
+            dir="ltr"
+            value={courseForm.imageUrl}
+            onChange={(e) =>
+              setCourseForm((p) => ({ ...p, imageUrl: e.target.value }))
+            }
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+          {courseFieldErrors.imageUrl && (
+            <p className="text-xs font-bold text-[var(--danger)]">
+              {courseFieldErrors.imageUrl}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">وصف مختصر</label>
+          <textarea
+            rows={2}
+            value={courseForm.shortDesc}
+            onChange={(e) =>
+              setCourseForm((p) => ({ ...p, shortDesc: e.target.value }))
+            }
+            placeholder="وصف مختصر"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">
+            الوصف التفصيلي
+          </label>
+          <textarea
+            rows={3}
+            value={courseForm.description}
+            onChange={(e) =>
+              setCourseForm((p) => ({ ...p, description: e.target.value }))
+            }
+            placeholder="الوصف التفصيلي"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+        </div>
+      </SharedEditModal>
+
+      {/* SHARED EDIT MODAL: LESSON */}
+      <SharedEditModal
+        open={lessonModalOpen}
+        title={editingLessonId ? 'تعديل الدرس' : 'إضافة درس جديد'}
+        onClose={() => {
+          if (!lessonSaving) {
+            setLessonModalOpen(false);
+            setEditingLessonId(null);
+          }
+        }}
+        onSubmit={handleLessonSubmit}
+        submitLabel={editingLessonId ? 'حفظ التعديل' : 'إضافة الدرس'}
+        isValid={isLessonValid}
+        saving={lessonSaving}
+        error={lessonModalError}
+      >
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">الكورس</label>
+          <select
+            value={lessonForm.courseId}
+            onChange={(e) =>
+              setLessonForm((p) => ({ ...p, courseId: Number(e.target.value) }))
+            }
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          >
+            <option value={0}>اختر الكورس...</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </select>
+          {lessonFieldErrors.courseId && (
+            <p className="text-xs font-bold text-[var(--danger)]">
+              {lessonFieldErrors.courseId}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">
+            عنوان الدرس
+          </label>
+          <input
+            type="text"
+            value={lessonForm.title}
+            onChange={(e) => setLessonForm((p) => ({ ...p, title: e.target.value }))}
+            placeholder="عنوان الدرس"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+          {lessonFieldErrors.title && (
+            <p className="text-xs font-bold text-[var(--danger)]">
+              {lessonFieldErrors.title}
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              المدة بالدقائق
+            </label>
+            <input
+              type="number"
+              value={lessonForm.durationMinutes}
+              onChange={(e) =>
+                setLessonForm((p) => ({
+                  ...p,
+                  durationMinutes: Number(e.target.value),
+                }))
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {lessonFieldErrors.durationMinutes && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {lessonFieldErrors.durationMinutes}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">الترتيب</label>
+            <input
+              type="number"
+              value={lessonForm.sortOrder}
+              onChange={(e) =>
+                setLessonForm((p) => ({ ...p, sortOrder: Number(e.target.value) }))
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {lessonFieldErrors.sortOrder && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {lessonFieldErrors.sortOrder}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">
+            رابط الفيديو (MP4 / URL)
+          </label>
+          <input
+            type="url"
+            dir="ltr"
+            value={lessonForm.videoUrl}
+            onChange={(e) =>
+              setLessonForm((p) => ({ ...p, videoUrl: e.target.value }))
+            }
+            placeholder="https://..."
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+          {lessonFieldErrors.videoUrl && (
+            <p className="text-xs font-bold text-[var(--danger)]">
+              {lessonFieldErrors.videoUrl}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">وصف الدرس</label>
+          <textarea
+            rows={3}
+            value={lessonForm.description}
+            onChange={(e) =>
+              setLessonForm((p) => ({ ...p, description: e.target.value }))
+            }
+            placeholder="وصف الدرس"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+        </div>
+
+        <label className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
+          <input
+            type="checkbox"
+            checked={lessonForm.isFreePreview}
+            onChange={(e) =>
+              setLessonForm((p) => ({ ...p, isFreePreview: e.target.checked }))
+            }
+            className="accent-[var(--brand)]"
+          />
+          <span>معاينة مجانية للزوار</span>
+        </label>
+      </SharedEditModal>
+
+      {/* SHARED EDIT MODAL: BRAND */}
+      <SharedEditModal
+        open={brandModalOpen}
+        title={editingBrandId ? 'تعديل الماركة' : 'إضافة ماركة جديدة'}
+        onClose={() => {
+          if (!brandSaving) {
+            setBrandModalOpen(false);
+            setEditingBrandId(null);
+          }
+        }}
+        onSubmit={handleBrandSubmit}
+        submitLabel={editingBrandId ? 'حفظ التعديل' : 'إضافة الماركة'}
+        isValid={isBrandValid}
+        saving={brandSaving}
+        error={brandModalError}
+      >
+        {!editingBrandId && (
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              الرابط (Slug)
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={brandForm.slug}
+              onChange={(e) => setBrandForm((p) => ({ ...p, slug: e.target.value }))}
+              placeholder="oneplus"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {brandFieldErrors.slug && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {brandFieldErrors.slug}
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              الاسم بالإنجليزية
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={brandForm.name}
+              onChange={(e) => setBrandForm((p) => ({ ...p, name: e.target.value }))}
+              placeholder="Samsung"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {brandFieldErrors.name && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {brandFieldErrors.name}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              الاسم بالعربية
+            </label>
+            <input
+              type="text"
+              value={brandForm.nameAr}
+              onChange={(e) =>
+                setBrandForm((p) => ({ ...p, nameAr: e.target.value }))
+              }
+              placeholder="سامسونج"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {brandFieldErrors.nameAr && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {brandFieldErrors.nameAr}
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">
+            وصف خدمات الماركة
+          </label>
+          <textarea
+            rows={2}
+            value={brandForm.tagline}
+            onChange={(e) =>
+              setBrandForm((p) => ({ ...p, tagline: e.target.value }))
+            }
+            placeholder="وصف خدمات الماركة"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">
+            لون التمييز (Hex)
+          </label>
+          <input
+            type="text"
+            dir="ltr"
+            value={brandForm.accentColor}
+            onChange={(e) =>
+              setBrandForm((p) => ({ ...p, accentColor: e.target.value }))
+            }
+            placeholder="#2F6BFF"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm font-mono text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+          {brandFieldErrors.accentColor && (
+            <p className="text-xs font-bold text-[var(--danger)]">
+              {brandFieldErrors.accentColor}
+            </p>
+          )}
+        </div>
+      </SharedEditModal>
+
+      {/* SHARED EDIT MODAL: CATALOG SERVER SERVICE */}
+      <SharedEditModal
+        open={serverModalOpen}
+        title={editingServerId ? 'تعديل خدمة السيرفر' : 'إضافة خدمة سيرفر جديدة'}
+        onClose={() => {
+          if (!serverSaving) {
+            setServerModalOpen(false);
+            setEditingServerId(null);
+          }
+        }}
+        onSubmit={handleServerSubmit}
+        submitLabel={editingServerId ? 'حفظ التعديل' : 'إضافة الخدمة'}
+        isValid={isServerValid}
+        saving={serverSaving}
+        error={serverModalError}
+      >
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">الماركة</label>
+          <select
+            value={serverForm.brandId}
+            onChange={(e) =>
+              setServerForm((p) => ({ ...p, brandId: Number(e.target.value) }))
+            }
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          >
+            <option value={0}>اختر الماركة...</option>
+            {brands.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name} ({b.nameAr})
+              </option>
+            ))}
+          </select>
+          {serverFieldErrors.brandId && (
+            <p className="text-xs font-bold text-[var(--danger)]">
+              {serverFieldErrors.brandId}
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              اسم الخدمة
+            </label>
+            <input
+              type="text"
+              value={serverForm.name}
+              onChange={(e) =>
+                setServerForm((p) => ({ ...p, name: e.target.value }))
+              }
+              placeholder="اسم الخدمة"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {serverFieldErrors.name && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {serverFieldErrors.name}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              نوع الخدمة
+            </label>
+            <select
+              value={serverForm.serviceType}
+              onChange={(e) =>
+                setServerForm((p) => ({ ...p, serviceType: e.target.value }))
+              }
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            >
+              <option value="FRP">FRP</option>
+              <option value="IMEI">IMEI</option>
+              <option value="Auth">Auth</option>
+              <option value="iCloud">iCloud</option>
+              <option value="Subscription">Subscription</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              السعر الظاهر
+            </label>
+            <input
+              type="text"
+              value={serverForm.priceLabel}
+              onChange={(e) =>
+                setServerForm((p) => ({ ...p, priceLabel: e.target.value }))
+              }
+              placeholder="350 ج.م"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+            {serverFieldErrors.priceLabel && (
+              <p className="text-xs font-bold text-[var(--danger)]">
+                {serverFieldErrors.priceLabel}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1">
+            <label className="block text-xs font-bold text-[var(--ink)]">
+              زمن التنفيذ
+            </label>
+            <input
+              type="text"
+              value={serverForm.deliveryTime}
+              onChange={(e) =>
+                setServerForm((p) => ({ ...p, deliveryTime: e.target.value }))
+              }
+              placeholder="فوري · 10 دقائق"
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-bold text-[var(--ink)]">
+            وصف الخدمة
+          </label>
+          <textarea
+            rows={3}
+            value={serverForm.description}
+            onChange={(e) =>
+              setServerForm((p) => ({ ...p, description: e.target.value }))
+            }
+            placeholder="وصف الخدمة"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
+          />
+        </div>
+
+        <label className="flex items-center gap-2 text-sm text-[var(--text-muted)]">
+          <input
+            type="checkbox"
+            checked={serverForm.isPopular}
+            onChange={(e) =>
+              setServerForm((p) => ({ ...p, isPopular: e.target.checked }))
+            }
+            className="accent-[var(--brand)]"
+          />
+          <span>الأكثر طلباً</span>
+        </label>
+      </SharedEditModal>
+
+      {/* SHARED DELETE CONFIRMATION MODAL */}
+      <SharedDeleteModal
+        open={Boolean(deleteTarget)}
+        itemName={deleteTarget?.name || ''}
+        deleting={deleteLoading}
+        error={deleteError}
+        onCancel={() => {
+          if (!deleteLoading) {
+            setDeleteTarget(null);
+            setDeleteError(null);
+          }
+        }}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }
