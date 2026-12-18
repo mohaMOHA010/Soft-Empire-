@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, ExternalLink, Film } from 'lucide-react';
 import { resolveApiUrl } from '../lib/api';
 import { applySeoMetadata } from '../lib/seo';
+import {
+  getVideoOpenLabel,
+  getVideoPlatformLabel,
+  isSafeHttpUrl,
+} from '../lib/youtube';
+import { VideoSourcePlayer } from '../components/video/VideoSourcePlayer';
 import type { SiteVideoItem } from '../types';
 
 export function SiteVideoDetailPage({
@@ -144,7 +150,9 @@ export function SiteVideoDetailPage({
       <header className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-7 shadow-[var(--shadow)]">
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--text-muted)]">
           <span className="text-[var(--link-and-active)]">
-            {item.isShort ? 'YouTube Short' : 'فيديو خاص بالموقع'}
+            {item.source === 'youtube' && item.isShort
+              ? 'YouTube Short'
+              : getVideoPlatformLabel(item.source)}
           </span>
           {item.updatedAt && (
             <>
@@ -174,51 +182,36 @@ export function SiteVideoDetailPage({
       </header>
 
       {/* Video Player */}
-      {item.youtubeId && (
+      {(item.youtubeId || item.source === 'tiktok' || item.source === 'facebook' || item.videoUrl) && (
         <section
           aria-label="مشغل الفيديو"
           className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)]"
         >
-          {item.isShort ? (
-            <div className="flex justify-center bg-black p-3 sm:p-5">
-              <div className="aspect-[9/16] h-[70vh] max-h-[760px] w-auto max-w-full overflow-hidden rounded-xl bg-black">
-                <iframe
-                  src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
-                    item.youtubeId
-                  )}?rel=0&modestbranding=1`}
-                  title={item.title}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  className="h-full w-full border-0"
-                />
-              </div>
-            </div>
-          ) : (
-            <div className="aspect-video w-full overflow-hidden bg-black">
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
-                  item.youtubeId
-                )}?rel=0&modestbranding=1`}
-                title={item.title}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="h-full w-full border-0"
-              />
-            </div>
-          )}
+          <div className="p-2 sm:p-3 bg-[var(--bg)]">
+            <VideoSourcePlayer
+              source={item.source}
+              sourceId={item.sourceId}
+              sourceUrl={item.sourceUrl}
+              youtubeId={item.youtubeId}
+              videoUrl={item.videoUrl}
+              thumbnailUrl={item.thumbnailUrl}
+              title={item.title}
+              isShort={item.isShort}
+            />
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--divider)] bg-[var(--surface)] px-4 py-3 text-xs">
             <span className="text-[var(--text-muted)]">
               متوافق مع التشغيل على الموبايل والكمبيوتر
             </span>
-            {item.videoUrl && (
+            {(isSafeHttpUrl(item.sourceUrl) || isSafeHttpUrl(item.videoUrl)) && (
               <a
-                href={item.videoUrl}
+                href={isSafeHttpUrl(item.sourceUrl) ? item.sourceUrl : item.videoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold text-[var(--link-and-active)] hover:text-[var(--brand-hover)]"
               >
-                <span>فتح على يوتيوب</span>
+                <span>{getVideoOpenLabel(item.source)}</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             )}

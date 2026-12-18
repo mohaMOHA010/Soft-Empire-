@@ -9,8 +9,17 @@ import {
   requirePermission,
   verifySameOrigin,
 } from './authD1';
-import { resolveYouTubeTitle } from './vulnerabilitiesD1';
-import { buildYouTubeThumbnailUrl, parseYouTubeUrl } from '../lib/youtube';
+import {
+  type VideoSource,
+  UNSUPPORTED_VIDEO_URL_ERROR,
+  buildYouTubeThumbnailUrl,
+  isSafeHttpUrl,
+  parseVideoUrl,
+} from '../lib/youtube';
+import {
+  fetchPlatformMetadata,
+  resolveVideoSourceOnServer,
+} from './videoMetadataD1';
 import {
   ensureVideoTableSchema,
   resetVideoTableSchemaCache,
@@ -27,6 +36,9 @@ export interface IspVideoRow {
   video_url: string | null;
   youtube_url?: string | null;
   youtube_id: string | null;
+  source?: string | null;
+  source_id?: string | null;
+  source_url?: string | null;
   thumbnail_url: string | null;
   is_short: number | null;
   status: string | null;
@@ -43,6 +55,9 @@ export interface IspVideoDto {
   description: string;
   videoUrl: string;
   youtubeId: string;
+  source: VideoSource;
+  sourceId: string;
+  sourceUrl: string;
   thumbnailUrl: string;
   isShort: boolean;
   status: IspVideoStatus;
@@ -86,30 +101,51 @@ function normalizeStatus(raw: unknown): IspVideoStatus {
     : 'draft';
 }
 
-function isSafeHttpUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
+function normalizeSource(raw: unknown): VideoSource {
+  const s = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (s === 'tiktok' || s === 'facebook' || s === 'youtube') {
+    return s;
   }
+  return 'youtube';
 }
 
 function mapRowToDto(row: IspVideoRow): IspVideoDto {
-  const rawVideoUrl = (row.video_url || row.youtube_url || '').trim();
-  const parsedFromUrl = rawVideoUrl ? parseYouTubeUrl(rawVideoUrl) : null;
+  const rawVideoUrl = (row.source_url || row.video_url || row.youtube_url || '').trim();
+  const parsedFromUrl = rawVideoUrl ? parseVideoUrl(rawVideoUrl) : null;
+
+  let source = normalizeSource(row.source);
+  if (!row.source && parsedFromUrl?.valid && parsedFromUrl.source) {
+    source = parsedFromUrl.source;
+  }
+
+  const rawSourceId = (row.source_id || '').trim();
+  const rawYoutubeId = (row.youtube_id || '').trim();
+  const sourceId =
+    rawSourceId ||
+    (source === 'youtube' ? rawYoutubeId : '') ||
+    (parsedFromUrl?.source === source ? parsedFromUrl.sourceId || '' : '');
+
   const youtubeId =
-    (row.youtube_id || '').trim() || parsedFromUrl?.youtubeId || '';
+    source === 'youtube'
+      ? rawYoutubeId ||
+        sourceId ||
+        (parsedFromUrl?.source === 'youtube' ? parsedFromUrl.youtubeId || '' : '')
+      : '';
+
   const isShort =
-    row.is_short !== null && row.is_short !== undefined
-      ? Boolean(Number(row.is_short))
-      : Boolean(parsedFromUrl?.isShort);
+    source === 'youtube'
+      ? row.is_short !== null && row.is_short !== undefined
+        ? Boolean(Number(row.is_short))
+        : Boolean(parsedFromUrl?.isShort)
+      : false;
+
   const rawThumb = (row.thumbnail_url || '').trim();
   const thumbnailUrl =
     rawThumb || (youtubeId ? buildYouTubeThumbnailUrl(youtubeId) : '');
+
   const canonicalVideoUrl =
     rawVideoUrl ||
-    (youtubeId
+    (source === 'youtube' && youtubeId
       ? isShort
         ? `https://www.youtube.com/shorts/${encodeURIComponent(youtubeId)}`
         : `https://www.youtube.com/watch?v=${encodeURIComponent(youtubeId)}`
@@ -123,6 +159,9 @@ function mapRowToDto(row: IspVideoRow): IspVideoDto {
     description: (row.description || '').trim(),
     videoUrl: canonicalVideoUrl,
     youtubeId,
+    source,
+    sourceId,
+    sourceUrl: canonicalVideoUrl,
     thumbnailUrl,
     isShort,
     status: normalizeStatus(row.status),
@@ -170,23 +209,47 @@ async function ensureUniqueSlug(
 
 async function findDuplicateIspVideo(
   db: NonNullable<AuthD1Env['DB']>,
-  youtubeId: string,
+  videoMeta: {
+    source: VideoSource;
+    sourceId: string;
+    sourceUrl: string;
+    youtubeId: string | null;
+  },
   excludeId?: string
 ): Promise<boolean> {
-  if (!youtubeId) return false;
-  const encoded = encodeURIComponent(youtubeId);
-  const watchUrl = `https://www.youtube.com/watch?v=${encoded}`;
-  const shortsUrl = `https://www.youtube.com/shorts/${encoded}`;
+  const clauses: string[] = [];
+  const bindings: unknown[] = [];
+
+  if (videoMeta.sourceId) {
+    clauses.push(
+      "(source = ? AND TRIM(COALESCE(source_id, '')) != '' AND source_id = ?)"
+    );
+    bindings.push(videoMeta.source, videoMeta.sourceId);
+  }
+  if (videoMeta.sourceUrl) {
+    clauses.push(
+      "(TRIM(COALESCE(source_url, '')) != '' AND source_url = ?)",
+      "(TRIM(COALESCE(video_url, '')) != '' AND video_url = ?)"
+    );
+    bindings.push(videoMeta.sourceUrl, videoMeta.sourceUrl);
+  }
+  if (videoMeta.source === 'youtube' && videoMeta.youtubeId) {
+    const encoded = encodeURIComponent(videoMeta.youtubeId);
+    clauses.push('youtube_id = ?', 'video_url IN (?, ?)');
+    bindings.push(
+      videoMeta.youtubeId,
+      `https://www.youtube.com/watch?v=${encoded}`,
+      `https://www.youtube.com/shorts/${encoded}`
+    );
+  }
+
+  if (clauses.length === 0) return false;
   const sql = excludeId
-    ? `SELECT id FROM isp_videos WHERE (youtube_id = ? OR video_url IN (?, ?)) AND id != ? LIMIT 1`
-    : `SELECT id FROM isp_videos WHERE (youtube_id = ? OR video_url IN (?, ?)) LIMIT 1`;
+    ? `SELECT id FROM isp_videos WHERE (${clauses.join(' OR ')}) AND id != ? LIMIT 1`
+    : `SELECT id FROM isp_videos WHERE (${clauses.join(' OR ')}) LIMIT 1`;
   const row = await db
     .prepare(sql)
-    .bind(
-      ...(excludeId
-        ? [youtubeId, watchUrl, shortsUrl, excludeId]
-        : [youtubeId, watchUrl, shortsUrl])
-    )
+    .bind(...(excludeId ? [...bindings, excludeId] : bindings))
     .first<{ id: string }>();
   return Boolean(row);
 }
@@ -263,9 +326,9 @@ export async function handleIspVideosApi(
       for (const tok of tokens) {
         const like = `%${tok}%`;
         whereParts.push(
-          `(${sqlNorm('title')} LIKE ? OR ${sqlNorm('summary')} LIKE ? OR ${sqlNorm('description')} LIKE ? OR LOWER(COALESCE(youtube_id, '')) LIKE ? OR LOWER(COALESCE(slug, '')) LIKE ?)`
+          `(${sqlNorm('title')} LIKE ? OR ${sqlNorm('summary')} LIKE ? OR ${sqlNorm('description')} LIKE ? OR LOWER(COALESCE(youtube_id, '')) LIKE ? OR LOWER(COALESCE(source_id, '')) LIKE ? OR LOWER(COALESCE(slug, '')) LIKE ?)`
         );
-        bindings.push(like, like, like, like, like);
+        bindings.push(like, like, like, like, like, like);
       }
     }
 
@@ -285,7 +348,7 @@ export async function handleIspVideosApi(
         .first<{ cnt: number }>(),
       db
         .prepare(
-          `SELECT id, title, slug, summary, '' AS description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+          `SELECT id, title, slug, summary, '' AS description, video_url, youtube_url, youtube_id, source, source_id, source_url, thumbnail_url, is_short, status, created_by, created_at, updated_at
            FROM isp_videos
            WHERE ${whereSql}
            ORDER BY ${orderSql}
@@ -332,7 +395,7 @@ export async function handleIspVideosApi(
     }
 
     const row = await env.DB.prepare(
-      `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+      `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, source, source_id, source_url, thumbnail_url, is_short, status, created_by, created_at, updated_at
        FROM isp_videos
        WHERE (slug = ? OR id = ?) AND status = 'published'
        LIMIT 1`
@@ -400,9 +463,9 @@ export async function handleIspVideosApi(
       for (const tok of tokens) {
         const like = `%${tok}%`;
         whereParts.push(
-          `(${sqlNorm('title')} LIKE ? OR ${sqlNorm('summary')} LIKE ? OR LOWER(COALESCE(youtube_id, '')) LIKE ? OR LOWER(COALESCE(slug, '')) LIKE ?)`
+          `(${sqlNorm('title')} LIKE ? OR ${sqlNorm('summary')} LIKE ? OR LOWER(COALESCE(youtube_id, '')) LIKE ? OR LOWER(COALESCE(source_id, '')) LIKE ? OR LOWER(COALESCE(slug, '')) LIKE ?)`
         );
-        bindings.push(like, like, like, like);
+        bindings.push(like, like, like, like, like);
       }
     }
 
@@ -415,7 +478,7 @@ export async function handleIspVideosApi(
         .first<{ cnt: number }>(),
       db
         .prepare(
-          `SELECT id, title, slug, summary, '' AS description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+          `SELECT id, title, slug, summary, '' AS description, video_url, youtube_url, youtube_id, source, source_id, source_url, thumbnail_url, is_short, status, created_by, created_at, updated_at
            FROM isp_videos
            ${whereClause}
            ORDER BY updated_at DESC, created_at DESC
@@ -449,39 +512,67 @@ export async function handleIspVideosApi(
   // POST /api/isp-videos OR POST /api/admin/isp-videos
   if ((isRootCollection || isAdminCollection) && method === 'POST') {
     const body = await readJsonBody(request);
-    const rawUrlInput = body.videoUrl ?? body.youtubeUrl;
-    const parsedYt = parseYouTubeUrl(rawUrlInput);
+    const rawUrlInput = body.videoUrl ?? body.sourceUrl ?? body.youtubeUrl;
+    const resolved = await resolveVideoSourceOnServer(rawUrlInput, false);
 
-    if (!parsedYt.valid || !parsedYt.youtubeId) {
+    if (!resolved.valid || !resolved.source) {
       return jsonResp(
-        {
-          error:
-            parsedYt.error ||
-            'رابط يوتيوب غير صحيح. الصق رابط watch أو youtu.be أو shorts.',
-        },
+        { error: resolved.error || UNSUPPORTED_VIDEO_URL_ERROR },
         400
       );
     }
 
-    const isDuplicate = await findDuplicateIspVideo(db, parsedYt.youtubeId);
+    const isShort =
+      resolved.source === 'youtube'
+        ? typeof body.isShort === 'boolean'
+          ? body.isShort
+          : resolved.isShort
+        : false;
+
+    const canonicalSourceUrl =
+      resolved.source === 'youtube' && resolved.youtubeId
+        ? isShort
+          ? `https://www.youtube.com/shorts/${encodeURIComponent(resolved.youtubeId)}`
+          : `https://www.youtube.com/watch?v=${encodeURIComponent(resolved.youtubeId)}`
+        : resolved.sourceUrl;
+
+    const isDuplicate = await findDuplicateIspVideo(db, {
+      source: resolved.source,
+      sourceId: resolved.sourceId,
+      sourceUrl: canonicalSourceUrl,
+      youtubeId: resolved.youtubeId,
+    });
     if (isDuplicate) {
       return jsonResp({ error: 'الرابط ده متسجل بالفعل' }, 409);
     }
 
-    const isShort =
-      typeof body.isShort === 'boolean' ? body.isShort : parsedYt.isShort;
+    const rawThumb =
+      typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl.trim() : '';
+    if (rawThumb && !isSafeHttpUrl(rawThumb)) {
+      return jsonResp({ error: 'رابط الصورة المصغرة غير صالح.' }, 400);
+    }
 
     const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
-    let title = rawTitle;
+    const shouldFetchMeta =
+      !rawTitle || (resolved.source === 'tiktok' && !rawThumb);
+    const meta = shouldFetchMeta
+      ? await fetchPlatformMetadata(
+          resolved.source,
+          canonicalSourceUrl,
+          resolved.youtubeId,
+          isShort
+        )
+      : { title: '', thumbnailUrl: '' };
+
+    let title = rawTitle || meta.title;
     if (!title) {
-      title = await resolveYouTubeTitle(
-        rawUrlInput,
-        parsedYt.youtubeId,
-        isShort
-      );
-    }
-    if (!title) {
-      title = `فيديو يوتيوب (${parsedYt.youtubeId})`;
+      if (resolved.source === 'youtube' && resolved.youtubeId) {
+        title = `فيديو يوتيوب (${resolved.youtubeId})`;
+      } else if (resolved.source === 'tiktok') {
+        title = 'فيديو تيك توك';
+      } else {
+        title = 'فيديو فيسبوك';
+      }
     }
 
     const id = crypto.randomUUID();
@@ -496,28 +587,30 @@ export async function handleIspVideosApi(
         ? body.description.trim().slice(0, 10000)
         : '';
 
-    const rawThumb =
-      typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl.trim() : '';
-    if (rawThumb && !isSafeHttpUrl(rawThumb)) {
-      return jsonResp({ error: 'رابط الصورة المصغرة غير صالح.' }, 400);
-    }
-    const thumbnailUrl = rawThumb || parsedYt.thumbnailUrl;
+    const thumbnailUrl =
+      rawThumb ||
+      (resolved.source === 'youtube'
+        ? resolved.thumbnailUrl
+        : resolved.source === 'tiktok'
+          ? meta.thumbnailUrl
+          : '');
 
     const status = normalizeStatus(body.status ?? 'published');
     const nowIso = new Date().toISOString();
     const ip = getClientIp(request);
     const userAgent = getUserAgent(request);
 
-    const canonicalVideoUrl = isShort
-      ? `https://www.youtube.com/shorts/${encodeURIComponent(parsedYt.youtubeId)}`
-      : `https://www.youtube.com/watch?v=${encodeURIComponent(parsedYt.youtubeId)}`;
+    const youtubeIdForRow =
+      resolved.source === 'youtube' && resolved.youtubeId ? resolved.youtubeId : '';
+    const youtubeUrlForRow =
+      resolved.source === 'youtube' ? canonicalSourceUrl : '';
 
     const stmts: D1PreparedStatement[] = [
       db
         .prepare(
           `INSERT INTO isp_videos
-            (id, title, slug, summary, description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            (id, title, slug, summary, description, video_url, youtube_url, youtube_id, source, source_id, source_url, thumbnail_url, is_short, status, created_by, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           id,
@@ -525,9 +618,12 @@ export async function handleIspVideosApi(
           slug,
           summary,
           description,
-          canonicalVideoUrl,
-          canonicalVideoUrl,
-          parsedYt.youtubeId,
+          canonicalSourceUrl,
+          youtubeUrlForRow,
+          youtubeIdForRow,
+          resolved.source,
+          resolved.sourceId,
+          canonicalSourceUrl,
           thumbnailUrl,
           isShort ? 1 : 0,
           status,
@@ -544,7 +640,9 @@ export async function handleIspVideosApi(
         details: {
           title,
           slug,
-          youtubeId: parsedYt.youtubeId,
+          source: resolved.source,
+          sourceId: resolved.sourceId,
+          youtubeId: youtubeIdForRow,
           isShort,
           status,
         },
@@ -558,7 +656,7 @@ export async function handleIspVideosApi(
 
     const created = await db
       .prepare(
-        `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+        `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, source, source_id, source_url, thumbnail_url, is_short, status, created_by, created_at, updated_at
          FROM isp_videos WHERE id = ? LIMIT 1`
       )
       .bind(id)
@@ -575,8 +673,12 @@ export async function handleIspVideosApi(
               slug,
               summary,
               description,
-              video_url: canonicalVideoUrl,
-              youtube_id: parsedYt.youtubeId,
+              video_url: canonicalSourceUrl,
+              youtube_url: youtubeUrlForRow,
+              youtube_id: youtubeIdForRow,
+              source: resolved.source,
+              source_id: resolved.sourceId,
+              source_url: canonicalSourceUrl,
               thumbnail_url: thumbnailUrl,
               is_short: isShort ? 1 : 0,
               status,
@@ -599,7 +701,7 @@ export async function handleIspVideosApi(
 
     const existing = await db
       .prepare(
-        `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+        `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, source, source_id, source_url, thumbnail_url, is_short, status, created_by, created_at, updated_at
          FROM isp_videos WHERE id = ? LIMIT 1`
       )
       .bind(videoId)
@@ -615,70 +717,108 @@ export async function handleIspVideosApi(
 
     if (method === 'PATCH' || method === 'PUT') {
       const body = await readJsonBody(request);
+      const prevDto = mapRowToDto(existing);
       const hasVideoInput =
-        body.videoUrl !== undefined || body.youtubeUrl !== undefined;
+        body.videoUrl !== undefined ||
+        body.sourceUrl !== undefined ||
+        body.youtubeUrl !== undefined;
 
-      let youtubeId = (existing.youtube_id || '').trim();
-      let detectedShort = Boolean(Number(existing.is_short));
-      let nextVideoUrl = (existing.video_url || existing.youtube_url || '').trim();
-      let defaultThumb = youtubeId ? buildYouTubeThumbnailUrl(youtubeId) : '';
+      let nextSource: VideoSource = prevDto.source;
+      let nextSourceId = prevDto.sourceId;
+      let nextSourceUrl = prevDto.sourceUrl;
+      let youtubeId = prevDto.youtubeId;
+      let detectedShort = prevDto.isShort;
+      let defaultThumb =
+        prevDto.source === 'youtube' && prevDto.youtubeId
+          ? buildYouTubeThumbnailUrl(prevDto.youtubeId)
+          : '';
 
       if (hasVideoInput) {
-        const rawVideoInput = body.videoUrl ?? body.youtubeUrl;
-        const parsedYt = parseYouTubeUrl(rawVideoInput);
-        if (!parsedYt.valid || !parsedYt.youtubeId) {
+        const rawVideoInput = body.videoUrl ?? body.sourceUrl ?? body.youtubeUrl;
+        const resolved = await resolveVideoSourceOnServer(rawVideoInput, false);
+        if (!resolved.valid || !resolved.source) {
           return jsonResp(
-            {
-              error:
-                parsedYt.error ||
-                'رابط يوتيوب غير صحيح. الصق رابط watch أو youtu.be أو shorts.',
-            },
+            { error: resolved.error || UNSUPPORTED_VIDEO_URL_ERROR },
             400
           );
         }
 
         const isDuplicate = await findDuplicateIspVideo(
           db,
-          parsedYt.youtubeId,
+          {
+            source: resolved.source,
+            sourceId: resolved.sourceId,
+            sourceUrl: resolved.sourceUrl,
+            youtubeId: resolved.youtubeId,
+          },
           videoId
         );
         if (isDuplicate) {
           return jsonResp({ error: 'الرابط ده متسجل بالفعل' }, 409);
         }
 
-        youtubeId = parsedYt.youtubeId;
-        detectedShort = parsedYt.isShort;
-        defaultThumb = parsedYt.thumbnailUrl;
-        nextVideoUrl = parsedYt.canonicalUrl;
+        nextSource = resolved.source;
+        nextSourceId = resolved.sourceId;
+        nextSourceUrl = resolved.sourceUrl;
+        youtubeId = resolved.youtubeId || '';
+        detectedShort = resolved.isShort;
+        defaultThumb = resolved.thumbnailUrl;
       }
 
       const isShort =
-        typeof body.isShort === 'boolean'
-          ? body.isShort
-          : hasVideoInput
-            ? detectedShort
-            : Boolean(Number(existing.is_short));
+        nextSource === 'youtube'
+          ? typeof body.isShort === 'boolean'
+            ? body.isShort
+            : hasVideoInput
+              ? detectedShort
+              : Boolean(Number(existing.is_short))
+          : false;
 
-      if (youtubeId) {
-        nextVideoUrl = isShort
+      if (nextSource === 'youtube' && youtubeId) {
+        nextSourceUrl = isShort
           ? `https://www.youtube.com/shorts/${encodeURIComponent(youtubeId)}`
           : `https://www.youtube.com/watch?v=${encodeURIComponent(youtubeId)}`;
+      } else {
+        youtubeId = '';
       }
+
+      const rawThumbInput =
+        body.thumbnailUrl !== undefined
+          ? String(body.thumbnailUrl || '').trim()
+          : undefined;
+      if (rawThumbInput && !isSafeHttpUrl(rawThumbInput)) {
+        return jsonResp({ error: 'رابط الصورة المصغرة غير صالح.' }, 400);
+      }
+
+      const needsTitleLookup =
+        body.title !== undefined && !String(body.title || '').trim();
+      const needsTikTokMeta =
+        nextSource === 'tiktok' &&
+        (needsTitleLookup || (hasVideoInput && !rawThumbInput));
+
+      const fetchedMeta =
+        needsTitleLookup || needsTikTokMeta
+          ? await fetchPlatformMetadata(
+              nextSource,
+              nextSourceUrl,
+              youtubeId || null,
+              isShort
+            )
+          : { title: '', thumbnailUrl: '' };
 
       let title = existing.title;
       if (body.title !== undefined) {
         const trimmedTitle = String(body.title || '').trim();
         if (trimmedTitle) {
           title = trimmedTitle;
-        } else if (youtubeId) {
-          const resolvedTitle = await resolveYouTubeTitle(
-            nextVideoUrl,
-            youtubeId,
-            isShort
-          );
-          title = resolvedTitle || `فيديو يوتيوب (${youtubeId})`;
         } else {
-          return jsonResp({ error: 'عنوان الفيديو مطلوب.' }, 400);
+          title =
+            fetchedMeta.title ||
+            (nextSource === 'youtube' && youtubeId
+              ? `فيديو يوتيوب (${youtubeId})`
+              : nextSource === 'tiktok'
+                ? 'فيديو تيك توك'
+                : 'فيديو فيسبوك');
         }
       }
 
@@ -704,20 +844,26 @@ export async function handleIspVideosApi(
           ? String(body.description || '').trim().slice(0, 10000)
           : existing.description || '';
 
-      const prevYtId = (existing.youtube_id || '').trim();
-      const prevAutoThumb = prevYtId ? buildYouTubeThumbnailUrl(prevYtId) : '';
+      const prevAutoThumb =
+        prevDto.source === 'youtube' && prevDto.youtubeId
+          ? buildYouTubeThumbnailUrl(prevDto.youtubeId)
+          : '';
       const existingThumb = (existing.thumbnail_url || '').trim();
+      const isOldAutoThumb = Boolean(prevAutoThumb && existingThumb === prevAutoThumb);
+
+      if (nextSource === 'tiktok' && fetchedMeta.thumbnailUrl) {
+        defaultThumb = fetchedMeta.thumbnailUrl;
+      }
 
       let thumbnailUrl: string;
-      if (body.thumbnailUrl !== undefined) {
-        const rawThumb = String(body.thumbnailUrl || '').trim();
-        if (rawThumb && !isSafeHttpUrl(rawThumb)) {
-          return jsonResp({ error: 'رابط الصورة المصغرة غير صالح.' }, 400);
-        }
-        thumbnailUrl = rawThumb || defaultThumb;
+      if (rawThumbInput !== undefined) {
+        thumbnailUrl = rawThumbInput || defaultThumb;
       } else if (
         hasVideoInput &&
-        (!existingThumb || (prevAutoThumb && existingThumb === prevAutoThumb))
+        (nextSource !== prevDto.source ||
+          nextSourceId !== prevDto.sourceId ||
+          !existingThumb ||
+          isOldAutoThumb)
       ) {
         thumbnailUrl = defaultThumb;
       } else {
@@ -732,6 +878,7 @@ export async function handleIspVideosApi(
       const nowIso = new Date().toISOString();
       const ip = getClientIp(request);
       const userAgent = getUserAgent(request);
+      const youtubeUrlForRow = nextSource === 'youtube' ? nextSourceUrl : '';
 
       await db.batch([
         db
@@ -744,6 +891,9 @@ export async function handleIspVideosApi(
                  video_url = ?,
                  youtube_url = ?,
                  youtube_id = ?,
+                 source = ?,
+                 source_id = ?,
+                 source_url = ?,
                  thumbnail_url = ?,
                  is_short = ?,
                  status = ?,
@@ -755,9 +905,12 @@ export async function handleIspVideosApi(
             slug,
             summary,
             description,
-            nextVideoUrl,
-            nextVideoUrl,
+            nextSourceUrl,
+            youtubeUrlForRow,
             youtubeId,
+            nextSource,
+            nextSourceId,
+            nextSourceUrl,
             thumbnailUrl,
             isShort ? 1 : 0,
             status,
@@ -770,7 +923,15 @@ export async function handleIspVideosApi(
           action: 'isp_video.update',
           targetType: 'isp_video',
           targetId: videoId,
-          details: { title, slug, youtubeId, isShort, status },
+          details: {
+            title,
+            slug,
+            source: nextSource,
+            sourceId: nextSourceId,
+            youtubeId,
+            isShort,
+            status,
+          },
           ip,
           userAgent,
           createdAt: nowIso,
@@ -779,7 +940,7 @@ export async function handleIspVideosApi(
 
       const updated = await db
         .prepare(
-          `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, thumbnail_url, is_short, status, created_by, created_at, updated_at
+          `SELECT id, title, slug, summary, description, video_url, youtube_url, youtube_id, source, source_id, source_url, thumbnail_url, is_short, status, created_by, created_at, updated_at
            FROM isp_videos WHERE id = ? LIMIT 1`
         )
         .bind(videoId)

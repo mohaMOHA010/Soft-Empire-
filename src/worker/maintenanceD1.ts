@@ -10,10 +10,16 @@ import {
   verifySameOrigin,
 } from './authD1';
 import {
-  buildDefaultThumbnailUrl,
-  extractYouTubeInfo,
-  resolveYouTubeTitle,
-} from './vulnerabilitiesD1';
+  type VideoSource,
+  UNSUPPORTED_VIDEO_URL_ERROR,
+  buildYouTubeThumbnailUrl,
+  isSafeHttpUrl,
+  parseVideoUrl,
+} from '../lib/youtube';
+import {
+  fetchPlatformMetadata,
+  resolveVideoSourceOnServer,
+} from './videoMetadataD1';
 
 export type MaintenanceSeverity = 'low' | 'medium' | 'high' | 'critical';
 export type MaintenanceStatus = 'draft' | 'published';
@@ -28,6 +34,9 @@ export interface MaintenanceFaultRow {
   brand: string | null;
   severity: string | null;
   video_url: string | null;
+  source?: string | null;
+  source_id?: string | null;
+  source_url?: string | null;
   thumbnail_url: string | null;
   status: string | null;
   created_by: string | null;
@@ -45,6 +54,9 @@ export interface MaintenanceFaultDto {
   brand: string;
   severity: MaintenanceSeverity;
   videoUrl: string;
+  source: VideoSource | null;
+  sourceId: string;
+  sourceUrl: string;
   thumbnailUrl: string;
   youtubeId: string | null;
   isShort: boolean;
@@ -52,6 +64,119 @@ export interface MaintenanceFaultDto {
   createdBy: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+const MAINT_SCHEMA_READY = new WeakSet<NonNullable<AuthD1Env['DB']>>();
+const MAINT_SCHEMA_INFLIGHT = new WeakMap<
+  NonNullable<AuthD1Env['DB']>,
+  Promise<void>
+>();
+
+async function ensureMaintenanceSchema(
+  db: NonNullable<AuthD1Env['DB']>
+): Promise<void> {
+  if (MAINT_SCHEMA_READY.has(db)) return;
+  const inflight = MAINT_SCHEMA_INFLIGHT.get(db);
+  if (inflight) {
+    await inflight;
+    return;
+  }
+
+  const task = (async () => {
+    try {
+      await db
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS maintenance_faults (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            slug TEXT NOT NULL UNIQUE,
+            summary TEXT NOT NULL DEFAULT '',
+            description TEXT NOT NULL DEFAULT '',
+            device_type TEXT NOT NULL DEFAULT 'mobile',
+            brand TEXT NOT NULL DEFAULT 'generic',
+            severity TEXT NOT NULL DEFAULT 'medium' CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+            video_url TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT 'youtube',
+            source_id TEXT NOT NULL DEFAULT '',
+            source_url TEXT NOT NULL DEFAULT '',
+            thumbnail_url TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+            created_by TEXT,
+            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+          )`
+        )
+        .run();
+
+      const pragmaRes = await db
+        .prepare('PRAGMA table_info(maintenance_faults)')
+        .all<{ name: string }>()
+        .catch(() => ({ results: [] as Array<{ name: string }> }));
+      const cols = new Set(
+        (pragmaRes.results || []).map((c) => String(c.name || '').toLowerCase())
+      );
+
+      if (cols.size > 0) {
+        let addedSource = false;
+        if (!cols.has('source')) {
+          await db
+            .prepare(
+              "ALTER TABLE maintenance_faults ADD COLUMN source TEXT NOT NULL DEFAULT 'youtube'"
+            )
+            .run();
+          addedSource = true;
+        }
+        if (!cols.has('source_id')) {
+          await db
+            .prepare(
+              "ALTER TABLE maintenance_faults ADD COLUMN source_id TEXT NOT NULL DEFAULT ''"
+            )
+            .run();
+        }
+        if (!cols.has('source_url')) {
+          await db
+            .prepare(
+              "ALTER TABLE maintenance_faults ADD COLUMN source_url TEXT NOT NULL DEFAULT ''"
+            )
+            .run();
+        }
+
+        if (addedSource) {
+          await db
+            .prepare(
+              `UPDATE maintenance_faults
+               SET source = ''
+               WHERE TRIM(COALESCE(video_url, '')) = ''
+                  OR (LOWER(video_url) NOT LIKE '%youtube%' AND LOWER(video_url) NOT LIKE '%youtu.be%')`
+            )
+            .run()
+            .catch(() => undefined);
+          await db
+            .prepare(
+              `UPDATE maintenance_faults
+               SET source_url = video_url
+               WHERE TRIM(COALESCE(source_url, '')) = '' AND TRIM(COALESCE(video_url, '')) != ''`
+            )
+            .run()
+            .catch(() => undefined);
+        }
+      }
+
+      await db
+        .prepare(
+          'CREATE INDEX IF NOT EXISTS idx_maintenance_faults_source ON maintenance_faults(source, source_id)'
+        )
+        .run()
+        .catch(() => undefined);
+
+      MAINT_SCHEMA_READY.add(db);
+    } finally {
+      MAINT_SCHEMA_INFLIGHT.delete(db);
+    }
+  })();
+
+  MAINT_SCHEMA_INFLIGHT.set(db, task);
+  await task;
 }
 
 const ALLOWED_SEVERITIES = new Set<MaintenanceSeverity>([
@@ -77,116 +202,90 @@ function normalizeStatus(raw: unknown): MaintenanceStatus {
     : 'draft';
 }
 
-function isSafeHttpUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
+function normalizeStoredSource(raw: unknown): VideoSource | null {
+  const s = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (s === 'youtube' || s === 'tiktok' || s === 'facebook') {
+    return s;
   }
-}
-
-function isYouTubeHostUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
-    const host = parsed.hostname.toLowerCase().replace(/^www\./, '').replace(/^m\./, '');
-    return host === 'youtube.com' || host === 'youtu.be' || host === 'youtube-nocookie.com';
-  } catch {
-    return false;
-  }
-}
-
-function resolveVideoMetadata(rawVideoUrl: unknown): {
-  valid: boolean;
-  videoUrl: string;
-  youtubeId: string | null;
-  isShort: boolean;
-  defaultThumb: string;
-} {
-  const raw = typeof rawVideoUrl === 'string' ? rawVideoUrl.trim() : '';
-  if (!raw) {
-    return {
-      valid: true,
-      videoUrl: '',
-      youtubeId: null,
-      isShort: false,
-      defaultThumb: '',
-    };
-  }
-
-  const yt = extractYouTubeInfo(raw);
-  if (yt.id) {
-    const canonical = yt.detectedShort
-      ? `https://www.youtube.com/shorts/${encodeURIComponent(yt.id)}`
-      : `https://www.youtube.com/watch?v=${encodeURIComponent(yt.id)}`;
-    return {
-      valid: true,
-      videoUrl: canonical,
-      youtubeId: yt.id,
-      isShort: yt.detectedShort,
-      defaultThumb: buildDefaultThumbnailUrl(yt.id),
-    };
-  }
-
-  // Reject malformed YouTube URLs explicitly instead of treating them as direct video URLs
-  if (isYouTubeHostUrl(raw)) {
-    return {
-      valid: false,
-      videoUrl: '',
-      youtubeId: null,
-      isShort: false,
-      defaultThumb: '',
-    };
-  }
-
-  if (isSafeHttpUrl(raw)) {
-    return {
-      valid: true,
-      videoUrl: raw,
-      youtubeId: null,
-      isShort: false,
-      defaultThumb: '',
-    };
-  }
-
-  return {
-    valid: false,
-    videoUrl: '',
-    youtubeId: null,
-    isShort: false,
-    defaultThumb: '',
-  };
+  return null;
 }
 
 async function findDuplicateMaintenanceVideo(
   db: NonNullable<AuthD1Env['DB']>,
-  videoMeta: { videoUrl: string; youtubeId: string | null },
+  videoMeta: {
+    source: VideoSource | null;
+    sourceId: string;
+    sourceUrl: string;
+    youtubeId: string | null;
+  },
   excludeId?: string
 ): Promise<boolean> {
-  if (!videoMeta.videoUrl) return false;
-  const candidates = new Set<string>([videoMeta.videoUrl]);
-  if (videoMeta.youtubeId) {
-    const encoded = encodeURIComponent(videoMeta.youtubeId);
-    candidates.add(`https://www.youtube.com/watch?v=${encoded}`);
-    candidates.add(`https://www.youtube.com/shorts/${encoded}`);
+  if (!videoMeta.sourceUrl) return false;
+  const clauses: string[] = [];
+  const bindings: unknown[] = [];
+
+  if (videoMeta.source && videoMeta.sourceId) {
+    clauses.push(
+      "(source = ? AND TRIM(COALESCE(source_id, '')) != '' AND source_id = ?)"
+    );
+    bindings.push(videoMeta.source, videoMeta.sourceId);
   }
-  const candidateList = Array.from(candidates);
-  const placeholders = candidateList.map(() => '?').join(', ');
+
+  clauses.push(
+    "(TRIM(COALESCE(source_url, '')) != '' AND source_url = ?)",
+    "(TRIM(COALESCE(video_url, '')) != '' AND video_url = ?)"
+  );
+  bindings.push(videoMeta.sourceUrl, videoMeta.sourceUrl);
+
+  if (videoMeta.source === 'youtube' && videoMeta.youtubeId) {
+    const encoded = encodeURIComponent(videoMeta.youtubeId);
+    clauses.push('video_url IN (?, ?)');
+    bindings.push(
+      `https://www.youtube.com/watch?v=${encoded}`,
+      `https://www.youtube.com/shorts/${encoded}`
+    );
+  }
+
   const sql = excludeId
-    ? `SELECT id FROM maintenance_faults WHERE video_url IN (${placeholders}) AND id != ? LIMIT 1`
-    : `SELECT id FROM maintenance_faults WHERE video_url IN (${placeholders}) LIMIT 1`;
+    ? `SELECT id FROM maintenance_faults WHERE (${clauses.join(' OR ')}) AND id != ? LIMIT 1`
+    : `SELECT id FROM maintenance_faults WHERE (${clauses.join(' OR ')}) LIMIT 1`;
   const row = await db
     .prepare(sql)
-    .bind(...(excludeId ? [...candidateList, excludeId] : candidateList))
+    .bind(...(excludeId ? [...bindings, excludeId] : bindings))
     .first<{ id: string }>();
   return Boolean(row);
 }
 
 function mapRowToDto(row: MaintenanceFaultRow): MaintenanceFaultDto {
   const videoUrl = (row.video_url || '').trim();
-  const yt = videoUrl ? extractYouTubeInfo(videoUrl) : { id: null, detectedShort: false };
+  const parsedFromUrl = videoUrl ? parseVideoUrl(videoUrl) : null;
+
+  let source = normalizeStoredSource(row.source);
+  let sourceId = (row.source_id || '').trim();
+  let sourceUrl = (row.source_url || '').trim() || videoUrl;
+
+  if (!sourceId && parsedFromUrl?.valid && parsedFromUrl.source) {
+    source = parsedFromUrl.source;
+    sourceId = parsedFromUrl.sourceId || '';
+    if (!sourceUrl) {
+      sourceUrl = parsedFromUrl.sourceUrl;
+    }
+  } else if (source === 'youtube' && !sourceId && !parsedFromUrl?.valid) {
+    source = null;
+  }
+
+  const youtubeId =
+    source === 'youtube' && sourceId
+      ? sourceId
+      : source === 'youtube' && parsedFromUrl?.youtubeId
+        ? parsedFromUrl.youtubeId
+        : null;
+  const isShort =
+    source === 'youtube' ? Boolean(parsedFromUrl?.isShort) : false;
+
   const rawThumb = (row.thumbnail_url || '').trim();
-  const thumbnailUrl = rawThumb || (yt.id ? buildDefaultThumbnailUrl(yt.id) : '');
+  const thumbnailUrl =
+    rawThumb || (youtubeId ? buildYouTubeThumbnailUrl(youtubeId) : '');
 
   return {
     id: row.id,
@@ -197,10 +296,13 @@ function mapRowToDto(row: MaintenanceFaultRow): MaintenanceFaultDto {
     deviceType: (row.device_type || 'mobile').trim(),
     brand: (row.brand || 'generic').trim(),
     severity: normalizeSeverity(row.severity),
-    videoUrl,
+    videoUrl: videoUrl || sourceUrl,
+    source,
+    sourceId,
+    sourceUrl: sourceUrl || videoUrl,
     thumbnailUrl,
-    youtubeId: yt.id,
-    isShort: yt.detectedShort,
+    youtubeId,
+    isShort,
     status: normalizeStatus(row.status),
     createdBy: row.created_by || null,
     createdAt: (row.created_at || '').trim(),
@@ -272,6 +374,9 @@ export async function handleMaintenanceApi(
   }
 
   try {
+    if (env?.DB) {
+      await ensureMaintenanceSchema(env.DB);
+    }
   // 1) GET /api/maintenance — Public, published only, with search, filter, sort & pagination
   if (isPublicList && method === 'GET') {
     if (!env?.DB) {
@@ -340,7 +445,7 @@ export async function handleMaintenanceApi(
         .first<{ cnt: number }>(),
       db
         .prepare(
-          `SELECT id, title, slug, summary, '' AS description, device_type, brand, severity, video_url, thumbnail_url, status, created_by, created_at, updated_at
+          `SELECT id, title, slug, summary, '' AS description, device_type, brand, severity, video_url, source, source_id, source_url, thumbnail_url, status, created_by, created_at, updated_at
            FROM maintenance_faults
            WHERE ${whereSql}
            ORDER BY ${orderSql}
@@ -396,7 +501,7 @@ export async function handleMaintenanceApi(
     }
 
     const row = await env.DB.prepare(
-      `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, thumbnail_url, status, created_by, created_at, updated_at
+      `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, source, source_id, source_url, thumbnail_url, status, created_by, created_at, updated_at
        FROM maintenance_faults
        WHERE slug = ? AND status = 'published'
        LIMIT 1`
@@ -477,7 +582,7 @@ export async function handleMaintenanceApi(
         .first<{ cnt: number }>(),
       db
         .prepare(
-          `SELECT id, title, slug, summary, '' AS description, device_type, brand, severity, video_url, thumbnail_url, status, created_by, created_at, updated_at
+          `SELECT id, title, slug, summary, '' AS description, device_type, brand, severity, video_url, source, source_id, source_url, thumbnail_url, status, created_by, created_at, updated_at
            FROM maintenance_faults
            ${whereClause}
            ORDER BY updated_at DESC, created_at DESC
@@ -523,35 +628,54 @@ export async function handleMaintenanceApi(
   // POST /api/admin/maintenance
   if (isAdminListOrCreate && method === 'POST') {
     const body = await readJsonBody(request);
-    const videoMeta = resolveVideoMetadata(body.videoUrl ?? body.youtubeUrl);
+    const rawUrlInput = body.videoUrl ?? body.sourceUrl ?? body.youtubeUrl;
+    const videoMeta = await resolveVideoSourceOnServer(rawUrlInput, true);
 
     if (!videoMeta.valid) {
       return jsonResp(
-        { error: 'رابط الفيديو غير صالح. أدخل رابط يوتيوب صحيح أو رابط فيديو مباشر (http/https).' },
+        { error: videoMeta.error || UNSUPPORTED_VIDEO_URL_ERROR },
         400
       );
     }
 
-    if (videoMeta.videoUrl) {
+    if (videoMeta.sourceUrl) {
       const isDuplicate = await findDuplicateMaintenanceVideo(db, videoMeta);
       if (isDuplicate) {
         return jsonResp({ error: 'الرابط ده متسجل بالفعل' }, 409);
       }
     }
 
-    const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
-    let title = rawTitle;
-    if (!title && videoMeta.youtubeId) {
-      title = await resolveYouTubeTitle(
-        body.videoUrl ?? body.youtubeUrl,
-        videoMeta.youtubeId,
-        videoMeta.isShort
-      );
+    const rawThumb =
+      typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl.trim() : '';
+    if (rawThumb && !isSafeHttpUrl(rawThumb)) {
+      return jsonResp({ error: 'رابط الصورة المصغرة غير صالح.' }, 400);
     }
 
-    if (!title && !videoMeta.youtubeId) {
+    const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
+    const shouldFetchMeta =
+      (!rawTitle && Boolean(videoMeta.source)) ||
+      (videoMeta.source === 'tiktok' && !rawThumb);
+    const fetchedMeta = shouldFetchMeta
+      ? await fetchPlatformMetadata(
+          videoMeta.source,
+          videoMeta.sourceUrl,
+          videoMeta.youtubeId,
+          videoMeta.isShort
+        )
+      : { title: '', thumbnailUrl: '' };
+
+    let title = rawTitle || fetchedMeta.title;
+    if (!title && videoMeta.source === 'tiktok') {
+      title = 'فيديو تيك توك';
+    } else if (!title && videoMeta.source === 'facebook') {
+      title = 'فيديو فيسبوك';
+    } else if (!title && videoMeta.source === 'youtube' && videoMeta.youtubeId) {
+      title = `فيديو يوتيوب (${videoMeta.youtubeId})`;
+    }
+
+    if (!title) {
       return jsonResp(
-        { error: 'يرجى إدخال عنوان عطل الصيانة أو رابط يوتيوب لجلب العنوان تلقائيًا.' },
+        { error: 'يرجى إدخال عنوان عطل الصيانة أو رابط فيديو لجلب العنوان تلقائيًا.' },
         400
       );
     }
@@ -575,24 +699,24 @@ export async function handleMaintenanceApi(
         : 'generic';
     const severity = normalizeSeverity(body.severity);
 
-    const rawThumb =
-      typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl.trim() : '';
-    if (rawThumb && !isSafeHttpUrl(rawThumb)) {
-      return jsonResp({ error: 'رابط الصورة المصغرة غير صالح.' }, 400);
-    }
-    const thumbnailUrl = rawThumb || videoMeta.defaultThumb;
+    const thumbnailUrl =
+      rawThumb ||
+      (videoMeta.source === 'tiktok'
+        ? fetchedMeta.thumbnailUrl
+        : videoMeta.thumbnailUrl);
 
     const status = normalizeStatus(body.status);
     const nowIso = new Date().toISOString();
     const ip = getClientIp(request);
     const userAgent = getUserAgent(request);
 
+    const storedSource = videoMeta.source || '';
     const stmts: D1PreparedStatement[] = [
       db
         .prepare(
           `INSERT INTO maintenance_faults
-            (id, title, slug, summary, description, device_type, brand, severity, video_url, thumbnail_url, status, created_by, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            (id, title, slug, summary, description, device_type, brand, severity, video_url, source, source_id, source_url, thumbnail_url, status, created_by, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           id,
@@ -603,7 +727,10 @@ export async function handleMaintenanceApi(
           deviceType,
           brand,
           severity,
-          videoMeta.videoUrl,
+          videoMeta.sourceUrl,
+          storedSource,
+          videoMeta.sourceId,
+          videoMeta.sourceUrl,
           thumbnailUrl,
           status,
           String(actor.id),
@@ -616,7 +743,16 @@ export async function handleMaintenanceApi(
         action: 'maintenance.create',
         targetType: 'maintenance_fault',
         targetId: id,
-        details: { title, slug, brand, deviceType, severity, status },
+        details: {
+          title,
+          slug,
+          source: storedSource,
+          sourceId: videoMeta.sourceId,
+          brand,
+          deviceType,
+          severity,
+          status,
+        },
         ip,
         userAgent,
         createdAt: nowIso,
@@ -627,7 +763,7 @@ export async function handleMaintenanceApi(
 
     const created = await db
       .prepare(
-        `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, thumbnail_url, status, created_by, created_at, updated_at
+        `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, source, source_id, source_url, thumbnail_url, status, created_by, created_at, updated_at
          FROM maintenance_faults WHERE id = ? LIMIT 1`
       )
       .bind(id)
@@ -647,7 +783,10 @@ export async function handleMaintenanceApi(
               device_type: deviceType,
               brand,
               severity,
-              video_url: videoMeta.videoUrl,
+              video_url: videoMeta.sourceUrl,
+              source: storedSource,
+              source_id: videoMeta.sourceId,
+              source_url: videoMeta.sourceUrl,
               thumbnail_url: thumbnailUrl,
               status,
               created_by: String(actor.id),
@@ -668,7 +807,7 @@ export async function handleMaintenanceApi(
 
     const existing = await db
       .prepare(
-        `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, thumbnail_url, status, created_by, created_at, updated_at
+        `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, source, source_id, source_url, thumbnail_url, status, created_by, created_at, updated_at
          FROM maintenance_faults WHERE id = ? LIMIT 1`
       )
       .bind(faultId)
@@ -684,37 +823,93 @@ export async function handleMaintenanceApi(
 
     if (method === 'PUT' || method === 'PATCH') {
       const body = await readJsonBody(request);
-      const hasVideoInput = body.videoUrl !== undefined || body.youtubeUrl !== undefined;
-      const rawVideoInput = hasVideoInput
-        ? body.videoUrl ?? body.youtubeUrl
-        : existing.video_url || '';
+      const prevDto = mapRowToDto(existing);
+      const hasVideoInput =
+        body.videoUrl !== undefined ||
+        body.sourceUrl !== undefined ||
+        body.youtubeUrl !== undefined;
 
-      const videoMeta = resolveVideoMetadata(rawVideoInput);
-      if (!videoMeta.valid) {
-        return jsonResp(
-          { error: 'رابط الفيديو غير صالح. أدخل رابط يوتيوب صحيح أو رابط فيديو مباشر (http/https).' },
-          400
-        );
-      }
+      let nextSource = prevDto.source;
+      let nextSourceId = prevDto.sourceId;
+      let nextSourceUrl = prevDto.sourceUrl;
+      let nextYoutubeId = prevDto.youtubeId;
+      let nextIsShort = prevDto.isShort;
+      let resolvedDefaultThumb =
+        prevDto.source === 'youtube' && prevDto.youtubeId
+          ? buildYouTubeThumbnailUrl(prevDto.youtubeId)
+          : '';
 
-      if (hasVideoInput && videoMeta.videoUrl) {
-        const isDuplicate = await findDuplicateMaintenanceVideo(db, videoMeta, faultId);
-        if (isDuplicate) {
-          return jsonResp({ error: 'الرابط ده متسجل بالفعل' }, 409);
+      if (hasVideoInput) {
+        const rawVideoInput = body.videoUrl ?? body.sourceUrl ?? body.youtubeUrl;
+        const videoMeta = await resolveVideoSourceOnServer(rawVideoInput, true);
+        if (!videoMeta.valid) {
+          return jsonResp(
+            { error: videoMeta.error || UNSUPPORTED_VIDEO_URL_ERROR },
+            400
+          );
         }
+
+        if (videoMeta.sourceUrl) {
+          const isDuplicate = await findDuplicateMaintenanceVideo(
+            db,
+            videoMeta,
+            faultId
+          );
+          if (isDuplicate) {
+            return jsonResp({ error: 'الرابط ده متسجل بالفعل' }, 409);
+          }
+        }
+
+        nextSource = videoMeta.source;
+        nextSourceId = videoMeta.sourceId;
+        nextSourceUrl = videoMeta.sourceUrl;
+        nextYoutubeId = videoMeta.youtubeId;
+        nextIsShort = videoMeta.isShort;
+        resolvedDefaultThumb = videoMeta.thumbnailUrl;
       }
+
+      const rawThumbInput =
+        body.thumbnailUrl !== undefined
+          ? String(body.thumbnailUrl || '').trim()
+          : undefined;
+      if (rawThumbInput && !isSafeHttpUrl(rawThumbInput)) {
+        return jsonResp({ error: 'رابط الصورة المصغرة غير صالح.' }, 400);
+      }
+
+      const needsTitleLookup =
+        body.title !== undefined && !String(body.title || '').trim();
+      const needsTikTokMeta =
+        nextSource === 'tiktok' &&
+        (needsTitleLookup || (hasVideoInput && !rawThumbInput));
+
+      const fetchedMeta =
+        (needsTitleLookup && nextSource) || needsTikTokMeta
+          ? await fetchPlatformMetadata(
+              nextSource,
+              nextSourceUrl,
+              nextYoutubeId,
+              nextIsShort
+            )
+          : { title: '', thumbnailUrl: '' };
 
       let title = existing.title;
       if (body.title !== undefined) {
         const trimmedTitle = String(body.title || '').trim();
         if (trimmedTitle) {
           title = trimmedTitle;
-        } else if (videoMeta.youtubeId) {
-          title = await resolveYouTubeTitle(
-            rawVideoInput,
-            videoMeta.youtubeId,
-            videoMeta.isShort
-          );
+        } else if (nextSource) {
+          title =
+            fetchedMeta.title ||
+            (nextSource === 'tiktok'
+              ? 'فيديو تيك توك'
+              : nextSource === 'facebook'
+                ? 'فيديو فيسبوك'
+                : nextYoutubeId
+                  ? `فيديو يوتيوب (${nextYoutubeId})`
+                  : '');
+          if (!title) {
+            return jsonResp({ error: 'عنوان عطل الصيانة مطلوب.' }, 400);
+          }
         } else {
           return jsonResp({ error: 'عنوان عطل الصيانة مطلوب.' }, 400);
         }
@@ -752,26 +947,30 @@ export async function handleMaintenanceApi(
           ? normalizeSeverity(body.severity)
           : normalizeSeverity(existing.severity);
 
-      const prevYt = existing.video_url
-        ? extractYouTubeInfo(existing.video_url).id
-        : null;
-      const prevAutoThumb = prevYt ? buildDefaultThumbnailUrl(prevYt) : '';
+      const prevAutoThumb =
+        prevDto.source === 'youtube' && prevDto.youtubeId
+          ? buildYouTubeThumbnailUrl(prevDto.youtubeId)
+          : '';
       const existingThumb = (existing.thumbnail_url || '').trim();
+      const isOldAutoThumb = Boolean(prevAutoThumb && existingThumb === prevAutoThumb);
+
+      if (nextSource === 'tiktok' && fetchedMeta.thumbnailUrl) {
+        resolvedDefaultThumb = fetchedMeta.thumbnailUrl;
+      }
 
       let thumbnailUrl: string;
-      if (body.thumbnailUrl !== undefined) {
-        const rawThumb = String(body.thumbnailUrl || '').trim();
-        if (rawThumb && !isSafeHttpUrl(rawThumb)) {
-          return jsonResp({ error: 'رابط الصورة المصغرة غير صالح.' }, 400);
-        }
-        thumbnailUrl = rawThumb || videoMeta.defaultThumb;
+      if (rawThumbInput !== undefined) {
+        thumbnailUrl = rawThumbInput || resolvedDefaultThumb;
       } else if (
         hasVideoInput &&
-        (!existingThumb || (prevAutoThumb && existingThumb === prevAutoThumb))
+        (nextSource !== prevDto.source ||
+          nextSourceId !== prevDto.sourceId ||
+          !existingThumb ||
+          isOldAutoThumb)
       ) {
-        thumbnailUrl = videoMeta.defaultThumb;
+        thumbnailUrl = resolvedDefaultThumb;
       } else {
-        thumbnailUrl = existingThumb || videoMeta.defaultThumb;
+        thumbnailUrl = existingThumb || resolvedDefaultThumb;
       }
 
       const status =
@@ -782,6 +981,7 @@ export async function handleMaintenanceApi(
       const nowIso = new Date().toISOString();
       const ip = getClientIp(request);
       const userAgent = getUserAgent(request);
+      const storedSource = nextSource || '';
 
       await db.batch([
         db
@@ -795,6 +995,9 @@ export async function handleMaintenanceApi(
                  brand = ?,
                  severity = ?,
                  video_url = ?,
+                 source = ?,
+                 source_id = ?,
+                 source_url = ?,
                  thumbnail_url = ?,
                  status = ?,
                  updated_at = ?
@@ -808,7 +1011,10 @@ export async function handleMaintenanceApi(
             deviceType,
             brand,
             severity,
-            videoMeta.videoUrl,
+            nextSourceUrl,
+            storedSource,
+            nextSourceId,
+            nextSourceUrl,
             thumbnailUrl,
             status,
             nowIso,
@@ -820,7 +1026,13 @@ export async function handleMaintenanceApi(
           action: 'maintenance.update',
           targetType: 'maintenance_fault',
           targetId: faultId,
-          details: { title, slug, status },
+          details: {
+            title,
+            slug,
+            source: storedSource,
+            sourceId: nextSourceId,
+            status,
+          },
           ip,
           userAgent,
           createdAt: nowIso,
@@ -829,7 +1041,7 @@ export async function handleMaintenanceApi(
 
       const updated = await db
         .prepare(
-          `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, thumbnail_url, status, created_by, created_at, updated_at
+          `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, source, source_id, source_url, thumbnail_url, status, created_by, created_at, updated_at
            FROM maintenance_faults WHERE id = ? LIMIT 1`
         )
         .bind(faultId)

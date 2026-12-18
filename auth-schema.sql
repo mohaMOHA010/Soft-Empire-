@@ -105,6 +105,9 @@ CREATE TABLE IF NOT EXISTS maintenance_faults (
   brand TEXT NOT NULL DEFAULT 'generic',
   severity TEXT NOT NULL DEFAULT 'medium' CHECK (severity IN ('low', 'medium', 'high', 'critical')),
   video_url TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'youtube',
+  source_id TEXT NOT NULL DEFAULT '',
+  source_url TEXT NOT NULL DEFAULT '',
   thumbnail_url TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
   created_by TEXT,
@@ -117,6 +120,7 @@ CREATE INDEX IF NOT EXISTS idx_maintenance_faults_status_updated ON maintenance_
 CREATE INDEX IF NOT EXISTS idx_maintenance_faults_brand ON maintenance_faults(brand);
 CREATE INDEX IF NOT EXISTS idx_maintenance_faults_device_type ON maintenance_faults(device_type);
 CREATE INDEX IF NOT EXISTS idx_maintenance_faults_severity ON maintenance_faults(severity);
+CREATE INDEX IF NOT EXISTS idx_maintenance_faults_source ON maintenance_faults(source, source_id);
 
 CREATE TABLE IF NOT EXISTS site_videos (
   id TEXT PRIMARY KEY,
@@ -127,6 +131,9 @@ CREATE TABLE IF NOT EXISTS site_videos (
   video_url TEXT NOT NULL DEFAULT '',
   youtube_url TEXT NOT NULL DEFAULT '',
   youtube_id TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'youtube',
+  source_id TEXT NOT NULL DEFAULT '',
+  source_url TEXT NOT NULL DEFAULT '',
   thumbnail_url TEXT NOT NULL DEFAULT '',
   is_short INTEGER NOT NULL DEFAULT 0 CHECK (is_short IN (0, 1)),
   status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published')),
@@ -138,6 +145,7 @@ CREATE TABLE IF NOT EXISTS site_videos (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_site_videos_slug ON site_videos(slug);
 CREATE INDEX IF NOT EXISTS idx_site_videos_status_updated ON site_videos(status, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_site_videos_youtube_id ON site_videos(youtube_id);
+CREATE INDEX IF NOT EXISTS idx_site_videos_source ON site_videos(source, source_id);
 CREATE INDEX IF NOT EXISTS idx_site_videos_is_short ON site_videos(is_short);
 
 CREATE TABLE IF NOT EXISTS isp_videos (
@@ -149,6 +157,9 @@ CREATE TABLE IF NOT EXISTS isp_videos (
   video_url TEXT NOT NULL DEFAULT '',
   youtube_url TEXT NOT NULL DEFAULT '',
   youtube_id TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'youtube',
+  source_id TEXT NOT NULL DEFAULT '',
+  source_url TEXT NOT NULL DEFAULT '',
   thumbnail_url TEXT NOT NULL DEFAULT '',
   is_short INTEGER NOT NULL DEFAULT 0 CHECK (is_short IN (0, 1)),
   status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published')),
@@ -160,6 +171,7 @@ CREATE TABLE IF NOT EXISTS isp_videos (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_isp_videos_slug ON isp_videos(slug);
 CREATE INDEX IF NOT EXISTS idx_isp_videos_status_updated ON isp_videos(status, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_isp_videos_youtube_id ON isp_videos(youtube_id);
+CREATE INDEX IF NOT EXISTS idx_isp_videos_source ON isp_videos(source, source_id);
 CREATE INDEX IF NOT EXISTS idx_isp_videos_is_short ON isp_videos(is_short);
 
 -- Seed Permissions

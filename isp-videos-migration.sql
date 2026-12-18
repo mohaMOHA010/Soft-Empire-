@@ -11,6 +11,9 @@ CREATE TABLE IF NOT EXISTS isp_videos (
   video_url TEXT NOT NULL DEFAULT '',
   youtube_url TEXT NOT NULL DEFAULT '',
   youtube_id TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'youtube',
+  source_id TEXT NOT NULL DEFAULT '',
+  source_url TEXT NOT NULL DEFAULT '',
   thumbnail_url TEXT NOT NULL DEFAULT '',
   is_short INTEGER NOT NULL DEFAULT 0 CHECK (is_short IN (0, 1)),
   status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published')),
@@ -22,6 +25,7 @@ CREATE TABLE IF NOT EXISTS isp_videos (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_isp_videos_slug ON isp_videos(slug);
 CREATE INDEX IF NOT EXISTS idx_isp_videos_status_updated ON isp_videos(status, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_isp_videos_youtube_id ON isp_videos(youtube_id);
+CREATE INDEX IF NOT EXISTS idx_isp_videos_source ON isp_videos(source, source_id);
 CREATE INDEX IF NOT EXISTS idx_isp_videos_is_short ON isp_videos(is_short);
 
 INSERT OR IGNORE INTO permissions (key, group_ar, label_ar, description_ar, sort_order) VALUES

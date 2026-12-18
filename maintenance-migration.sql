@@ -12,6 +12,9 @@ CREATE TABLE IF NOT EXISTS maintenance_faults (
   brand TEXT NOT NULL DEFAULT 'generic',
   severity TEXT NOT NULL DEFAULT 'medium' CHECK (severity IN ('low', 'medium', 'high', 'critical')),
   video_url TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'youtube',
+  source_id TEXT NOT NULL DEFAULT '',
+  source_url TEXT NOT NULL DEFAULT '',
   thumbnail_url TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
   created_by TEXT,
@@ -24,6 +27,7 @@ CREATE INDEX IF NOT EXISTS idx_maintenance_faults_status_updated ON maintenance_
 CREATE INDEX IF NOT EXISTS idx_maintenance_faults_brand ON maintenance_faults(brand);
 CREATE INDEX IF NOT EXISTS idx_maintenance_faults_device_type ON maintenance_faults(device_type);
 CREATE INDEX IF NOT EXISTS idx_maintenance_faults_severity ON maintenance_faults(severity);
+CREATE INDEX IF NOT EXISTS idx_maintenance_faults_source ON maintenance_faults(source, source_id);
 
 INSERT OR IGNORE INTO permissions (key, group_ar, label_ar, description_ar, sort_order) VALUES
   ('servers.manage', 'المتجر والسيرفرات', 'إدارة سيرفرات الكتالوج', 'إضافة وتعديل وحذف خدمات سيرفرات الماركات في الكتالوج', 35),

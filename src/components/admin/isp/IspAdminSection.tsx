@@ -15,10 +15,12 @@ import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { apiRequest } from '../../../lib/api';
 import {
-  buildYouTubeFallbackThumbnailUrl,
-  parseYouTubeUrl,
+  UNSUPPORTED_VIDEO_URL_ERROR,
+  getVideoPlatformLabel,
+  parseVideoUrl,
 } from '../../../lib/youtube';
 import type { IspVideoItem, IspVideoStatus } from '../../../types';
+import { VideoPlatformMedia } from '../../video/VideoPlatformMedia';
 import { SharedDeleteModal } from '../shared/SharedDeleteModal';
 import { SharedEditModal } from '../shared/SharedEditModal';
 
@@ -76,7 +78,6 @@ export function IspAdminSection({
   const [loadingEditDetail, setLoadingEditDetail] = useState(false);
   const [thumbTouched, setThumbTouched] = useState(false);
   const [isShortTouched, setIsShortTouched] = useState(false);
-  const [previewFallbackThumb, setPreviewFallbackThumb] = useState(false);
   const [form, setForm] = useState(createInitialForm);
 
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -132,7 +133,6 @@ export function IspAdminSection({
     setLoadingEditDetail(false);
     setThumbTouched(false);
     setIsShortTouched(false);
-    setPreviewFallbackThumb(false);
     setForm(createInitialForm());
     setFormOpen(true);
     setFormError(null);
@@ -141,11 +141,11 @@ export function IspAdminSection({
 
   const openEditForm = async (item: IspVideoItem) => {
     setEditingId(item.id);
-    setThumbTouched(false);
+    setThumbTouched(Boolean(item.thumbnailUrl));
     setIsShortTouched(false);
-    setPreviewFallbackThumb(false);
     setForm({
       videoUrl:
+        item.sourceUrl ||
         item.videoUrl ||
         (item.youtubeId
           ? item.isShort
@@ -154,7 +154,7 @@ export function IspAdminSection({
           : ''),
       youtubeId: item.youtubeId || '',
       thumbnailUrl: item.thumbnailUrl || '',
-      isShort: Boolean(item.isShort),
+      isShort: item.source === 'youtube' ? Boolean(item.isShort) : false,
       title: item.title || '',
       slug: item.slug || '',
       summary: item.summary || '',
@@ -193,14 +193,12 @@ export function IspAdminSection({
     setLoadingEditDetail(false);
     setThumbTouched(false);
     setIsShortTouched(false);
-    setPreviewFallbackThumb(false);
     setFormError(null);
     setForm(createInitialForm());
   };
 
   const handleVideoUrlChange = (rawValue: string) => {
     setFormError(null);
-    setPreviewFallbackThumb(false);
     const trimmed = rawValue.trim();
 
     if (!trimmed) {
@@ -214,8 +212,8 @@ export function IspAdminSection({
       return;
     }
 
-    const parsed = parseYouTubeUrl(trimmed);
-    if (!parsed.valid || !parsed.youtubeId) {
+    const parsed = parseVideoUrl(trimmed);
+    if (!parsed.valid || !parsed.source) {
       setForm((prev) => ({
         ...prev,
         videoUrl: rawValue,
@@ -231,12 +229,17 @@ export function IspAdminSection({
       videoUrl: rawValue,
       youtubeId: parsed.youtubeId || '',
       thumbnailUrl: thumbTouched ? prev.thumbnailUrl : parsed.thumbnailUrl,
-      isShort: isShortTouched ? prev.isShort : parsed.isShort,
+      isShort:
+        parsed.source === 'youtube'
+          ? isShortTouched
+            ? prev.isShort
+            : parsed.isShort
+          : false,
     }));
   };
 
-  const parsedYouTube = useMemo(
-    () => parseYouTubeUrl(form.videoUrl),
+  const parsedVideo = useMemo(
+    () => parseVideoUrl(form.videoUrl),
     [form.videoUrl]
   );
 
@@ -249,15 +252,17 @@ export function IspAdminSection({
 
     if (!form.videoUrl.trim()) {
       errors.videoUrl =
-        'يرجى لصق رابط فيديو يوتيوب (watch أو youtu.be أو shorts).';
-    } else if (!parsedYouTube.valid || !parsedYouTube.youtubeId) {
-      errors.videoUrl =
-        parsedYouTube.error ||
-        'رابط يوتيوب غير صحيح. الصق رابط watch أو youtu.be أو shorts.';
+        'يرجى لصق رابط فيديو (يوتيوب أو تيك توك أو فيسبوك).';
+    } else if (!parsedVideo.valid || !parsedVideo.source) {
+      errors.videoUrl = parsedVideo.error || UNSUPPORTED_VIDEO_URL_ERROR;
     }
 
     const titleTrimmed = form.title.trim();
-    if (titleTrimmed && titleTrimmed.length < 2) {
+    if (parsedVideo.valid && parsedVideo.source === 'facebook') {
+      if (titleTrimmed.length < 2) {
+        errors.title = 'العنوان مطلوب (حرفين على الأقل) لروابط فيسبوك.';
+      }
+    } else if (titleTrimmed && titleTrimmed.length < 2) {
       errors.title = 'إذا أدخلت عنواناً يجب أن يكون حرفين على الأقل.';
     }
 
@@ -268,7 +273,7 @@ export function IspAdminSection({
     }
 
     return errors;
-  }, [form.thumbnailUrl, form.title, form.videoUrl, parsedYouTube]);
+  }, [form.thumbnailUrl, form.title, form.videoUrl, parsedVideo]);
 
   const isFormValid = Object.keys(fieldErrors).length === 0;
 
@@ -281,11 +286,15 @@ export function IspAdminSection({
       const token = await getToken();
       const payload = {
         videoUrl: form.videoUrl.trim(),
-        youtubeId: parsedYouTube.youtubeId!,
+        source: parsedVideo.source,
+        sourceId: parsedVideo.sourceId || '',
+        sourceUrl: parsedVideo.sourceUrl || form.videoUrl.trim(),
+        youtubeId:
+          parsedVideo.source === 'youtube' ? parsedVideo.youtubeId : null,
         thumbnailUrl: (
-          form.thumbnailUrl.trim() || parsedYouTube.thumbnailUrl
+          form.thumbnailUrl.trim() || parsedVideo.thumbnailUrl
         ).trim(),
-        isShort: form.isShort,
+        isShort: parsedVideo.source === 'youtube' ? form.isShort : false,
         title: form.title.trim(),
         slug: form.slug.trim(),
         summary: form.summary.trim(),
@@ -437,14 +446,9 @@ export function IspAdminSection({
     }
   };
 
-  const activeYoutubeId =
-    (parsedYouTube.valid && parsedYouTube.youtubeId) || form.youtubeId;
-  const previewThumbUrl = activeYoutubeId
-    ? previewFallbackThumb
-      ? buildYouTubeFallbackThumbnailUrl(activeYoutubeId)
-      : form.thumbnailUrl.trim() ||
-        `https://i.ytimg.com/vi/${encodeURIComponent(activeYoutubeId)}/maxresdefault.jpg`
-    : '';
+  const previewThumbUrl =
+    form.thumbnailUrl.trim() ||
+    (parsedVideo.valid ? parsedVideo.thumbnailUrl : '');
 
   return (
     <div className="space-y-6">
@@ -459,7 +463,7 @@ export function IspAdminSection({
               إدارة isp ({total.toLocaleString('en-US')})
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              اضغط على أي صف للتعديل، أو أضف فيديو isp جديد من روابط يوتيوب (watch أو youtu.be أو shorts)
+              اضغط على أي صف للتعديل، أو أضف فيديو isp من يوتيوب أو تيك توك أو فيسبوك
             </p>
           </div>
         </div>
@@ -527,15 +531,16 @@ export function IspAdminSection({
                   >
                     <td className="px-4 py-3.5 max-w-md">
                       <div className="flex items-center gap-3">
-                        {item.thumbnailUrl && (
-                          <img
-                            src={item.thumbnailUrl}
-                            alt=""
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                            className="hidden sm:block h-11 w-20 shrink-0 rounded-lg border border-[var(--border)] object-cover bg-black"
+                        <div className="hidden sm:block w-20 shrink-0 overflow-hidden rounded-lg border border-[var(--border)]">
+                          <VideoPlatformMedia
+                            source={item.source}
+                            thumbnailUrl={item.thumbnailUrl}
+                            youtubeId={item.youtubeId}
+                            title={item.title || item.slug}
+                            isShort={item.isShort}
+                            showPlayOverlay={false}
                           />
-                        )}
+                        </div>
                         <div className="min-w-0">
                           <div className="font-bold text-[var(--ink)] line-clamp-2" dir="auto">
                             {item.title || item.slug}
@@ -557,7 +562,9 @@ export function IspAdminSection({
                             : 'text-[var(--link-and-active)]'
                         }
                       >
-                        {item.isShort ? 'Shorts' : 'فيديو عادي'}
+                        {item.source === 'youtube' && item.isShort
+                          ? 'Shorts'
+                          : getVideoPlatformLabel(item.source)}
                       </span>
                     </td>
                     <td
@@ -712,7 +719,7 @@ export function IspAdminSection({
               htmlFor="isp-video-url-input"
               className="block text-xs font-bold text-[var(--text-muted)]"
             >
-              رابط فيديو يوتيوب (watch أو youtu.be أو shorts)
+              رابط الفيديو (يوتيوب أو تيك توك أو فيسبوك)
             </label>
             <input
               id="isp-video-url-input"
@@ -724,7 +731,7 @@ export function IspAdminSection({
               aria-describedby={
                 fieldErrors.videoUrl ? 'isp-video-url-error' : undefined
               }
-              placeholder="https://www.youtube.com/watch?v=... أو https://youtu.be/... أو https://www.youtube.com/shorts/..."
+              placeholder="youtube.com/... أو tiktok.com/... أو facebook.com/... أو fb.watch/..."
               className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
                 fieldErrors.videoUrl
                   ? 'border-[var(--danger)] focus:border-[var(--danger)]'
@@ -742,30 +749,42 @@ export function IspAdminSection({
               </p>
             )}
 
-            {!fieldErrors.videoUrl && activeYoutubeId && (
+            {!fieldErrors.videoUrl && parsedVideo.valid && parsedVideo.source && (
               <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
-                {previewThumbUrl && (
-                  <img
-                    src={previewThumbUrl}
-                    alt="معاينة الصورة المصغرة"
-                    onError={() => setPreviewFallbackThumb(true)}
-                    className="h-14 w-24 shrink-0 rounded-lg border border-[var(--border)] object-cover bg-black"
+                <div className="w-24 shrink-0 overflow-hidden rounded-lg border border-[var(--border)]">
+                  <VideoPlatformMedia
+                    source={parsedVideo.source}
+                    thumbnailUrl={previewThumbUrl}
+                    youtubeId={parsedVideo.youtubeId}
+                    title={form.title || getVideoPlatformLabel(parsedVideo.source)}
+                    isShort={parsedVideo.source === 'youtube' ? form.isShort : false}
+                    showPlayOverlay={false}
                   />
-                )}
+                </div>
                 <div className="min-w-0 flex-1 space-y-1 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-[var(--link-and-active)]">
-                      {form.isShort ? 'تم اكتشاف YouTube Short' : 'فيديو يوتيوب عادي'}
+                      {parsedVideo.source === 'youtube'
+                        ? form.isShort
+                          ? 'تم اكتشاف YouTube Short'
+                          : 'فيديو يوتيوب'
+                        : getVideoPlatformLabel(parsedVideo.source)}
                     </span>
-                    <span className="font-mono text-[var(--text-muted)]" dir="ltr">
-                      ID: {activeYoutubeId}
-                    </span>
+                    {parsedVideo.sourceId ? (
+                      <span className="font-mono text-[var(--text-muted)]" dir="ltr">
+                        ID: {parsedVideo.sourceId}
+                      </span>
+                    ) : parsedVideo.needsServerResolve ? (
+                      <span className="text-[var(--text-muted)]">
+                        رابط مختصر — سيتم فكه عند الحفظ
+                      </span>
+                    ) : null}
                   </div>
                   <p
                     className="truncate font-mono text-[11px] text-[var(--text-faint)]"
                     dir="ltr"
                   >
-                    {form.thumbnailUrl}
+                    {parsedVideo.sourceUrl}
                   </p>
                 </div>
               </div>
@@ -787,7 +806,11 @@ export function IspAdminSection({
                 setForm((p) => ({ ...p, title: e.target.value }))
               }
               aria-invalid={Boolean(fieldErrors.title)}
-              placeholder="اختياري مع يوتيوب (يُجلب تلقائياً لو فاضي)"
+              placeholder={
+                parsedVideo.source === 'facebook'
+                  ? 'مطلوب لروابط فيسبوك'
+                  : 'اختياري مع يوتيوب وتيك توك (يُجلب تلقائياً لو فاضي)'
+              }
               className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
                 fieldErrors.title
                   ? 'border-[var(--danger)] focus:border-[var(--danger)]'
@@ -806,7 +829,7 @@ export function IspAdminSection({
               htmlFor="isp-video-thumb-input"
               className="block text-xs font-bold text-[var(--text-muted)]"
             >
-              رابط الصورة المصغرة (تلقائي من يوتيوب)
+              رابط الصورة المصغرة (اختياري)
             </label>
             <input
               id="isp-video-thumb-input"
@@ -815,11 +838,10 @@ export function IspAdminSection({
               value={form.thumbnailUrl}
               onChange={(e) => {
                 setThumbTouched(e.target.value.trim().length > 0);
-                setPreviewFallbackThumb(false);
                 setForm((p) => ({ ...p, thumbnailUrl: e.target.value }));
               }}
               aria-invalid={Boolean(fieldErrors.thumbnailUrl)}
-              placeholder="https://i.ytimg.com/vi/{id}/maxresdefault.jpg"
+              placeholder="يُجلب تلقائياً عند توفره"
               className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
                 fieldErrors.thumbnailUrl
                   ? 'border-[var(--danger)] focus:border-[var(--danger)]'
@@ -833,20 +855,22 @@ export function IspAdminSection({
             )}
           </div>
 
-          <div className="flex items-end pb-1">
-            <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--ink)]">
-              <input
-                type="checkbox"
-                checked={form.isShort}
-                onChange={(e) => {
-                  setIsShortTouched(true);
-                  setForm((p) => ({ ...p, isShort: e.target.checked }));
-                }}
-                className="accent-[var(--brand)]"
-              />
-              <span>فيديو قصير (YouTube Short)</span>
-            </label>
-          </div>
+          {(!parsedVideo.valid || parsedVideo.source === 'youtube') && (
+            <div className="flex items-end pb-1">
+              <label className="inline-flex min-h-[42px] cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2 text-xs font-bold text-[var(--ink)]">
+                <input
+                  type="checkbox"
+                  checked={form.isShort}
+                  onChange={(e) => {
+                    setIsShortTouched(true);
+                    setForm((p) => ({ ...p, isShort: e.target.checked }));
+                  }}
+                  className="accent-[var(--brand)]"
+                />
+                <span>فيديو قصير (YouTube Short)</span>
+              </label>
+            </div>
+          )}
 
           <div className="space-y-1.5 sm:col-span-2">
             <label

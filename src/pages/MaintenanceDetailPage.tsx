@@ -2,6 +2,12 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, ExternalLink, Wrench } from 'lucide-react';
 import { resolveApiUrl } from '../lib/api';
 import { applySeoMetadata } from '../lib/seo';
+import {
+  getVideoOpenLabel,
+  getVideoPlatformLabel,
+  isSafeHttpUrl,
+} from '../lib/youtube';
+import { VideoSourcePlayer } from '../components/video/VideoSourcePlayer';
 import type { MaintenanceFaultItem, MaintenanceSeverity } from '../types';
 
 const BRAND_LABELS: Record<string, string> = {
@@ -186,6 +192,12 @@ export function MaintenanceDetailPage({
           <span>{deviceLabel}</span>
           <span aria-hidden="true">·</span>
           <span className={severityClass}>الخطورة: {severityLabel}</span>
+          {item.source && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{getVideoPlatformLabel(item.source)}</span>
+            </>
+          )}
           {item.updatedAt && (
             <>
               <span aria-hidden="true">·</span>
@@ -211,67 +223,39 @@ export function MaintenanceDetailPage({
       </header>
 
       {/* Video Player */}
-      {item.videoUrl && (
+      {(item.videoUrl || item.youtubeId || item.source) && (
         <section
           aria-label="فيديو شرح العطل"
           className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)]"
         >
-          {item.youtubeId ? (
-            item.isShort ? (
-              <div className="flex justify-center bg-black p-3 sm:p-5">
-                <div className="aspect-[9/16] h-[70vh] max-h-[760px] w-auto max-w-full overflow-hidden rounded-xl bg-black">
-                  <iframe
-                    src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
-                      item.youtubeId
-                    )}?rel=0&modestbranding=1`}
-                    title={item.title}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="h-full w-full border-0"
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="aspect-video w-full overflow-hidden bg-black">
-                <iframe
-                  src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
-                    item.youtubeId
-                  )}?rel=0&modestbranding=1`}
-                  title={item.title}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  className="h-full w-full border-0"
-                />
-              </div>
-            )
-          ) : (
-            <div className="aspect-video w-full bg-black">
-              <video
-                src={item.videoUrl}
-                poster={item.thumbnailUrl || undefined}
-                controls
-                playsInline
-                preload="metadata"
-                className="h-full w-full bg-black object-contain"
-              >
-                متصفحك لا يدعم تشغيل الفيديو مباشرة.
-              </video>
-            </div>
-          )}
+          <div className="p-2 sm:p-3 bg-[var(--bg)]">
+            <VideoSourcePlayer
+              source={item.source}
+              sourceId={item.sourceId}
+              sourceUrl={item.sourceUrl}
+              youtubeId={item.youtubeId}
+              videoUrl={item.videoUrl}
+              thumbnailUrl={item.thumbnailUrl}
+              title={item.title}
+              isShort={item.isShort}
+            />
+          </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--divider)] bg-[var(--surface)] px-4 py-3 text-xs">
             <span className="text-[var(--text-muted)]">
               متوافق مع التشغيل على الموبايل والكمبيوتر
             </span>
-            <a
-              href={item.videoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold text-[var(--link-and-active)] hover:text-[var(--brand-hover)]"
-            >
-              <span>{item.youtubeId ? 'فتح على يوتيوب' : 'فتح رابط الفيديو'}</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+            {(isSafeHttpUrl(item.sourceUrl) || isSafeHttpUrl(item.videoUrl)) && (
+              <a
+                href={isSafeHttpUrl(item.sourceUrl) ? item.sourceUrl : item.videoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[36px] items-center gap-1.5 font-semibold text-[var(--link-and-active)] hover:text-[var(--brand-hover)]"
+              >
+                <span>{getVideoOpenLabel(item.source)}</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
           </div>
         </section>
       )}

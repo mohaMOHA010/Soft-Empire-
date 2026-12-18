@@ -2,13 +2,13 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  Play,
   RotateCcw,
   Search,
-  Wrench,
 } from 'lucide-react';
 import { resolveApiUrl } from '../lib/api';
 import { applySeoMetadata } from '../lib/seo';
+import { getVideoPlatformLabel } from '../lib/youtube';
+import { VideoPlatformMedia } from '../components/video/VideoPlatformMedia';
 import type { MaintenanceFaultItem, MaintenanceSeverity } from '../types';
 
 const BRAND_LABELS: Record<string, string> = {
@@ -79,7 +79,6 @@ function MaintenanceCard({
   item: MaintenanceFaultItem;
   onOpen: (item: MaintenanceFaultItem) => void;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
   const sevClass =
     SEVERITY_TEXT_CLASS[item.severity] || 'text-[var(--warning)]';
 
@@ -89,37 +88,14 @@ function MaintenanceCard({
       onClick={() => onOpen(item)}
       className="group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-right shadow-[var(--shadow)] transition-colors duration-200 hover:border-[var(--brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
     >
-      <div className="relative aspect-video w-full overflow-hidden bg-[var(--brand-dark)]">
-        {item.thumbnailUrl && !imgFailed ? (
-          <img
-            src={item.thumbnailUrl}
-            alt={item.title}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none"
-          />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--brand-dark)] px-4 text-center">
-            <Wrench className="h-8 w-8 text-[var(--accent)]" />
-            <span className="line-clamp-1 text-xs font-bold text-[var(--on-dark-muted)]">
-              {labelBrand(item.brand)} · {labelDevice(item.deviceType)}
-            </span>
-          </div>
-        )}
-
-        {item.videoUrl && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35"
-          >
-            <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-[var(--brand-dark)]/90 text-[var(--accent)] transition-transform duration-200 group-hover:scale-105">
-              <Play className="h-5 w-5 fill-current" />
-            </span>
-          </div>
-        )}
-      </div>
+      <VideoPlatformMedia
+        source={item.source}
+        thumbnailUrl={item.thumbnailUrl}
+        youtubeId={item.youtubeId}
+        title={item.title}
+        isShort={item.isShort}
+        showPlayOverlay={Boolean(item.videoUrl || item.youtubeId || item.source)}
+      />
 
       <div className="flex flex-1 flex-col justify-between gap-2.5 p-4 text-right">
         <div className="space-y-1.5">
@@ -142,6 +118,12 @@ function MaintenanceCard({
           <span>{labelDevice(item.deviceType)}</span>
           <span aria-hidden="true">·</span>
           <span className={sevClass}>{labelSeverity(item.severity)}</span>
+          {item.source && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{getVideoPlatformLabel(item.source)}</span>
+            </>
+          )}
         </div>
       </div>
     </button>

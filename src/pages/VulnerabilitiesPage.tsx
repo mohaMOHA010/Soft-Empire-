@@ -18,9 +18,20 @@ import {
 } from 'lucide-react';
 import { applySeoMetadata } from '../lib/seo';
 import { resolveApiUrl } from '../lib/api';
+import {
+  type VideoSource,
+  getVideoOpenLabel,
+  getVideoPlatformLabel,
+  isSafeHttpUrl,
+} from '../lib/youtube';
+import { VideoPlatformMedia } from '../components/video/VideoPlatformMedia';
+import { VideoSourcePlayer } from '../components/video/VideoSourcePlayer';
 
 export interface VulnerabilityVideo {
   id: string;
+  source: VideoSource;
+  sourceId: string;
+  sourceUrl: string;
   t: string;
   s: number;
   d: string;
@@ -36,6 +47,10 @@ export interface VulnerabilityVideo {
 
 interface VulnerabilityApiItem {
   id: string;
+  source?: VideoSource;
+  sourceId?: string;
+  sourceUrl?: string;
+  youtubeId?: string | null;
   title: string;
   durationSeconds?: number;
   publishedOn?: string;
@@ -51,14 +66,38 @@ interface VulnerabilityApiItem {
 
 function mapApiVideo(item: VulnerabilityApiItem): VulnerabilityVideo {
   const id = String(item.id || '').trim();
+  const source: VideoSource =
+    item.source === 'tiktok' ||
+    item.source === 'facebook' ||
+    item.source === 'youtube'
+      ? item.source
+      : 'youtube';
+  const sourceId = String(
+    item.sourceId || (source === 'youtube' ? item.youtubeId || id : '')
+  ).trim();
+  const isShort = Boolean(item.isShort);
+  const fallbackSourceUrl =
+    source === 'youtube' && sourceId
+      ? isShort
+        ? `https://www.youtube.com/shorts/${encodeURIComponent(sourceId)}`
+        : `https://www.youtube.com/watch?v=${encodeURIComponent(sourceId)}`
+      : '';
+  const sourceUrl = String(item.sourceUrl || fallbackSourceUrl).trim();
   const thumb = String(item.thumbnailUrl || '').trim();
+  const defaultThumb =
+    source === 'youtube' && sourceId
+      ? `https://i.ytimg.com/vi/${encodeURIComponent(sourceId)}/maxresdefault.jpg`
+      : '';
   return {
     id,
+    source,
+    sourceId,
+    sourceUrl,
     t: String(item.title || ''),
     s: Math.max(0, Math.floor(Number(item.durationSeconds || 0) || 0)),
     d: String(item.publishedOn || ''),
-    th: thumb || `https://i.ytimg.com/vi/${encodeURIComponent(id)}/maxresdefault.jpg`,
-    sh: Boolean(item.isShort),
+    th: thumb || defaultThumb,
+    sh: source === 'youtube' ? isShort : false,
     c: String(item.category || 'multi'),
     b: String(item.brand || 'generic'),
     k: String(item.kind || 'frp_bypass'),
@@ -233,7 +272,7 @@ const STAGGER_DELAY_CLASSES = [
 ] as const;
 
 const LEGAL_NOTICE_TEXT =
-  'هذا القسم مكتبة تعليمية لفيديوهات منشورة على يوتيوب تشرح الثغرات وطرق حماية الأجهزة، والمحتوى ملك أصحابه ويُعرض من خلال مشغل يوتيوب الرسمي. لا نقدم أدوات أو برامج أو خطوات تنفيذ.';
+  'هذا القسم مكتبة تعليمية لفيديوهات منشورة على يوتيوب وتيك توك وفيسبوك تشرح الثغرات وطرق حماية الأجهزة، والمحتوى ملك أصحابه ويُعرض من خلال المشغلات الرسمية. لا نقدم أدوات أو برامج أو خطوات تنفيذ.';
 
 function normalizeChar(ch: string): string {
   if (ch === 'أ' || ch === 'إ' || ch === 'آ') return 'ا';
@@ -475,21 +514,26 @@ function getCanonicalKind(video: VulnerabilityVideo): 'فيديو' | 'شورتس
   return video.sh ? 'شورتس' : 'فيديو';
 }
 
-function isSafeYtImgUrl(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' && parsed.hostname === 'i.ytimg.com';
-  } catch {
-    return false;
-  }
-}
-
 function getSafeThumbnailUrl(video: VulnerabilityVideo): string {
-  if (video.th && isSafeYtImgUrl(video.th)) {
+  if (video.th && isSafeHttpUrl(video.th)) {
     return video.th;
   }
-  const safeId = encodeURIComponent(video.id);
-  return `https://i.ytimg.com/vi/${safeId}/maxresdefault.jpg`;
+  if (video.source === 'youtube' && video.sourceId) {
+    return `https://i.ytimg.com/vi/${encodeURIComponent(video.sourceId)}/maxresdefault.jpg`;
+  }
+  return '';
+}
+
+function getSafeExternalVideoUrl(video: VulnerabilityVideo): string {
+  if (video.sourceUrl && isSafeHttpUrl(video.sourceUrl)) {
+    return video.sourceUrl;
+  }
+  if (video.source === 'youtube' && video.sourceId) {
+    return video.sh
+      ? `https://www.youtube.com/shorts/${encodeURIComponent(video.sourceId)}`
+      : `https://www.youtube.com/watch?v=${encodeURIComponent(video.sourceId)}`;
+  }
+  return '';
 }
 
 function formatIsoDuration(seconds: number): string {
@@ -609,7 +653,6 @@ function VideoCard({
   delayClass: string;
   onOpen: (video: VulnerabilityVideo, triggerEl: HTMLButtonElement) => void;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
   const thumbSrc = getSafeThumbnailUrl(video);
 
   return (
@@ -622,25 +665,17 @@ function VideoCard({
         revealed ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'
       }`}
     >
-      <div
-        className={`w-full overflow-hidden bg-[var(--brand-dark)] ${
-          isShort ? 'aspect-[9/16]' : 'aspect-video'
-        }`}
-      >
-        {!imgFailed && (
-          <img
-            src={thumbSrc}
-            alt={video.t}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none"
-          />
-        )}
-      </div>
+      <VideoPlatformMedia
+        source={video.source}
+        thumbnailUrl={thumbSrc}
+        youtubeId={video.source === 'youtube' ? video.sourceId : null}
+        title={video.t}
+        isShort={isShort || video.sh}
+        aspectClass={isShort ? 'aspect-[9/16]' : 'aspect-video'}
+        showPlayOverlay={false}
+      />
 
-      <div className="flex flex-1 items-start p-3.5 text-right">
+      <div className="flex flex-1 flex-col justify-between gap-2 p-3.5 text-right">
         <span
           title={video.t}
           dir="auto"
@@ -648,6 +683,11 @@ function VideoCard({
         >
           {renderHighlightedTitle(video.t, highlightTokens)}
         </span>
+        {video.source !== 'youtube' && (
+          <span className="text-[11px] font-semibold text-[var(--link-and-active)]">
+            {getVideoPlatformLabel(video.source)}
+          </span>
+        )}
       </div>
     </button>
   );
@@ -860,7 +900,11 @@ export function VulnerabilitiesPage({
       setDeepLinkedVideo(null);
       return;
     }
-    const inPage = publishedVideos.find((v) => v.id === activeVideoId);
+    const inPage = publishedVideos.find(
+      (v) =>
+        v.id === activeVideoId ||
+        (v.source === 'youtube' && v.sourceId === activeVideoId)
+    );
     if (inPage) {
       setDeepLinkedVideo(inPage);
       return;
@@ -1036,13 +1080,25 @@ export function VulnerabilitiesPage({
 
   const activeVideoIndex = useMemo(() => {
     if (!activeVideoId) return -1;
-    return orderedFilteredList.findIndex((v) => v.id === activeVideoId);
+    return orderedFilteredList.findIndex(
+      (v) =>
+        v.id === activeVideoId ||
+        (v.source === 'youtube' && v.sourceId === activeVideoId)
+    );
   }, [activeVideoId, orderedFilteredList]);
 
   const activeVideo = useMemo(() => {
     if (!activeVideoId) return null;
     if (activeVideoIndex !== -1) return orderedFilteredList[activeVideoIndex];
-    return publishedVideos.find((v) => v.id === activeVideoId) || deepLinkedVideo || null;
+    return (
+      publishedVideos.find(
+        (v) =>
+          v.id === activeVideoId ||
+          (v.source === 'youtube' && v.sourceId === activeVideoId)
+      ) ||
+      deepLinkedVideo ||
+      null
+    );
   }, [activeVideoId, activeVideoIndex, orderedFilteredList, publishedVideos, deepLinkedVideo]);
 
   const suggestedBrands = useMemo(() => {
@@ -1079,9 +1135,10 @@ export function VulnerabilitiesPage({
         : 'https://soft-empire.com';
     const pageUrl = `${origin}/vulnerabilities`;
     const firstHeroThumb =
-      publishedVideos.length > 0
-        ? getSafeThumbnailUrl(publishedVideos[0])
-        : undefined;
+      publishedVideos.map(getSafeThumbnailUrl).find(Boolean) || undefined;
+    const youtubeSeoVideos = publishedVideos.filter(
+      (v) => v.source === 'youtube' && Boolean(v.sourceId)
+    );
 
     const itemList = {
       '@context': 'https://schema.org',
@@ -1089,7 +1146,7 @@ export function VulnerabilitiesPage({
       name: 'الثغرات – مكتبة فيديوهات الثغرات وحماية الأجهزة',
       url: pageUrl,
       numberOfItems: totalResults || publishedVideos.length,
-      itemListElement: publishedVideos.map((v, idx) => {
+      itemListElement: youtubeSeoVideos.map((v, idx) => {
         const videoObj: Record<string, unknown> = {
           '@type': 'VideoObject',
           name: v.t,
@@ -1097,7 +1154,7 @@ export function VulnerabilitiesPage({
           thumbnailUrl: getSafeThumbnailUrl(v),
           uploadDate: v.d,
           embedUrl: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(
-            v.id
+            v.sourceId
           )}`,
         };
         if (v.s > 0) {
@@ -1133,7 +1190,7 @@ export function VulnerabilitiesPage({
     applySeoMetadata({
       title: 'الثغرات – مكتبة فيديوهات الثغرات وحماية الأجهزة | Soft Empire',
       description:
-        'مكتبة فيديوهات تعليمية مشروحة لفهم ثغرات الهواتف الذكية وطرق حماية الأجهزة على يوتيوب، مصنفة حسب النظام والماركة والبحث السريع.',
+        'مكتبة فيديوهات تعليمية مشروحة لفهم ثغرات الهواتف الذكية وطرق حماية الأجهزة، مصنفة حسب النظام والماركة والبحث السريع.',
       path: '/vulnerabilities',
       image: firstHeroThumb,
       structuredData: [itemList, breadcrumbList],
@@ -1723,38 +1780,24 @@ export function VulnerabilitiesPage({
               </button>
             </div>
 
-            {/* YouTube-nocookie Iframe */}
-            <div className="flex flex-1 items-center justify-center overflow-hidden bg-black p-2 sm:p-4">
-              {getCanonicalKind(activeVideo) === 'شورتس' ? (
-                <div className="aspect-[9/16] h-[75vh] max-h-[80vh] w-auto max-w-full overflow-hidden rounded-xl bg-black">
-                  <iframe
-                    key={activeVideo.id}
-                    src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
-                      activeVideo.id
-                    )}?autoplay=1&rel=0&modestbranding=1`}
-                    title={activeVideo.t}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="h-full w-full border-0"
-                  />
-                </div>
-              ) : (
-                <div className="aspect-video w-full overflow-hidden rounded-xl bg-black">
-                  <iframe
-                    key={activeVideo.id}
-                    src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(
-                      activeVideo.id
-                    )}?autoplay=1&rel=0&modestbranding=1`}
-                    title={activeVideo.t}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="h-full w-full border-0"
-                  />
-                </div>
-              )}
+            {/* Multi-Source Lazy Video Player (mounts only when modal is open) */}
+            <div className="flex flex-1 items-center justify-center overflow-y-auto bg-[var(--bg)] p-2 sm:p-4">
+              <div className="w-full">
+                <VideoSourcePlayer
+                  source={activeVideo.source}
+                  sourceId={activeVideo.sourceId}
+                  sourceUrl={activeVideo.sourceUrl}
+                  youtubeId={
+                    activeVideo.source === 'youtube' ? activeVideo.sourceId : null
+                  }
+                  thumbnailUrl={getSafeThumbnailUrl(activeVideo)}
+                  title={activeVideo.t}
+                  isShort={getCanonicalKind(activeVideo) === 'شورتس'}
+                />
+              </div>
             </div>
 
-            {/* Modal Bottom Controls: Previous/Next + Fallback YouTube Link */}
+            {/* Modal Bottom Controls: Previous/Next + Fallback Platform Link */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--divider)] px-4 py-3 sm:px-5">
               <div className="flex items-center gap-2">
                 <button
@@ -1779,17 +1822,17 @@ export function VulnerabilitiesPage({
                 </button>
               </div>
 
-              <a
-                href={`https://www.youtube.com/watch?v=${encodeURIComponent(
-                  activeVideo.id
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--link-and-active)] transition-colors hover:text-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
-              >
-                <span>فتح على يوتيوب</span>
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              {getSafeExternalVideoUrl(activeVideo) && (
+                <a
+                  href={getSafeExternalVideoUrl(activeVideo)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--link-and-active)] transition-colors hover:text-[var(--brand-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+                >
+                  <span>{getVideoOpenLabel(activeVideo.source)}</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              )}
             </div>
           </div>
         </div>

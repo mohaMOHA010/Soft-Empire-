@@ -216,6 +216,9 @@ const COLUMN_DEFS: Array<{ name: string; sql: string }> = [
   { name: 'video_url', sql: "video_url TEXT NOT NULL DEFAULT ''" },
   { name: 'youtube_url', sql: "youtube_url TEXT NOT NULL DEFAULT ''" },
   { name: 'youtube_id', sql: "youtube_id TEXT NOT NULL DEFAULT ''" },
+  { name: 'source', sql: "source TEXT NOT NULL DEFAULT 'youtube'" },
+  { name: 'source_id', sql: "source_id TEXT NOT NULL DEFAULT ''" },
+  { name: 'source_url', sql: "source_url TEXT NOT NULL DEFAULT ''" },
   { name: 'thumbnail_url', sql: "thumbnail_url TEXT NOT NULL DEFAULT ''" },
   { name: 'is_short', sql: 'is_short INTEGER NOT NULL DEFAULT 0' },
   { name: 'status', sql: "status TEXT NOT NULL DEFAULT 'published'" },
@@ -317,6 +320,9 @@ export async function ensureVideoTableSchema(
             video_url TEXT NOT NULL DEFAULT '',
             youtube_url TEXT NOT NULL DEFAULT '',
             youtube_id TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT 'youtube',
+            source_id TEXT NOT NULL DEFAULT '',
+            source_url TEXT NOT NULL DEFAULT '',
             thumbnail_url TEXT NOT NULL DEFAULT '',
             is_short INTEGER NOT NULL DEFAULT 0 CHECK (is_short IN (0, 1)),
             status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('draft', 'published')),
@@ -342,6 +348,9 @@ export async function ensureVideoTableSchema(
         let addedYoutubeUrl = false;
         let addedSlug = false;
         let addedStatus = false;
+        let addedSource = false;
+        let addedSourceId = false;
+        let addedSourceUrl = false;
 
         for (const col of COLUMN_DEFS) {
           if (!existingCols.has(col.name)) {
@@ -352,6 +361,9 @@ export async function ensureVideoTableSchema(
             if (col.name === 'youtube_url') addedYoutubeUrl = true;
             if (col.name === 'slug') addedSlug = true;
             if (col.name === 'status') addedStatus = true;
+            if (col.name === 'source') addedSource = true;
+            if (col.name === 'source_id') addedSourceId = true;
+            if (col.name === 'source_url') addedSourceUrl = true;
           }
         }
 
@@ -387,6 +399,30 @@ export async function ensureVideoTableSchema(
             .run()
             .catch(() => undefined);
         }
+        if (addedSource) {
+          await db
+            .prepare(
+              `UPDATE ${tableName} SET source = 'youtube' WHERE source IS NULL OR TRIM(source) = ''`
+            )
+            .run()
+            .catch(() => undefined);
+        }
+        if (addedSourceId) {
+          await db
+            .prepare(
+              `UPDATE ${tableName} SET source_id = COALESCE(NULLIF(source_id, ''), NULLIF(youtube_id, ''), '') WHERE TRIM(COALESCE(source_id, '')) = ''`
+            )
+            .run()
+            .catch(() => undefined);
+        }
+        if (addedSourceUrl) {
+          await db
+            .prepare(
+              `UPDATE ${tableName} SET source_url = COALESCE(NULLIF(source_url, ''), NULLIF(youtube_url, ''), NULLIF(video_url, ''), '') WHERE TRIM(COALESCE(source_url, '')) = ''`
+            )
+            .run()
+            .catch(() => undefined);
+        }
       }
 
       // Indexes (safe, non-blocking)
@@ -403,6 +439,12 @@ export async function ensureVideoTableSchema(
       await db
         .prepare(
           `CREATE INDEX IF NOT EXISTS idx_${tableName}_youtube_id ON ${tableName}(youtube_id)`
+        )
+        .run()
+        .catch(() => undefined);
+      await db
+        .prepare(
+          `CREATE INDEX IF NOT EXISTS idx_${tableName}_source ON ${tableName}(source, source_id)`
         )
         .run()
         .catch(() => undefined);

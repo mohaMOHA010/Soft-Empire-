@@ -2,14 +2,13 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  Film,
-  Play,
   RotateCcw,
   Search,
 } from 'lucide-react';
 import { resolveApiUrl } from '../lib/api';
 import { applySeoMetadata } from '../lib/seo';
-import { buildYouTubeFallbackThumbnailUrl } from '../lib/youtube';
+import { getVideoPlatformLabel } from '../lib/youtube';
+import { VideoPlatformMedia } from '../components/video/VideoPlatformMedia';
 import type { IspVideoItem } from '../types';
 
 const PAGE_LIMIT = 12;
@@ -32,29 +31,10 @@ function IspVideoCard({
   item: IspVideoItem;
   onOpen: (item: IspVideoItem) => void;
 }) {
-  const [thumbStage, setThumbStage] = useState<'primary' | 'fallback' | 'error'>('primary');
-
-  useEffect(() => {
-    setThumbStage('primary');
-  }, [item.id, item.thumbnailUrl, item.youtubeId]);
-
-  const activeThumb =
-    thumbStage === 'primary'
-      ? item.thumbnailUrl
-      : thumbStage === 'fallback' && item.youtubeId
-        ? buildYouTubeFallbackThumbnailUrl(item.youtubeId)
-        : '';
-
-  const handleImgError = () => {
-    if (thumbStage === 'primary' && item.youtubeId) {
-      const fallbackUrl = buildYouTubeFallbackThumbnailUrl(item.youtubeId);
-      if (fallbackUrl && fallbackUrl !== item.thumbnailUrl) {
-        setThumbStage('fallback');
-        return;
-      }
-    }
-    setThumbStage('error');
-  };
+  const badgeText =
+    item.source === 'youtube' && item.isShort
+      ? 'YouTube Short'
+      : getVideoPlatformLabel(item.source);
 
   return (
     <button
@@ -62,41 +42,21 @@ function IspVideoCard({
       onClick={() => onOpen(item)}
       className="group flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-right shadow-[var(--shadow)] transition-colors duration-200 hover:border-[var(--brand)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
     >
-      <div className="relative aspect-video w-full overflow-hidden bg-[var(--brand-dark)]">
-        {activeThumb && thumbStage !== 'error' ? (
-          <img
-            src={activeThumb}
-            alt={item.title}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onError={handleImgError}
-            className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.03] motion-reduce:transform-none motion-reduce:transition-none"
-          />
-        ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--brand-dark)] px-4 text-center">
-            <Film className="h-8 w-8 text-[var(--accent)]" />
-            <span className="line-clamp-1 text-xs font-bold text-[var(--on-dark-muted)]">
-              {item.isShort ? 'YouTube Short' : 'isp'}
+      <VideoPlatformMedia
+        source={item.source}
+        thumbnailUrl={item.thumbnailUrl}
+        youtubeId={item.youtubeId}
+        title={item.title}
+        isShort={item.isShort}
+        showPlayOverlay={true}
+        topBadge={
+          item.source === 'youtube' && item.isShort ? (
+            <span className="absolute right-2.5 top-2.5 rounded-lg border border-white/20 bg-[var(--brand-dark)]/90 px-2 py-0.5 text-[11px] font-bold text-[var(--accent)]">
+              Shorts
             </span>
-          </div>
-        )}
-
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35"
-        >
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-[var(--brand-dark)]/90 text-[var(--accent)] transition-transform duration-200 group-hover:scale-105">
-            <Play className="h-5 w-5 fill-current" />
-          </span>
-        </div>
-
-        {item.isShort && (
-          <span className="absolute right-2.5 top-2.5 rounded-lg border border-white/20 bg-[var(--brand-dark)]/90 px-2 py-0.5 text-[11px] font-bold text-[var(--accent)]">
-            Shorts
-          </span>
-        )}
-      </div>
+          ) : undefined
+        }
+      />
 
       <div className="flex flex-1 flex-col justify-between gap-2.5 p-4 text-right">
         <div className="space-y-1.5">
@@ -117,9 +77,7 @@ function IspVideoCard({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--divider)] pt-2.5 text-[11px] font-semibold text-[var(--text-muted)]">
-          <span className="text-[var(--link-and-active)]">
-            {item.isShort ? 'YouTube Short' : 'فيديو يوتيوب'}
-          </span>
+          <span className="text-[var(--link-and-active)]">{badgeText}</span>
           {item.updatedAt && (
             <span dir="ltr" className="font-mono tabular-nums">
               {item.updatedAt.slice(0, 10)}

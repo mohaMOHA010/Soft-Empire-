@@ -551,6 +551,8 @@ export interface AuditLogItem {
   created_at: string;
 }
 
+export type VideoSource = 'youtube' | 'tiktok' | 'facebook';
+
 export type MaintenanceSeverity = 'low' | 'medium' | 'high' | 'critical';
 export type MaintenanceStatus = 'draft' | 'published';
 
@@ -565,6 +567,9 @@ export interface MaintenanceFaultItem {
   severity: MaintenanceSeverity;
   videoUrl: string;
   thumbnailUrl: string;
+  source: VideoSource | null;
+  sourceId: string;
+  sourceUrl: string;
   youtubeId: string | null;
   isShort: boolean;
   status: MaintenanceStatus;
@@ -582,6 +587,9 @@ export interface SiteVideoItem {
   summary: string;
   description: string;
   videoUrl: string;
+  source: VideoSource;
+  sourceId: string;
+  sourceUrl: string;
   youtubeId: string;
   thumbnailUrl: string;
   isShort: boolean;
@@ -600,6 +608,9 @@ export interface IspVideoItem {
   summary: string;
   description: string;
   videoUrl: string;
+  source: VideoSource;
+  sourceId: string;
+  sourceUrl: string;
   youtubeId: string;
   thumbnailUrl: string;
   isShort: boolean;

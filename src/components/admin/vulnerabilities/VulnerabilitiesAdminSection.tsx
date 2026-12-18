@@ -12,9 +12,12 @@ import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { apiRequest } from '../../../lib/api';
 import {
-  buildYouTubeFallbackThumbnailUrl,
-  parseYouTubeUrl,
+  UNSUPPORTED_VIDEO_URL_ERROR,
+  type VideoSource,
+  getVideoPlatformLabel,
+  parseVideoUrl,
 } from '../../../lib/youtube';
+import { VideoPlatformMedia } from '../../video/VideoPlatformMedia';
 import { SharedDeleteModal } from '../shared/SharedDeleteModal';
 import { SharedEditModal } from '../shared/SharedEditModal';
 
@@ -22,6 +25,10 @@ const ADMIN_PAGE_LIMIT = 12;
 
 interface AdminVulnerabilityVideo {
   id: string;
+  source?: VideoSource;
+  sourceId?: string;
+  sourceUrl?: string;
+  youtubeId?: string | null;
   title: string;
   durationSeconds: number;
   publishedOn: string;
@@ -126,7 +133,6 @@ export function VulnerabilitiesAdminSection() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [isShortTouched, setIsShortTouched] = useState(false);
-  const [previewFallbackThumb, setPreviewFallbackThumb] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(createInitialFormState);
 
@@ -181,30 +187,34 @@ export function VulnerabilitiesAdminSection() {
     setEditingId(null);
     setForm(createInitialFormState());
     setIsShortTouched(false);
-    setPreviewFallbackThumb(false);
     setFormOpen(true);
     setFormError(null);
     setError(null);
   };
 
   const openEditForm = (video: AdminVulnerabilityVideo) => {
+    const src: VideoSource = video.source || 'youtube';
+    const refId = video.sourceId || video.youtubeId || video.id;
+    const fallbackUrl =
+      src === 'youtube'
+        ? video.isShort
+          ? `https://www.youtube.com/shorts/${refId}`
+          : `https://www.youtube.com/watch?v=${refId}`
+        : '';
     setEditingId(video.id);
     setForm({
-      youtubeUrl: video.isShort
-        ? `https://www.youtube.com/shorts/${video.id}`
-        : `https://www.youtube.com/watch?v=${video.id}`,
+      youtubeUrl: video.sourceUrl || fallbackUrl,
       title: video.title,
       brand: video.brand || 'generic',
       category: video.category || 'android',
       kind: video.kind || 'frp_bypass',
-      isShort: Boolean(video.isShort),
+      isShort: src === 'youtube' ? Boolean(video.isShort) : false,
       lang: video.lang || 'ar',
       tagsText: Array.isArray(video.tags) ? video.tags.join(', ') : '',
       publishedOn: video.publishedOn || getTodayDateString(),
       isPublished: Boolean(video.isPublished),
     });
     setIsShortTouched(false);
-    setPreviewFallbackThumb(false);
     setFormOpen(true);
     setFormError(null);
     setError(null);
@@ -213,26 +223,32 @@ export function VulnerabilitiesAdminSection() {
   const closeForm = () => {
     setFormOpen(false);
     setIsShortTouched(false);
-    setPreviewFallbackThumb(false);
     setEditingId(null);
     setFormError(null);
     setForm(createInitialFormState());
   };
 
   const handleYoutubeUrlChange = (value: string) => {
-    const parsed = parseYouTubeUrl(value);
-    const looksLikeShort = parsed.valid ? parsed.isShort : /\/shorts\//i.test(value);
+    const parsed = parseVideoUrl(value);
+    const looksLikeShort =
+      parsed.valid && parsed.source === 'youtube'
+        ? parsed.isShort
+        : /youtube\.com\/shorts\//i.test(value);
     setFormError(null);
-    setPreviewFallbackThumb(false);
     setForm((prev) => ({
       ...prev,
       youtubeUrl: value,
-      isShort: isShortTouched ? prev.isShort : looksLikeShort,
+      isShort:
+        parsed.valid && parsed.source !== 'youtube'
+          ? false
+          : isShortTouched
+            ? prev.isShort
+            : looksLikeShort,
     }));
   };
 
-  const parsedYouTube = useMemo(
-    () => parseYouTubeUrl(form.youtubeUrl),
+  const parsedVideo = useMemo(
+    () => parseVideoUrl(form.youtubeUrl),
     [form.youtubeUrl]
   );
 
@@ -244,11 +260,9 @@ export function VulnerabilitiesAdminSection() {
     } = {};
 
     if (!form.youtubeUrl.trim()) {
-      errors.youtubeUrl = 'يرجى لصق رابط فيديو يوتيوب صحيح.';
-    } else if (!parsedYouTube.valid || !parsedYouTube.youtubeId) {
-      errors.youtubeUrl =
-        parsedYouTube.error ||
-        'رابط يوتيوب غير صحيح. الصق رابط watch أو youtu.be أو shorts.';
+      errors.youtubeUrl = 'يرجى لصق رابط فيديو (يوتيوب أو تيك توك أو فيسبوك).';
+    } else if (!parsedVideo.valid || !parsedVideo.source) {
+      errors.youtubeUrl = parsedVideo.error || UNSUPPORTED_VIDEO_URL_ERROR;
     }
 
     const trimmedTitle = form.title.trim();
@@ -262,7 +276,7 @@ export function VulnerabilitiesAdminSection() {
     }
 
     return errors;
-  }, [form.publishedOn, form.title, form.youtubeUrl, parsedYouTube]);
+  }, [form.publishedOn, form.title, form.youtubeUrl, parsedVideo]);
 
   const isFormValid = Object.keys(fieldErrors).length === 0;
 
@@ -280,6 +294,23 @@ export function VulnerabilitiesAdminSection() {
         .map((t) => t.trim())
         .filter(Boolean);
 
+      const payload = {
+        youtubeUrl: form.youtubeUrl.trim(),
+        videoUrl: form.youtubeUrl.trim(),
+        source: parsedVideo.source,
+        sourceId: parsedVideo.sourceId || '',
+        sourceUrl: parsedVideo.sourceUrl || form.youtubeUrl.trim(),
+        title: form.title.trim(),
+        brand: form.brand || 'generic',
+        category: form.category || 'android',
+        kind: form.kind || 'frp_bypass',
+        isShort: parsedVideo.source === 'youtube' ? form.isShort : false,
+        lang: form.lang || 'ar',
+        tags,
+        publishedOn: form.publishedOn.trim() || getTodayDateString(),
+        isPublished: form.isPublished,
+      };
+
       if (editingId) {
         const res = await apiRequest<{
           ok: boolean;
@@ -288,18 +319,7 @@ export function VulnerabilitiesAdminSection() {
         }>(`/api/admin/vulnerabilities/${encodeURIComponent(editingId)}`, {
           method: 'PATCH',
           token,
-          body: {
-            youtubeUrl: form.youtubeUrl.trim(),
-            title: form.title.trim(),
-            brand: form.brand || 'generic',
-            category: form.category || 'android',
-            kind: form.kind || 'frp_bypass',
-            isShort: form.isShort,
-            lang: form.lang || 'ar',
-            tags,
-            publishedOn: form.publishedOn.trim() || getTodayDateString(),
-            isPublished: form.isPublished,
-          },
+          body: payload,
         });
         if (res?.video) {
           const updated = res.video;
@@ -318,18 +338,7 @@ export function VulnerabilitiesAdminSection() {
         }>('/api/admin/vulnerabilities', {
           method: 'POST',
           token,
-          body: {
-            youtubeUrl: form.youtubeUrl.trim(),
-            title: form.title.trim(),
-            brand: form.brand,
-            category: form.category,
-            kind: form.kind,
-            isShort: form.isShort,
-            lang: form.lang,
-            tags,
-            publishedOn: form.publishedOn.trim(),
-            isPublished: form.isPublished,
-          },
+          body: payload,
         });
         if (res?.video) {
           const created = res.video;
@@ -398,13 +407,6 @@ export function VulnerabilitiesAdminSection() {
     }
   };
 
-  const previewThumbUrl =
-    parsedYouTube.valid && parsedYouTube.youtubeId
-      ? previewFallbackThumb
-        ? buildYouTubeFallbackThumbnailUrl(parsedYouTube.youtubeId)
-        : parsedYouTube.thumbnailUrl
-      : '';
-
   return (
     <div className="space-y-6">
       {/* Header Bar */}
@@ -418,7 +420,7 @@ export function VulnerabilitiesAdminSection() {
               إدارة فيديوهات الثغرات ({total.toLocaleString('en-US')})
             </h2>
             <p className="text-xs text-[var(--text-muted)]">
-              اضغط على أي صف للتحرير الفوري، أو أضف فيديو جديد مع معاينة يوتيوب المباشرة
+              اضغط على أي صف للتحرير الفوري، أو أضف فيديو جديد من يوتيوب أو تيك توك أو فيسبوك
             </p>
           </div>
         </div>
@@ -446,7 +448,7 @@ export function VulnerabilitiesAdminSection() {
           type="search"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="ابحث بالعنوان أو الماركة أو معرف يوتيوب..."
+          placeholder="ابحث بالعنوان أو الماركة أو معرف الفيديو..."
           aria-label="ابحث في فيديوهات الثغرات"
           className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] py-2.5 pr-10 pl-4 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
         />
@@ -484,11 +486,11 @@ export function VulnerabilitiesAdminSection() {
                   >
                     <td className="px-4 py-3.5 max-w-md">
                       <div className="font-bold text-[var(--ink)] line-clamp-2" dir="auto">
-                        {video.title || video.id}
+                        {video.title || video.sourceId || video.id}
                       </div>
                       <div className="mt-0.5 text-[11px] font-mono text-[var(--text-faint)]" dir="ltr">
-                        {video.id}
-                        {video.isShort ? ' · Short' : ''}
+                        {getVideoPlatformLabel(video.source || 'youtube')} · {video.sourceId || video.id}
+                        {video.source === 'youtube' && video.isShort ? ' · Short' : ''}
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-xs font-semibold text-[var(--ink)] whitespace-nowrap">
@@ -591,8 +593,8 @@ export function VulnerabilitiesAdminSection() {
         title={editingId ? 'تعديل فيديو الثغرة' : 'إضافة فيديو ثغرة جديد'}
         subtitle={
           editingId
-            ? 'عدّل رابط يوتيوب أو التصنيف أو حالة النشر ثم اضغط حفظ.'
-            : 'الصق رابط يوتيوب ليتم استخراج المعرف والصورة المصغرة تلقائياً.'
+            ? 'عدّل رابط الفيديو أو التصنيف أو حالة النشر ثم اضغط حفظ.'
+            : 'الصق رابط يوتيوب أو تيك توك أو فيسبوك ليتم التعرف على المنصة ومعرف الفيديو تلقائياً.'
         }
         onClose={closeForm}
         onSubmit={handleSubmit}
@@ -608,7 +610,7 @@ export function VulnerabilitiesAdminSection() {
             htmlFor="vuln-youtube-url"
             className="block text-xs font-bold text-[var(--text-muted)]"
           >
-            لينك يوتيوب
+            لينك الفيديو (يوتيوب / تيك توك / فيسبوك)
           </label>
           <input
             id="vuln-youtube-url"
@@ -617,7 +619,7 @@ export function VulnerabilitiesAdminSection() {
             value={form.youtubeUrl}
             onChange={(e) => handleYoutubeUrlChange(e.target.value)}
             aria-invalid={Boolean(fieldErrors.youtubeUrl)}
-            placeholder="https://www.youtube.com/watch?v=... أو youtu.be/..."
+            placeholder="youtube.com/... أو tiktok.com/... أو facebook.com/... أو fb.watch/..."
             className={`w-full rounded-xl border bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
               fieldErrors.youtubeUrl
                 ? 'border-[var(--danger)] focus:border-[var(--danger)]'
@@ -630,30 +632,42 @@ export function VulnerabilitiesAdminSection() {
             </p>
           )}
 
-          {!fieldErrors.youtubeUrl && parsedYouTube.youtubeId && (
+          {!fieldErrors.youtubeUrl && parsedVideo.valid && parsedVideo.source && (
             <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
-              {previewThumbUrl && (
-                <img
-                  src={previewThumbUrl}
-                  alt="معاينة الصورة المصغرة"
-                  onError={() => setPreviewFallbackThumb(true)}
-                  className="h-14 w-24 shrink-0 rounded-lg border border-[var(--border)] object-cover bg-black"
+              <div className="w-24 shrink-0 overflow-hidden rounded-lg border border-[var(--border)]">
+                <VideoPlatformMedia
+                  source={parsedVideo.source}
+                  thumbnailUrl={parsedVideo.thumbnailUrl}
+                  youtubeId={parsedVideo.youtubeId}
+                  title={form.title || getVideoPlatformLabel(parsedVideo.source)}
+                  isShort={parsedVideo.source === 'youtube' ? form.isShort : false}
+                  showPlayOverlay={false}
                 />
-              )}
+              </div>
               <div className="min-w-0 flex-1 space-y-1 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-bold text-[var(--link-and-active)]">
-                    {form.isShort ? 'تم اكتشاف YouTube Short' : 'فيديو يوتيوب عادي'}
+                    {parsedVideo.source === 'youtube'
+                      ? form.isShort
+                        ? 'تم اكتشاف YouTube Short'
+                        : 'فيديو يوتيوب'
+                      : getVideoPlatformLabel(parsedVideo.source)}
                   </span>
-                  <span className="font-mono text-[var(--text-muted)]" dir="ltr">
-                    ID: {parsedYouTube.youtubeId}
-                  </span>
+                  {parsedVideo.sourceId ? (
+                    <span className="font-mono text-[var(--text-muted)]" dir="ltr">
+                      ID: {parsedVideo.sourceId}
+                    </span>
+                  ) : parsedVideo.needsServerResolve ? (
+                    <span className="text-[var(--text-muted)]">
+                      رابط مختصر — سيتم فكه تلقائياً عند الحفظ
+                    </span>
+                  ) : null}
                 </div>
                 <p
                   className="truncate font-mono text-[11px] text-[var(--text-faint)]"
                   dir="ltr"
                 >
-                  {previewThumbUrl}
+                  {parsedVideo.sourceUrl}
                 </p>
               </div>
             </div>
@@ -676,7 +690,11 @@ export function VulnerabilitiesAdminSection() {
                 setForm((p) => ({ ...p, title: e.target.value }))
               }
               aria-invalid={Boolean(fieldErrors.title)}
-              placeholder="اختياري — يُجلب تلقائياً من يوتيوب لو فاضي"
+              placeholder={
+                parsedVideo.source === 'facebook'
+                  ? 'اكتب عنوان الفيديو (فيسبوك لا يوفر عنواناً تلقائياً)'
+                  : 'اختياري مع يوتيوب وتيك توك — يُجلب تلقائياً لو فاضي'
+              }
               className={`w-full rounded-xl border bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
                 fieldErrors.title
                   ? 'border-[var(--danger)] focus:border-[var(--danger)]'
@@ -845,18 +863,20 @@ export function VulnerabilitiesAdminSection() {
             <span>منشور</span>
           </label>
 
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-muted)]">
-            <input
-              type="checkbox"
-              checked={form.isShort}
-              onChange={(e) => {
-                setIsShortTouched(true);
-                setForm((p) => ({ ...p, isShort: e.target.checked }));
-              }}
-              className="accent-[var(--brand)]"
-            />
-            <span>فيديو قصير (YouTube Short)</span>
-          </label>
+          {(!parsedVideo.valid || parsedVideo.source === 'youtube') && (
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--text-muted)]">
+              <input
+                type="checkbox"
+                checked={form.isShort}
+                onChange={(e) => {
+                  setIsShortTouched(true);
+                  setForm((p) => ({ ...p, isShort: e.target.checked }));
+                }}
+                className="accent-[var(--brand)]"
+              />
+              <span>فيديو قصير (YouTube Short)</span>
+            </label>
+          )}
         </div>
       </SharedEditModal>
 
