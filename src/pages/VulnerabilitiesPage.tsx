@@ -16,6 +16,8 @@ import {
   ShieldCheck,
   X,
 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { requireAuth } from '../lib/accessGate';
 import { applySeoMetadata } from '../lib/seo';
 import { resolveApiUrl } from '../lib/api';
 import {
@@ -26,6 +28,7 @@ import {
 } from '../lib/youtube';
 import { VideoPlatformMedia } from '../components/video/VideoPlatformMedia';
 import { VideoSourcePlayer } from '../components/video/VideoSourcePlayer';
+import { VideoCommentsSection } from '../components/video/VideoCommentsSection';
 
 export interface VulnerabilityVideo {
   id: string;
@@ -1316,8 +1319,13 @@ export function VulnerabilitiesPage({
     };
   }, [prefersReducedMotion]);
 
+  const { user } = useAuth();
+
   const openModal = useCallback(
     (video: VulnerabilityVideo, triggerEl?: HTMLButtonElement) => {
+      if (!requireAuth('videoPlayback', Boolean(user), onNavigate)) {
+        return;
+      }
       if (triggerEl) lastTriggerRef.current = triggerEl;
       setActiveVideoId(video.id);
       const nextSearch = buildSearchString({
@@ -1336,7 +1344,7 @@ export function VulnerabilitiesPage({
         );
       }
     },
-    [debouncedSearch, filters, sortBy, page]
+    [debouncedSearch, filters, onNavigate, page, sortBy, user]
   );
 
   const closeModal = useCallback(() => {
@@ -1780,8 +1788,8 @@ export function VulnerabilitiesPage({
               </button>
             </div>
 
-            {/* Multi-Source Lazy Video Player (mounts only when modal is open) */}
-            <div className="flex flex-1 items-center justify-center overflow-y-auto bg-[var(--bg)] p-2 sm:p-4">
+            {/* Multi-Source Lazy Video Player (mounts only when modal is open) + Comments */}
+            <div className="flex-1 space-y-4 overflow-y-auto bg-[var(--bg)] p-2 sm:p-4">
               <div className="w-full">
                 <VideoSourcePlayer
                   source={activeVideo.source}
@@ -1795,6 +1803,13 @@ export function VulnerabilitiesPage({
                   isShort={getCanonicalKind(activeVideo) === 'شورتس'}
                 />
               </div>
+
+              <VideoCommentsSection
+                compact
+                videoSource={activeVideo.source || 'youtube'}
+                videoId={activeVideo.sourceId || activeVideo.id}
+                onNavigate={onNavigate}
+              />
             </div>
 
             {/* Modal Bottom Controls: Previous/Next + Fallback Platform Link */}

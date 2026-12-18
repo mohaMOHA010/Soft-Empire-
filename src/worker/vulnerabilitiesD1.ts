@@ -9,6 +9,7 @@ import {
   requirePermission,
   verifySameOrigin,
 } from './authD1';
+import { gateCheck } from './accessGate';
 import {
   type VideoSource,
   UNSUPPORTED_VIDEO_URL_ERROR,
@@ -633,6 +634,225 @@ function parseCommaValues(
   return out;
 }
 
+export type CreateVulnerabilityResult =
+  | { ok: true; video: VulnerabilityVideoDto }
+  | { ok: false; status: number; error: string };
+
+export async function createVulnerabilityVideoRecord(
+  db: NonNullable<AuthD1Env['DB']>,
+  request: Request,
+  actor: { id: string | number; email: string },
+  body: Record<string, unknown>
+): Promise<CreateVulnerabilityResult> {
+  await ensureVulnerabilitySchema(db);
+
+  const explicitUrl = body.videoUrl ?? body.sourceUrl ?? body.youtubeUrl;
+  const rawFallbackId = typeof body.id === 'string' ? body.id.trim() : '';
+  const inputForResolve =
+    explicitUrl !== undefined && explicitUrl !== null && String(explicitUrl).trim()
+      ? explicitUrl
+      : YOUTUBE_ID_RE.test(rawFallbackId)
+        ? `https://www.youtube.com/watch?v=${rawFallbackId}`
+        : rawFallbackId;
+
+  const resolved = await resolveVideoSourceOnServer(inputForResolve, false);
+  if (!resolved.valid || !resolved.source) {
+    return {
+      ok: false,
+      status: 400,
+      error: resolved.error || UNSUPPORTED_VIDEO_URL_ERROR,
+    };
+  }
+
+  const existing = await db
+    .prepare(
+      `SELECT id FROM vulnerability_videos
+       WHERE id = ?
+          OR (source = ? AND TRIM(COALESCE(source_id, '')) != '' AND source_id = ?)
+          OR (TRIM(COALESCE(source_url, '')) != '' AND source_url = ?)
+       LIMIT 1`
+    )
+    .bind(
+      resolved.source === 'youtube' ? resolved.sourceId : '__never__',
+      resolved.source,
+      resolved.sourceId,
+      resolved.sourceUrl
+    )
+    .first<{ id: string }>();
+
+  if (existing) {
+    return { ok: false, status: 409, error: DUPLICATE_LINK_ERROR };
+  }
+
+  const id = crypto.randomUUID();
+  const isShort =
+    resolved.source === 'youtube'
+      ? typeof body.isShort === 'boolean'
+        ? body.isShort
+          ? 1
+          : 0
+        : resolved.isShort
+          ? 1
+          : 0
+      : 0;
+
+  const canonicalSourceUrl =
+    resolved.source === 'youtube' && resolved.sourceId
+      ? isShort
+        ? `https://www.youtube.com/shorts/${encodeURIComponent(resolved.sourceId)}`
+        : `https://www.youtube.com/watch?v=${encodeURIComponent(resolved.sourceId)}`
+      : resolved.sourceUrl;
+
+  const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
+  const rawThumb =
+    typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl.trim() : '';
+  if (rawThumb && !isSafeHttpUrl(rawThumb)) {
+    return { ok: false, status: 400, error: 'رابط الصورة المصغرة غير صالح.' };
+  }
+
+  const shouldFetchMeta =
+    !rawTitle || (resolved.source === 'tiktok' && !rawThumb);
+  const meta = shouldFetchMeta
+    ? await fetchPlatformMetadata(
+        resolved.source,
+        canonicalSourceUrl,
+        resolved.youtubeId,
+        Boolean(isShort)
+      )
+    : { title: '', thumbnailUrl: '' };
+
+  let title = rawTitle || meta.title;
+  if (!title) {
+    if (resolved.source === 'tiktok') {
+      title = 'فيديو تيك توك';
+    } else if (resolved.source === 'facebook') {
+      title = 'فيديو فيسبوك';
+    }
+  }
+
+  const thumbnailUrl =
+    rawThumb ||
+    (resolved.source === 'youtube'
+      ? resolved.thumbnailUrl
+      : resolved.source === 'tiktok'
+        ? meta.thumbnailUrl
+        : '');
+
+  const durationSeconds = normalizeDuration(body.durationSeconds);
+  const publishedOn = normalizeDateString(body.publishedOn, true);
+  const category =
+    typeof body.category === 'string' && body.category.trim()
+      ? body.category.trim().slice(0, 64)
+      : 'android';
+  const brand =
+    typeof body.brand === 'string' && body.brand.trim()
+      ? body.brand.trim().slice(0, 64)
+      : 'generic';
+  const kind =
+    typeof body.kind === 'string' && body.kind.trim()
+      ? body.kind.trim().slice(0, 64)
+      : 'frp_bypass';
+  const lang =
+    typeof body.lang === 'string' && body.lang.trim()
+      ? body.lang.trim().slice(0, 32)
+      : 'ar';
+  const tagsJson = body.tags !== undefined ? serializeTagsInput(body.tags) : '[]';
+  const isPublished =
+    body.isPublished === undefined || body.isPublished === null
+      ? 1
+      : body.isPublished
+        ? 1
+        : 0;
+  const sortOrder =
+    typeof body.sortOrder === 'number' && Number.isFinite(body.sortOrder)
+      ? Math.floor(body.sortOrder)
+      : 0;
+
+  const nowIso = new Date().toISOString();
+  const ip = getClientIp(request);
+  const userAgent = getUserAgent(request);
+
+  const stmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO vulnerability_videos
+          (id, title, duration_seconds, published_on, thumbnail_url, is_short, category, brand, kind, lang, tags, is_published, source, source_id, source_url, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        id,
+        title,
+        durationSeconds,
+        publishedOn,
+        thumbnailUrl,
+        isShort,
+        category,
+        brand,
+        kind,
+        lang,
+        tagsJson,
+        isPublished,
+        resolved.source,
+        resolved.sourceId,
+        canonicalSourceUrl,
+        sortOrder,
+        nowIso,
+        nowIso
+      ),
+    buildAuditStatement(db, {
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      action: 'video.create',
+      targetType: 'vulnerability_video',
+      targetId: id,
+      details: {
+        title,
+        source: resolved.source,
+        sourceId: resolved.sourceId,
+        brand,
+        category,
+        isPublished: Boolean(isPublished),
+      },
+      ip,
+      userAgent,
+      createdAt: nowIso,
+    }),
+  ];
+
+  await db.batch(stmts);
+
+  const created = await db
+    .prepare(
+      `SELECT id, title, duration_seconds, published_on, thumbnail_url, is_short, category, brand, kind, lang, tags, is_published, source, source_id, source_url
+       FROM vulnerability_videos WHERE id = ? LIMIT 1`
+    )
+    .bind(id)
+    .first<VulnerabilityVideoRow>();
+
+  return {
+    ok: true,
+    video: created
+      ? mapVulnerabilityRowToDto(created)
+      : mapVulnerabilityRowToDto({
+          id,
+          title,
+          duration_seconds: durationSeconds,
+          published_on: publishedOn,
+          thumbnail_url: thumbnailUrl,
+          is_short: isShort,
+          category,
+          brand,
+          kind,
+          lang,
+          tags: tagsJson,
+          is_published: isPublished,
+          source: resolved.source,
+          source_id: resolved.sourceId,
+          source_url: canonicalSourceUrl,
+        }),
+  };
+}
+
 export async function handleVulnerabilitiesApi(
   request: Request,
   env?: AuthD1Env
@@ -673,6 +893,8 @@ export async function handleVulnerabilitiesApi(
     const db = env.DB;
     const singleId = (url.searchParams.get('id') || url.searchParams.get('v') || '').trim();
     if (singleId) {
+      const gated = await gateCheck('videoPlayback', request, env);
+      if (gated) return gated;
       const row = await db
         .prepare(
           `SELECT id, title, duration_seconds, published_on, thumbnail_url, is_short, category, brand, kind, lang, tags, is_published, source, source_id, source_url
@@ -971,213 +1193,11 @@ export async function handleVulnerabilitiesApi(
   // POST /api/admin/vulnerabilities
   if (isAdminListOrCreate && method === 'POST') {
     const body = await readJsonBody(request);
-    const explicitUrl = body.videoUrl ?? body.sourceUrl ?? body.youtubeUrl;
-    const rawFallbackId = typeof body.id === 'string' ? body.id.trim() : '';
-    const inputForResolve =
-      explicitUrl !== undefined && explicitUrl !== null && String(explicitUrl).trim()
-        ? explicitUrl
-        : YOUTUBE_ID_RE.test(rawFallbackId)
-          ? `https://www.youtube.com/watch?v=${rawFallbackId}`
-          : rawFallbackId;
-
-    const resolved = await resolveVideoSourceOnServer(inputForResolve, false);
-    if (!resolved.valid || !resolved.source) {
-      return jsonResp(
-        { error: resolved.error || UNSUPPORTED_VIDEO_URL_ERROR },
-        400
-      );
+    const result = await createVulnerabilityVideoRecord(db, request, actor, body);
+    if (result.ok === false) {
+      return jsonResp({ error: result.error }, result.status);
     }
-
-    const existing = await db
-      .prepare(
-        `SELECT id FROM vulnerability_videos
-         WHERE id = ?
-            OR (source = ? AND TRIM(COALESCE(source_id, '')) != '' AND source_id = ?)
-            OR (TRIM(COALESCE(source_url, '')) != '' AND source_url = ?)
-         LIMIT 1`
-      )
-      .bind(
-        resolved.source === 'youtube' ? resolved.sourceId : '__never__',
-        resolved.source,
-        resolved.sourceId,
-        resolved.sourceUrl
-      )
-      .first<{ id: string }>();
-
-    if (existing) {
-      return jsonResp({ error: DUPLICATE_LINK_ERROR }, 409);
-    }
-
-    const id = crypto.randomUUID();
-    const isShort =
-      resolved.source === 'youtube'
-        ? typeof body.isShort === 'boolean'
-          ? body.isShort
-            ? 1
-            : 0
-          : resolved.isShort
-            ? 1
-            : 0
-        : 0;
-
-    const canonicalSourceUrl =
-      resolved.source === 'youtube' && resolved.sourceId
-        ? isShort
-          ? `https://www.youtube.com/shorts/${encodeURIComponent(resolved.sourceId)}`
-          : `https://www.youtube.com/watch?v=${encodeURIComponent(resolved.sourceId)}`
-        : resolved.sourceUrl;
-
-    const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
-    const rawThumb =
-      typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl.trim() : '';
-    if (rawThumb && !isSafeHttpUrl(rawThumb)) {
-      return jsonResp({ error: 'رابط الصورة المصغرة غير صالح.' }, 400);
-    }
-
-    const shouldFetchMeta =
-      !rawTitle || (resolved.source === 'tiktok' && !rawThumb);
-    const meta = shouldFetchMeta
-      ? await fetchPlatformMetadata(
-          resolved.source,
-          canonicalSourceUrl,
-          resolved.youtubeId,
-          Boolean(isShort)
-        )
-      : { title: '', thumbnailUrl: '' };
-
-    let title = rawTitle || meta.title;
-    if (!title) {
-      if (resolved.source === 'tiktok') {
-        title = 'فيديو تيك توك';
-      } else if (resolved.source === 'facebook') {
-        title = 'فيديو فيسبوك';
-      }
-    }
-
-    const thumbnailUrl =
-      rawThumb ||
-      (resolved.source === 'youtube'
-        ? resolved.thumbnailUrl
-        : resolved.source === 'tiktok'
-          ? meta.thumbnailUrl
-          : '');
-
-    const durationSeconds = normalizeDuration(body.durationSeconds);
-    const publishedOn = normalizeDateString(body.publishedOn, true);
-    const category =
-      typeof body.category === 'string' && body.category.trim()
-        ? body.category.trim().slice(0, 64)
-        : 'android';
-    const brand =
-      typeof body.brand === 'string' && body.brand.trim()
-        ? body.brand.trim().slice(0, 64)
-        : 'generic';
-    const kind =
-      typeof body.kind === 'string' && body.kind.trim()
-        ? body.kind.trim().slice(0, 64)
-        : 'frp_bypass';
-    const lang =
-      typeof body.lang === 'string' && body.lang.trim()
-        ? body.lang.trim().slice(0, 32)
-        : 'ar';
-    const tagsJson = body.tags !== undefined ? serializeTagsInput(body.tags) : '[]';
-    const isPublished =
-      body.isPublished === undefined || body.isPublished === null
-        ? 1
-        : body.isPublished
-          ? 1
-          : 0;
-    const sortOrder =
-      typeof body.sortOrder === 'number' && Number.isFinite(body.sortOrder)
-        ? Math.floor(body.sortOrder)
-        : 0;
-
-    const nowIso = new Date().toISOString();
-    const ip = getClientIp(request);
-    const userAgent = getUserAgent(request);
-
-    const stmts: D1PreparedStatement[] = [
-      db
-        .prepare(
-          `INSERT INTO vulnerability_videos
-            (id, title, duration_seconds, published_on, thumbnail_url, is_short, category, brand, kind, lang, tags, is_published, source, source_id, source_url, sort_order, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        )
-        .bind(
-          id,
-          title,
-          durationSeconds,
-          publishedOn,
-          thumbnailUrl,
-          isShort,
-          category,
-          brand,
-          kind,
-          lang,
-          tagsJson,
-          isPublished,
-          resolved.source,
-          resolved.sourceId,
-          canonicalSourceUrl,
-          sortOrder,
-          nowIso,
-          nowIso
-        ),
-      buildAuditStatement(db, {
-        actorUserId: actor.id,
-        actorEmail: actor.email,
-        action: 'video.create',
-        targetType: 'vulnerability_video',
-        targetId: id,
-        details: {
-          title,
-          source: resolved.source,
-          sourceId: resolved.sourceId,
-          brand,
-          category,
-          isPublished: Boolean(isPublished),
-        },
-        ip,
-        userAgent,
-        createdAt: nowIso,
-      }),
-    ];
-
-    await db.batch(stmts);
-
-    const created = await db
-      .prepare(
-        `SELECT id, title, duration_seconds, published_on, thumbnail_url, is_short, category, brand, kind, lang, tags, is_published, source, source_id, source_url
-         FROM vulnerability_videos WHERE id = ? LIMIT 1`
-      )
-      .bind(id)
-      .first<VulnerabilityVideoRow>();
-
-    return jsonResp(
-      {
-        ok: true,
-        video: created
-          ? mapVulnerabilityRowToDto(created)
-          : mapVulnerabilityRowToDto({
-              id,
-              title,
-              duration_seconds: durationSeconds,
-              published_on: publishedOn,
-              thumbnail_url: thumbnailUrl,
-              is_short: isShort,
-              category,
-              brand,
-              kind,
-              lang,
-              tags: tagsJson,
-              is_published: isPublished,
-              source: resolved.source,
-              source_id: resolved.sourceId,
-              source_url: canonicalSourceUrl,
-            }),
-      },
-      201
-    );
+    return jsonResp({ ok: true, video: result.video }, 201);
   }
 
   // PATCH /api/admin/vulnerabilities/:id

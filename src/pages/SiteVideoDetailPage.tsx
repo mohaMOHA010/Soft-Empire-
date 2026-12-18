@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, ExternalLink, Film } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { requireAuth } from '../lib/accessGate';
 import { resolveApiUrl } from '../lib/api';
 import { applySeoMetadata } from '../lib/seo';
 import {
@@ -8,6 +10,7 @@ import {
   isSafeHttpUrl,
 } from '../lib/youtube';
 import { VideoSourcePlayer } from '../components/video/VideoSourcePlayer';
+import { VideoCommentsSection } from '../components/video/VideoCommentsSection';
 import type { SiteVideoItem } from '../types';
 
 export function SiteVideoDetailPage({
@@ -17,11 +20,17 @@ export function SiteVideoDetailPage({
   slug: string;
   onNavigate: (path: string) => void;
 }) {
+  const { user, loading: authLoading } = useAuth();
   const [item, setItem] = useState<SiteVideoItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!requireAuth('videoPlayback', Boolean(user), onNavigate)) {
+      return;
+    }
+
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -32,6 +41,10 @@ export function SiteVideoDetailPage({
       signal: controller.signal,
     })
       .then(async (res) => {
+        if (res.status === 401) {
+          onNavigate(`/login?next=${encodeURIComponent(`/site-videos/${encodeURIComponent(slug)}`)}`);
+          return null;
+        }
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           throw new Error(
@@ -41,7 +54,7 @@ export function SiteVideoDetailPage({
         return (await res.json()) as { item: SiteVideoItem };
       })
       .then((data) => {
-        setItem(data?.item || null);
+        if (data) setItem(data?.item || null);
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
@@ -55,7 +68,7 @@ export function SiteVideoDetailPage({
       });
 
     return () => controller.abort();
-  }, [slug]);
+  }, [authLoading, onNavigate, slug, user]);
 
   useEffect(() => {
     if (!item) return;
@@ -233,6 +246,22 @@ export function SiteVideoDetailPage({
           </div>
         </section>
       )}
+
+      {/* Video Comments */}
+      {(() => {
+        const commentSource = item.source || 'youtube';
+        const commentId =
+          commentSource === 'youtube'
+            ? item.sourceId || item.youtubeId || item.id
+            : item.sourceId || item.id;
+        return commentId ? (
+          <VideoCommentsSection
+            videoSource={commentSource}
+            videoId={commentId}
+            onNavigate={onNavigate}
+          />
+        ) : null;
+      })()}
     </div>
   );
 }

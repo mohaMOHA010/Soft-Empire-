@@ -2,7 +2,23 @@ import { handleVulnerabilitiesApi } from './vulnerabilitiesD1';
 import { handleMaintenanceApi } from './maintenanceD1';
 import { handleSiteVideosApi } from './siteVideosD1';
 import { handleIspVideosApi } from './ispVideosD1';
+import { handleSubmissionsApi } from './submissionsD1';
+import { handleCommentsApi } from './commentsD1';
+import { handleProblemsApi } from './problemsD1';
 import { ensureVideoPermissionsCatalog } from './videoSchemaD1';
+import {
+  checkRateLimit,
+  ensureAccountsSchema,
+  escapeCsvCell,
+  isValidNormalizedPhone,
+  isValidUsername,
+  normalizePhone,
+  normalizeUsername,
+  peekRateLimit,
+  rateLimitExceededResponse,
+  resetRateLimit,
+  sessionIdIsText,
+} from './rateLimitD1';
 
 export interface D1Result<T = Record<string, unknown>> {
   results: T[];
@@ -31,14 +47,24 @@ export interface AuthD1Env {
 
 export type UserRole = 'admin' | 'staff' | 'user';
 export type UserStatus = 'invited' | 'active' | 'disabled';
+export type ModerationFlag = 'ok' | 'watch' | 'muted';
 
 export interface AuthUserRecord {
   id: string | number;
   email: string;
   name: string;
+  username: string | null;
+  phone: string | null;
   role: UserRole;
   status: UserStatus;
+  moderation_flag: ModerationFlag;
   lastLoginAt: string | null;
+}
+
+export function normalizeModerationFlag(raw: unknown): ModerationFlag {
+  const val = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (val === 'watch' || val === 'muted') return val;
+  return 'ok';
 }
 
 export interface AuthenticatedSession {
@@ -102,12 +128,15 @@ export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254;
 }
 
-export function validatePasswordBounds(password: unknown): string | null {
+export function validatePasswordBounds(
+  password: unknown,
+  minLength = 8
+): string | null {
   if (typeof password !== 'string') {
     return 'كلمة المرور مطلوبة.';
   }
-  if (password.length < 10) {
-    return 'كلمة المرور لازم تكون 10 حروف على الأقل.';
+  if (password.length < minLength) {
+    return `كلمة المرور لازم تكون ${minLength} حروف على الأقل.`;
   }
   if (password.length > 200) {
     return 'كلمة المرور لازم ما تزيدش عن 200 حرف.';
@@ -183,8 +212,11 @@ export async function constantTimeEqualStrings(a: string, b: string): Promise<bo
   );
 }
 
-export async function hashPassword(password: string): Promise<string> {
-  const err = validatePasswordBounds(password);
+export async function hashPassword(
+  password: string,
+  minLength = 8
+): Promise<string> {
+  const err = validatePasswordBounds(password, minLength);
   if (err) {
     throw new Error(err);
   }
@@ -216,7 +248,7 @@ export async function verifyPassword(
 ): Promise<boolean> {
   if (
     typeof password !== 'string' ||
-    password.length < 10 ||
+    password.length < 8 ||
     password.length > 200 ||
     typeof storedHash !== 'string' ||
     !storedHash
@@ -436,6 +468,50 @@ export function buildAuditStatement(
     );
 }
 
+function buildSessionInsertStatement(
+  db: D1Database,
+  useTextId: boolean,
+  params: {
+    sessionId: string;
+    userId: string | number;
+    tokenHash: string;
+    expiresAtIso: string;
+    nowIso: string;
+    ip: string;
+    userAgent: string;
+  }
+): D1PreparedStatement {
+  if (useTextId) {
+    return db
+      .prepare(
+        'INSERT INTO sessions (id, user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)'
+      )
+      .bind(
+        params.sessionId,
+        params.userId,
+        params.tokenHash,
+        params.expiresAtIso,
+        params.nowIso,
+        params.ip,
+        params.userAgent,
+        params.nowIso
+      );
+  }
+  return db
+    .prepare(
+      'INSERT INTO sessions (user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)'
+    )
+    .bind(
+      params.userId,
+      params.tokenHash,
+      params.expiresAtIso,
+      params.nowIso,
+      params.ip,
+      params.userAgent,
+      params.nowIso
+    );
+}
+
 export async function recordAuditLog(
   env: AuthD1Env | undefined,
   request: Request,
@@ -461,6 +537,7 @@ export async function authenticateD1Session(
   env?: AuthD1Env
 ): Promise<AuthenticatedSession | null> {
   if (!env?.DB) return null;
+  await ensureAccountsSchema(env.DB).catch(() => undefined);
   const cookies = parseCookies(request.headers.get('cookie'));
   const rawToken = cookies[SESSION_COOKIE_NAME];
   if (!rawToken || rawToken.length < 16) return null;
@@ -477,8 +554,11 @@ export async function authenticateD1Session(
        u.id AS user_id,
        u.email,
        u.name,
+       u.username,
+       u.phone,
        u.role,
        u.status,
+       u.moderation_flag,
        u.last_login_at
      FROM sessions s
      JOIN users u ON u.id = s.user_id
@@ -497,8 +577,11 @@ export async function authenticateD1Session(
       user_id: string | number;
       email: string;
       name: string;
+      username: string | null;
+      phone: string | null;
       role: UserRole;
       status: UserStatus;
+      moderation_flag: string | null;
       last_login_at: string | null;
     }>();
 
@@ -519,8 +602,11 @@ export async function authenticateD1Session(
       id: row.user_id,
       email: row.email,
       name: row.name,
+      username: row.username ?? null,
+      phone: row.phone ?? null,
       role: row.role,
       status: row.status,
+      moderation_flag: normalizeModerationFlag(row.moderation_flag),
       lastLoginAt: row.last_login_at,
     },
   };
@@ -564,6 +650,21 @@ export async function handleAuthApi(
     if (ispVideosResponse) {
       return ispVideosResponse;
     }
+
+    const submissionsResponse = await handleSubmissionsApi(request, env);
+    if (submissionsResponse) {
+      return submissionsResponse;
+    }
+
+    const commentsResponse = await handleCommentsApi(request, env);
+    if (commentsResponse) {
+      return commentsResponse;
+    }
+
+    const problemsResponse = await handleProblemsApi(request, env);
+    if (problemsResponse) {
+      return problemsResponse;
+    }
   } catch (e: unknown) {
     return internalAuthErrorResponse(path, e);
   }
@@ -572,7 +673,8 @@ export async function handleAuthApi(
   const isAdminUsersPath =
     path === '/api/admin/users' ||
     path === '/api/admin/users/invite' ||
-    /^\/api\/admin\/users\/[^/]+(\/(disable|enable|permissions|permissions\/toggle))?$/.test(path);
+    path === '/api/admin/export/users' ||
+    /^\/api\/admin\/users\/[^/]+(\/(disable|enable|moderation|permissions|permissions\/toggle))?$/.test(path);
   const isAdminAuditPath = path === '/api/admin/audit';
 
   if (!isAuthPath && !isAdminUsersPath && !isAdminAuditPath) {
@@ -687,7 +789,7 @@ export async function handleAuthApi(
       if (!setupToken) {
         return jsonResp({ error: 'يرجى إدخال رمز التفعيل (ADMIN_SETUP_TOKEN).' }, 400);
       }
-      const pwErr = validatePasswordBounds(password);
+      const pwErr = validatePasswordBounds(password, 10);
       if (pwErr) {
         return jsonResp({ error: pwErr }, 400);
       }
@@ -729,17 +831,19 @@ export async function handleAuthApi(
       const adminUserId: string | number = existingAdminId;
 
       const adminEmail = normalizeEmail(adminRow.email);
-      const passwordHash = await hashPassword(password);
+      const passwordHash = await hashPassword(password, 10);
       const nowIso = new Date().toISOString();
       const ip = getClientIp(request);
       const userAgent = getUserAgent(request);
 
+      await ensureAccountsSchema(db).catch(() => undefined);
+
       await db.batch([
         db
           .prepare(
-            "UPDATE users SET id = ?, password_hash = ?, status = 'active', updated_at = ? WHERE LOWER(TRIM(email)) = ? AND role = 'admin' AND status = 'invited'"
+            "UPDATE users SET id = ?, password_hash = ?, email_normalized = ?, status = 'active', updated_at = ? WHERE LOWER(TRIM(email)) = ? AND role = 'admin' AND status = 'invited'"
           )
-          .bind(existingAdminId, passwordHash, nowIso, adminEmail),
+          .bind(existingAdminId, passwordHash, adminEmail, nowIso, adminEmail),
         buildAuditStatement(db, {
           actorUserId: adminUserId,
           actorEmail: adminEmail,
@@ -762,88 +866,258 @@ export async function handleAuthApi(
     }
   }
 
+  // POST /api/auth/signup
+  if (path === '/api/auth/signup' && method === 'POST') {
+    try {
+      await ensureAccountsSchema(db);
+      const ip = getClientIp(request);
+      const userAgent = getUserAgent(request);
+
+      const signupLimit = await checkRateLimit(db, `signup:ip:${ip}`, 5, 3600);
+      if (!signupLimit.allowed) {
+        return rateLimitExceededResponse(
+          signupLimit.retryAfter,
+          'تم تجاوز الحد المسموح لإنشاء الحسابات من هذا العنوان. حاول بعد ساعة.'
+        );
+      }
+
+      const body = await readJsonBody(request);
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+      const username = normalizeUsername(body.username);
+      const email = normalizeEmail(body.email);
+      const rawPhone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 32) : '';
+      const phoneNorm = normalizePhone(rawPhone);
+      const password = typeof body.password === 'string' ? body.password : '';
+
+      if (name.length < 2) {
+        return jsonResp({ error: 'يرجى إدخال الاسم الكامل (حرفان على الأقل).' }, 400);
+      }
+      if (!isValidUsername(username)) {
+        return jsonResp(
+          { error: 'اسم المستخدم يجب أن يكون 3 إلى 30 حرفاً بالإنجليزية أو أرقام أو _ فقط.' },
+          400
+        );
+      }
+      if (!isValidEmail(email)) {
+        return jsonResp({ error: 'يرجى إدخال بريد إلكتروني صحيح.' }, 400);
+      }
+      if (!isValidNormalizedPhone(phoneNorm)) {
+        return jsonResp({ error: 'يرجى إدخال رقم هاتف صحيح (8 إلى 15 رقماً).' }, 400);
+      }
+      const pwErr = validatePasswordBounds(password, 8);
+      if (pwErr) {
+        return jsonResp({ error: pwErr }, 400);
+      }
+
+      const [existingEmail, existingUsername, existingPhone] = await Promise.all([
+        db
+          .prepare(
+            'SELECT id FROM users WHERE email_normalized = ? OR LOWER(TRIM(email)) = ? LIMIT 1'
+          )
+          .bind(email, email)
+          .first<{ id: string }>(),
+        db
+          .prepare('SELECT id FROM users WHERE LOWER(username) = ? LIMIT 1')
+          .bind(username)
+          .first<{ id: string }>(),
+        db
+          .prepare('SELECT id FROM users WHERE phone_normalized = ? LIMIT 1')
+          .bind(phoneNorm)
+          .first<{ id: string }>(),
+      ]);
+
+      if (existingEmail) {
+        return jsonResp({ error: 'البريد الإلكتروني مسجل بالفعل.' }, 409);
+      }
+      if (existingUsername) {
+        return jsonResp({ error: 'اسم المستخدم مسجل بالفعل.' }, 409);
+      }
+      if (existingPhone) {
+        return jsonResp({ error: 'رقم الهاتف مسجل بالفعل.' }, 409);
+      }
+
+      const newUserId = crypto.randomUUID();
+      const passwordHash = await hashPassword(password, 8);
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const sessionId = crypto.randomUUID();
+      const rawSessionToken = randomTokenBase64Url(32);
+      const tokenHash = await sha256Hex(rawSessionToken);
+      const expiresAtIso = new Date(
+        nowMs + SESSION_MAX_AGE_SECONDS * 1000
+      ).toISOString();
+
+      const useTextSessionId = await sessionIdIsText(db);
+
+      await db.batch([
+        db
+          .prepare(
+            `INSERT INTO users (
+               id, email, email_normalized, name, username, phone, phone_normalized,
+               password_hash, role, status, moderation_flag, submission_count,
+               last_login_at, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'user', 'active', 'ok', 0, ?, ?, ?)`
+          )
+          .bind(
+            newUserId,
+            email,
+            email,
+            name,
+            username,
+            rawPhone,
+            phoneNorm,
+            passwordHash,
+            nowIso,
+            nowIso,
+            nowIso
+          ),
+        buildSessionInsertStatement(db, useTextSessionId, {
+          sessionId,
+          userId: newUserId,
+          tokenHash,
+          expiresAtIso,
+          nowIso,
+          ip,
+          userAgent,
+        }),
+        buildAuditStatement(db, {
+          actorUserId: newUserId,
+          actorEmail: email,
+          action: 'user.signup',
+          targetType: 'user',
+          targetId: newUserId,
+          details: { username, role: 'user' },
+          ip,
+          userAgent,
+          createdAt: nowIso,
+        }),
+      ]);
+
+      const authUser: AuthUserRecord = {
+        id: newUserId,
+        email,
+        name,
+        username,
+        phone: rawPhone,
+        role: 'user',
+        status: 'active',
+        moderation_flag: 'ok',
+        lastLoginAt: nowIso,
+      };
+
+      return jsonResp(
+        {
+          user: authUser,
+          permissions: [],
+        },
+        201,
+        { 'Set-Cookie': buildSessionCookie(rawSessionToken) }
+      );
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.toLowerCase().includes('unique constraint')) {
+        return jsonResp(
+          { error: 'البريد الإلكتروني أو اسم المستخدم أو رقم الهاتف مسجل بالفعل.' },
+          409
+        );
+      }
+      return internalAuthErrorResponse(path, e);
+    }
+  }
+
   // POST /api/auth/login
   if (path === '/api/auth/login' && method === 'POST') {
     try {
+      await ensureAccountsSchema(db);
       const body = await readJsonBody(request);
-      const email = normalizeEmail(body.email);
+      const rawIdentifier =
+        typeof body.identifier === 'string'
+          ? body.identifier
+          : typeof body.email === 'string'
+            ? body.email
+            : '';
+      const trimmedIdentifier = rawIdentifier.trim();
+      const emailLookup = normalizeEmail(trimmedIdentifier);
+      const usernameLookup = normalizeUsername(trimmedIdentifier);
+      const phoneLookup = normalizePhone(trimmedIdentifier);
       const password = typeof body.password === 'string' ? body.password : '';
       const ip = getClientIp(request);
       const userAgent = getUserAgent(request);
 
       const nowMs = Date.now();
       const nowIso = new Date(nowMs).toISOString();
-      const windowStartIso = new Date(nowMs - LOGIN_WINDOW_MS).toISOString();
       const purgeCutoffIso = new Date(nowMs - LOGIN_PURGE_AGE_MS).toISOString();
 
-      // Opportunistic cleanup of old login_attempts (> 7 days)
       await db
         .prepare('DELETE FROM login_attempts WHERE created_at < ?')
         .bind(purgeCutoffIso)
-        .run();
+        .run()
+        .catch(() => undefined);
 
-      // Rate limit check BEFORE password verification
-      const emailFailRow = await db
-        .prepare(
-          `SELECT COUNT(*) AS cnt
-           FROM login_attempts
-           WHERE email = ?
-             AND succeeded = 0
-             AND created_at >= ?
-             AND created_at > COALESCE(
-               (SELECT MAX(created_at) FROM login_attempts WHERE email = ? AND succeeded = 1),
-               ''
-             )`
-        )
-        .bind(email, windowStartIso, email)
-        .first<{ cnt: number }>();
-
-      let ipFailures = 0;
-      if (ip !== 'unknown') {
-        const ipFailRow = await db
-          .prepare(
-            `SELECT COUNT(*) AS cnt
-             FROM login_attempts
-             WHERE ip = ?
-               AND succeeded = 0
-               AND created_at >= ?
-               AND created_at > COALESCE(
-                 (SELECT MAX(created_at) FROM login_attempts WHERE ip = ? AND succeeded = 1),
-                 ''
-               )`
-          )
-          .bind(ip, windowStartIso, ip)
-          .first<{ cnt: number }>();
-        ipFailures = Number(ipFailRow?.cnt || 0);
+      // IP rate limit: 10 attempts per 10 minutes
+      const ipRate = await checkRateLimit(db, `login:ip:${ip}`, 10, 600);
+      if (!ipRate.allowed) {
+        return rateLimitExceededResponse(
+          ipRate.retryAfter,
+          'محاولات تسجيل دخول كثيرة جداً. حاول مرة أخرى بعد 10 دقائق.'
+        );
       }
 
-      if (Number(emailFailRow?.cnt || 0) >= LOGIN_MAX_FAILURES || ipFailures >= LOGIN_MAX_FAILURES) {
-        return jsonResp({ error: 'حاول تاني بعد ١٥ دقيقة' }, 429);
-      }
-
-      if (!email || !password) {
+      if (!trimmedIdentifier || !password) {
         await db
           .prepare(
             'INSERT INTO login_attempts (email, ip, succeeded, created_at) VALUES (?, ?, 0, ?)'
           )
-          .bind(email || '', ip, nowIso)
-          .run();
-        return jsonResp({ error: 'الإيميل أو الباسورد غير صح' }, 401);
+          .bind(emailLookup || '', ip, nowIso)
+          .run()
+          .catch(() => undefined);
+        return jsonResp({ error: 'بيانات الدخول غير صحيحة' }, 401);
       }
 
+      const canMatchPhone = isValidNormalizedPhone(phoneLookup);
       const userRow = await db
         .prepare(
-          'SELECT id, email, name, password_hash, role, status FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1'
+          canMatchPhone
+            ? `SELECT id, email, name, username, phone, password_hash, role, status, moderation_flag
+               FROM users
+               WHERE email_normalized = ?
+                  OR LOWER(TRIM(email)) = ?
+                  OR (username IS NOT NULL AND LOWER(username) = ?)
+                  OR phone_normalized = ?
+               LIMIT 1`
+            : `SELECT id, email, name, username, phone, password_hash, role, status, moderation_flag
+               FROM users
+               WHERE email_normalized = ?
+                  OR LOWER(TRIM(email)) = ?
+                  OR (username IS NOT NULL AND LOWER(username) = ?)
+               LIMIT 1`
         )
-        .bind(email)
+        .bind(
+          ...(canMatchPhone
+            ? [emailLookup, emailLookup, usernameLookup, phoneLookup]
+            : [emailLookup, emailLookup, usernameLookup])
+        )
         .first<{
           id: string | number | null;
           email: string;
           name: string;
+          username: string | null;
+          phone: string | null;
           password_hash: string;
           role: UserRole;
           status: UserStatus;
+          moderation_flag: string | null;
         }>();
+
+      if (userRow?.id !== null && userRow?.id !== undefined && String(userRow.id).trim() !== '') {
+        const userPeek = await peekRateLimit(db, `login:user:${String(userRow.id).trim()}`, 5);
+        if (!userPeek.allowed) {
+          return rateLimitExceededResponse(
+            userPeek.retryAfter,
+            'تم تجاوز عدد المحاولات المسموح به لهذا الحساب. حاول بعد 10 دقائق.'
+          );
+        }
+      }
 
       const validPassword =
         userRow && userRow.status === 'active' && userRow.password_hash
@@ -855,9 +1129,25 @@ export async function handleAuthApi(
           .prepare(
             'INSERT INTO login_attempts (email, ip, succeeded, created_at) VALUES (?, ?, 0, ?)'
           )
-          .bind(email, ip, nowIso)
-          .run();
-        return jsonResp({ error: 'الإيميل أو الباسورد غير صح' }, 401);
+          .bind(emailLookup || trimmedIdentifier, ip, nowIso)
+          .run()
+          .catch(() => undefined);
+
+        if (userRow?.id !== null && userRow?.id !== undefined && String(userRow.id).trim() !== '') {
+          const failRate = await checkRateLimit(
+            db,
+            `login:user:${String(userRow.id).trim()}`,
+            5,
+            600
+          );
+          if (!failRate.allowed) {
+            return rateLimitExceededResponse(
+              failRate.retryAfter,
+              'تم تجاوز عدد المحاولات المسموح به لهذا الحساب. حاول بعد 10 دقائق.'
+            );
+          }
+        }
+        return jsonResp({ error: 'بيانات الدخول غير صحيحة' }, 401);
       }
 
       if (
@@ -876,7 +1166,7 @@ export async function handleAuthApi(
         typeof rawSessionUserId === 'number'
           ? rawSessionUserId
           : String(rawSessionUserId).trim();
-      const userEmail = normalizeEmail(userRow.email) || email;
+      const userEmail = normalizeEmail(userRow.email) || emailLookup;
       const sessionId = crypto.randomUUID();
       const rawSessionToken = randomTokenBase64Url(32);
       const tokenHash = await sha256Hex(rawSessionToken);
@@ -884,31 +1174,29 @@ export async function handleAuthApi(
         nowMs + SESSION_MAX_AGE_SECONDS * 1000
       ).toISOString();
 
+      await resetRateLimit(db, `login:user:${String(sessionUserId)}`);
+      const useTextSessionId = await sessionIdIsText(db);
+
       await db.batch([
         db
           .prepare(
             'INSERT INTO login_attempts (email, ip, succeeded, created_at) VALUES (?, ?, 1, ?)'
           )
-          .bind(email, ip, nowIso),
+          .bind(userEmail, ip, nowIso),
         db
           .prepare(
-            'UPDATE users SET last_login_at = ?, updated_at = ? WHERE LOWER(TRIM(email)) = ?'
+            'UPDATE users SET last_login_at = ?, updated_at = ? WHERE id = ? OR LOWER(TRIM(email)) = ?'
           )
-          .bind(nowIso, nowIso, userEmail),
-        db
-          .prepare(
-            'INSERT INTO sessions (id, user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)'
-          )
-          .bind(
-            sessionId,
-            sessionUserId,
-            tokenHash,
-            expiresAtIso,
-            nowIso,
-            ip,
-            userAgent,
-            nowIso
-          ),
+          .bind(nowIso, nowIso, sessionUserId, userEmail),
+        buildSessionInsertStatement(db, useTextSessionId, {
+          sessionId,
+          userId: sessionUserId,
+          tokenHash,
+          expiresAtIso,
+          nowIso,
+          ip,
+          userAgent,
+        }),
         buildAuditStatement(db, {
           actorUserId: sessionUserId,
           actorEmail: userEmail,
@@ -926,8 +1214,11 @@ export async function handleAuthApi(
         id: sessionUserId,
         email: userEmail,
         name: userRow.name,
+        username: userRow.username ?? null,
+        phone: userRow.phone ?? null,
         role: userRow.role,
         status: userRow.status,
+        moderation_flag: normalizeModerationFlag(userRow.moderation_flag),
         lastLoginAt: nowIso,
       };
       const perms = await permissionsFor(db, authUser);
@@ -1042,7 +1333,7 @@ export async function handleAuthApi(
       if (!token || token.length < 16) {
         return jsonResp({ error: 'رابط الدعوة غير صالح.' }, 400);
       }
-      const pwErr = validatePasswordBounds(password);
+      const pwErr = validatePasswordBounds(password, 10);
       if (pwErr) {
         return jsonResp({ error: pwErr }, 400);
       }
@@ -1058,14 +1349,17 @@ export async function handleAuthApi(
 
       const invitedUser = await db
         .prepare(
-          "SELECT id, email, name, role FROM users WHERE invite_token_hash = ? AND status = 'invited' AND invite_expires_at > ? LIMIT 1"
+          "SELECT id, email, name, username, phone, role, moderation_flag FROM users WHERE invite_token_hash = ? AND status = 'invited' AND invite_expires_at > ? LIMIT 1"
         )
         .bind(inviteHash, nowIso)
         .first<{
           id: string | null;
           email: string;
           name: string;
+          username?: string | null;
+          phone?: string | null;
           role: UserRole;
+          moderation_flag?: string | null;
         }>();
 
       if (!invitedUser) {
@@ -1084,7 +1378,7 @@ export async function handleAuthApi(
       const sessionUserId: string | number = newUserId;
 
       const invitedEmail = normalizeEmail(invitedUser.email);
-      const passwordHash = await hashPassword(password);
+      const passwordHash = await hashPassword(password, 10);
       const finalName = name || invitedUser.name || invitedEmail.split('@')[0];
       const sessionId = crypto.randomUUID();
       const rawSessionToken = randomTokenBase64Url(32);
@@ -1093,33 +1387,32 @@ export async function handleAuthApi(
         nowMs + SESSION_MAX_AGE_SECONDS * 1000
       ).toISOString();
 
+      await ensureAccountsSchema(db).catch(() => undefined);
+      const useTextSessionId = await sessionIdIsText(db);
+
       await db.batch([
         db
           .prepare(
-            "UPDATE users SET id = ?, password_hash = ?, name = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL, last_login_at = ?, updated_at = ? WHERE LOWER(TRIM(email)) = ? AND status = 'invited'"
+            "UPDATE users SET id = ?, password_hash = ?, email_normalized = ?, name = ?, status = 'active', invite_token_hash = NULL, invite_expires_at = NULL, last_login_at = ?, updated_at = ? WHERE LOWER(TRIM(email)) = ? AND status = 'invited'"
           )
           .bind(
             newUserId,
             passwordHash,
+            invitedEmail,
             finalName,
             nowIso,
             nowIso,
             invitedEmail
           ),
-        db
-          .prepare(
-            'INSERT INTO sessions (id, user_id, token_hash, expires_at, revoked_at, last_seen_at, ip, user_agent, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)'
-          )
-          .bind(
-            sessionId,
-            newUserId,
-            sessionHash,
-            expiresAtIso,
-            nowIso,
-            ip,
-            userAgent,
-            nowIso
-          ),
+        buildSessionInsertStatement(db, useTextSessionId, {
+          sessionId,
+          userId: newUserId,
+          tokenHash: sessionHash,
+          expiresAtIso,
+          nowIso,
+          ip,
+          userAgent,
+        }),
         buildAuditStatement(db, {
           actorUserId: sessionUserId,
           actorEmail: invitedEmail,
@@ -1137,8 +1430,11 @@ export async function handleAuthApi(
         id: sessionUserId,
         email: invitedEmail,
         name: finalName,
+        username: invitedUser.username ?? null,
+        phone: invitedUser.phone ?? null,
         role: invitedUser.role,
         status: 'active',
+        moderation_flag: normalizeModerationFlag(invitedUser.moderation_flag),
         lastLoginAt: nowIso,
       };
       const perms = await permissionsFor(db, authUser);
@@ -1164,51 +1460,109 @@ export async function handleAuthApi(
     }
     const actor = authSession.user;
 
-    // GET /api/admin/users
+    // GET /api/admin/users?query=&sort=&dir=&page=&limit=
     if (path === '/api/admin/users' && method === 'GET') {
       const check = await requirePermission(env, actor, 'users.view');
       if (check.ok === false) return check.response;
 
+      await ensureAccountsSchema(db).catch(() => undefined);
       await ensureVideoPermissionsCatalog(db).catch(() => undefined);
 
-      const totalPermsRow = await db
-        .prepare('SELECT COUNT(*) AS cnt FROM permissions')
-        .first<{ cnt: number }>();
-      const totalPermsCount = Number(totalPermsRow?.cnt || 0);
+      const q = (url.searchParams.get('query') || url.searchParams.get('q') || '').trim().toLowerCase();
+      const sortParam = (url.searchParams.get('sort') || '').trim();
+      const dirParam = (url.searchParams.get('dir') || '').trim().toUpperCase();
+      const pageRaw = Number(url.searchParams.get('page') || 1);
+      const limitRaw = Number(url.searchParams.get('limit') || 50);
+      const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
+      const limit =
+        Number.isFinite(limitRaw) && limitRaw >= 1
+          ? Math.min(100, Math.floor(limitRaw))
+          : 50;
+      const offset = (page - 1) * limit;
 
-      const rows = await db
-        .prepare(
-          `SELECT
-             u.id,
-             u.email,
-             u.name,
-             u.role,
-             u.status,
-             u.last_login_at,
-             u.created_at,
-             (SELECT COUNT(*) FROM user_permissions up WHERE up.user_id = u.id OR CAST(up.user_id AS TEXT) = CAST(u.id AS TEXT)) AS granted_count
-           FROM users u
-           ORDER BY
-             CASE u.role WHEN 'admin' THEN 0 WHEN 'staff' THEN 1 ELSE 2 END,
-             u.created_at DESC`
-        )
-        .all<{
-          id: string | number | null;
-          email: string;
-          name: string;
-          role: UserRole;
-          status: UserStatus;
-          last_login_at: string | null;
-          created_at: string;
-          granted_count: number;
-        }>();
+      const SORT_COLUMN_MAP: Record<string, string> = {
+        created_at: 'u.created_at',
+        last_login_at: 'COALESCE(u.last_login_at, \'\')',
+        submission_count: 'COALESCE(u.submission_count, 0)',
+        name: 'LOWER(COALESCE(u.name, \'\'))',
+        username: 'LOWER(COALESCE(u.username, \'\'))',
+      };
+      const sortCol = SORT_COLUMN_MAP[sortParam] || null;
+      const sortDir = dirParam === 'ASC' ? 'ASC' : 'DESC';
+      const orderSql = sortCol
+        ? `${sortCol} ${sortDir}, u.created_at DESC`
+        : "CASE u.role WHEN 'admin' THEN 0 WHEN 'staff' THEN 1 ELSE 2 END, u.created_at DESC";
+
+      const whereParts: string[] = [];
+      const bindings: unknown[] = [];
+      if (q) {
+        const like = `%${q}%`;
+        whereParts.push(
+          "(LOWER(COALESCE(u.name, '')) LIKE ? OR LOWER(COALESCE(u.username, '')) LIKE ? OR LOWER(COALESCE(u.email, '')) LIKE ? OR LOWER(COALESCE(u.phone, '')) LIKE ?)"
+        );
+        bindings.push(like, like, like, like);
+      }
+      const whereClause = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : '';
+
+      const [totalPermsRow, countRow, rows] = await Promise.all([
+        db
+          .prepare('SELECT COUNT(*) AS cnt FROM permissions')
+          .first<{ cnt: number }>(),
+        db
+          .prepare(`SELECT COUNT(*) AS cnt FROM users u ${whereClause}`)
+          .bind(...bindings)
+          .first<{ cnt: number }>(),
+        db
+          .prepare(
+            `SELECT
+               u.id,
+               u.email,
+               u.name,
+               u.username,
+               u.phone,
+               u.role,
+               u.status,
+               u.moderation_flag,
+               COALESCE(u.submission_count, 0) AS submission_count,
+               u.last_login_at,
+               u.created_at,
+               (SELECT COUNT(*) FROM user_permissions up WHERE up.user_id = u.id OR CAST(up.user_id AS TEXT) = CAST(u.id AS TEXT)) AS granted_count
+             FROM users u
+             ${whereClause}
+             ORDER BY ${orderSql}
+             LIMIT ? OFFSET ?`
+          )
+          .bind(...bindings, limit, offset)
+          .all<{
+            id: string | number | null;
+            email: string;
+            name: string;
+            username: string | null;
+            phone: string | null;
+            role: UserRole;
+            status: UserStatus;
+            moderation_flag: string | null;
+            submission_count: number;
+            last_login_at: string | null;
+            created_at: string;
+            granted_count: number;
+          }>(),
+      ]);
+
+      const totalPermsCount = Number(totalPermsRow?.cnt || 0);
+      const total = Number(countRow?.cnt || 0);
+      const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
 
       const usersList = (rows.results || []).map((u) => ({
         id: u.id ?? '',
         email: u.email,
         name: u.name,
+        username: u.username ?? null,
+        phone: u.phone ?? null,
         role: u.role,
         status: u.status,
+        moderation_flag: normalizeModerationFlag(u.moderation_flag),
+        submission_count: Number(u.submission_count || 0),
         lastLoginAt: u.last_login_at,
         createdAt: u.created_at,
         permissionsCount:
@@ -1220,7 +1574,197 @@ export async function handleAuthApi(
         totalPermissionsAvailable: totalPermsCount,
       }));
 
-      return jsonResp({ users: usersList });
+      return jsonResp({
+        users: usersList,
+        total,
+        page,
+        limit,
+        totalPages,
+      });
+    }
+
+    // GET /api/admin/export/users?fields=all|contacts
+    if (path === '/api/admin/export/users' && method === 'GET') {
+      if (actor.role !== 'admin') {
+        return jsonResp(
+          { error: 'هذا التصدير متاح للمدير العام فقط.' },
+          403
+        );
+      }
+      const check = await requirePermission(env, actor, 'users.export');
+      if (check.ok === false) return check.response;
+
+      await ensureAccountsSchema(db).catch(() => undefined);
+
+      const fieldsMode = url.searchParams.get('fields') === 'contacts' ? 'contacts' : 'all';
+      const rowsRes = await db
+        .prepare(
+          `SELECT id, name, username, email, phone, role, status, moderation_flag, COALESCE(submission_count, 0) AS submission_count, created_at, last_login_at
+           FROM users
+           ORDER BY created_at DESC`
+        )
+        .all<{
+          id: string | number | null;
+          name: string;
+          username: string | null;
+          email: string;
+          phone: string | null;
+          role: UserRole;
+          status: UserStatus;
+          moderation_flag: string | null;
+          submission_count: number;
+          created_at: string;
+          last_login_at: string | null;
+        }>();
+
+      const rows = rowsRes.results || [];
+      const headers =
+        fieldsMode === 'contacts'
+          ? ['name', 'username', 'email', 'phone', 'created_at']
+          : [
+              'id',
+              'name',
+              'username',
+              'email',
+              'phone',
+              'role',
+              'status',
+              'moderation_flag',
+              'submission_count',
+              'created_at',
+              'last_login_at',
+            ];
+
+      const lines = [headers.join(',')];
+      for (const r of rows) {
+        if (fieldsMode === 'contacts') {
+          lines.push(
+            [
+              escapeCsvCell(r.name),
+              escapeCsvCell(r.username || ''),
+              escapeCsvCell(r.email),
+              escapeCsvCell(r.phone || ''),
+              escapeCsvCell(r.created_at),
+            ].join(',')
+          );
+        } else {
+          lines.push(
+            [
+              escapeCsvCell(r.id ?? ''),
+              escapeCsvCell(r.name),
+              escapeCsvCell(r.username || ''),
+              escapeCsvCell(r.email),
+              escapeCsvCell(r.phone || ''),
+              escapeCsvCell(r.role),
+              escapeCsvCell(r.status),
+              escapeCsvCell(normalizeModerationFlag(r.moderation_flag)),
+              escapeCsvCell(Number(r.submission_count || 0)),
+              escapeCsvCell(r.created_at),
+              escapeCsvCell(r.last_login_at || ''),
+            ].join(',')
+          );
+        }
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      await recordAuditLog(env, request, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        action: 'users.export',
+        targetType: 'users',
+        targetId: fieldsMode,
+        details: { fields: fieldsMode, rowCount: rows.length },
+      });
+
+      const csvBody = `\uFEFF${lines.join('\r\n')}`;
+      return new Response(csvBody, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="soft-empire-users-${today}.csv"`,
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+          Pragma: 'no-cache',
+        },
+      });
+    }
+
+    // POST /api/admin/users/:id/moderation
+    const moderationMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/moderation$/);
+    if (moderationMatch && method === 'POST') {
+      const check = await requirePermission(env, actor, 'users.manage');
+      if (check.ok === false) return check.response;
+
+      await ensureAccountsSchema(db).catch(() => undefined);
+
+      const rawTargetId = decodeURIComponent(moderationMatch[1]).trim();
+      if (!rawTargetId) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
+
+      const body = await readJsonBody(request);
+      const rawFlag =
+        typeof body.moderation_flag === 'string'
+          ? body.moderation_flag.trim().toLowerCase()
+          : typeof body.moderationFlag === 'string'
+            ? body.moderationFlag.trim().toLowerCase()
+            : '';
+
+      if (!['ok', 'watch', 'muted'].includes(rawFlag)) {
+        return jsonResp(
+          { error: 'قيمة حالة الإشراف غير صالحة (ok أو watch أو muted).' },
+          400
+        );
+      }
+
+      const target = await db
+        .prepare(
+          'SELECT id, email, role, status, moderation_flag FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
+        )
+        .bind(rawTargetId, rawTargetId)
+        .first<{
+          id: string | number | null;
+          email: string;
+          role: UserRole;
+          status: UserStatus;
+          moderation_flag: string | null;
+        }>();
+
+      if (!target || target.id === null || target.id === undefined) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
+
+      const targetId = String(target.id).trim();
+      const nowIso = new Date().toISOString();
+      const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 300) : '';
+
+      await db.batch([
+        db
+          .prepare(
+            'UPDATE users SET moderation_flag = ?, updated_at = ? WHERE id = ? OR CAST(id AS TEXT) = ?'
+          )
+          .bind(rawFlag, nowIso, target.id, targetId),
+        buildAuditStatement(db, {
+          actorUserId: actor.id,
+          actorEmail: actor.email,
+          action: 'user.moderation',
+          targetType: 'user',
+          targetId,
+          details: {
+            targetEmail: target.email,
+            previousFlag: normalizeModerationFlag(target.moderation_flag),
+            moderationFlag: rawFlag,
+            ...(reason ? { reason } : {}),
+          },
+          ip: getClientIp(request),
+          userAgent: getUserAgent(request),
+          createdAt: nowIso,
+        }),
+      ]);
+
+      return jsonResp({
+        ok: true,
+        moderation_flag: rawFlag as ModerationFlag,
+      });
     }
 
     // POST /api/admin/users/invite
@@ -1248,6 +1792,8 @@ export async function handleAuthApi(
         );
       }
 
+      await ensureAccountsSchema(db).catch(() => undefined);
+
       const newUserId = crypto.randomUUID();
       const inviteToken = randomTokenBase64Url(32);
       const inviteTokenHash = await sha256Hex(inviteToken);
@@ -1259,9 +1805,9 @@ export async function handleAuthApi(
       await db.batch([
         db
           .prepare(
-            "INSERT INTO users (id, email, name, password_hash, role, status, invite_token_hash, invite_expires_at, created_at, updated_at) VALUES (?, ?, ?, '', 'staff', 'invited', ?, ?, ?, ?)"
+            "INSERT INTO users (id, email, email_normalized, name, password_hash, role, status, invite_token_hash, invite_expires_at, created_at, updated_at) VALUES (?, ?, ?, ?, '', 'staff', 'invited', ?, ?, ?, ?)"
           )
-          .bind(newUserId, email, displayName, inviteTokenHash, expiresAtIso, nowIso, nowIso),
+          .bind(newUserId, email, email, displayName, inviteTokenHash, expiresAtIso, nowIso, nowIso),
         buildAuditStatement(db, {
           actorUserId: actor.id,
           actorEmail: actor.email,

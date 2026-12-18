@@ -9,6 +9,7 @@ import {
   requirePermission,
   verifySameOrigin,
 } from './authD1';
+import { gateCheck } from './accessGate';
 import {
   type VideoSource,
   UNSUPPORTED_VIDEO_URL_ERROR,
@@ -385,6 +386,8 @@ export async function handleSiteVideosApi(
 
   // 2) Public GET /api/site-videos/:slugOrId — Published item detail
   if (rootItemMatch && method === 'GET') {
+    const gated = await gateCheck('videoPlayback', request, env);
+    if (gated) return gated;
     if (!env?.DB) {
       return jsonResp({ error: 'الفيديو غير موجود.' }, 404);
     }

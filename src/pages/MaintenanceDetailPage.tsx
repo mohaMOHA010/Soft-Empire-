@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, ExternalLink, Wrench } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { requireAuth } from '../lib/accessGate';
 import { resolveApiUrl } from '../lib/api';
 import { applySeoMetadata } from '../lib/seo';
 import {
@@ -8,6 +10,7 @@ import {
   isSafeHttpUrl,
 } from '../lib/youtube';
 import { VideoSourcePlayer } from '../components/video/VideoSourcePlayer';
+import { VideoCommentsSection } from '../components/video/VideoCommentsSection';
 import type { MaintenanceFaultItem, MaintenanceSeverity } from '../types';
 
 const BRAND_LABELS: Record<string, string> = {
@@ -53,11 +56,17 @@ export function MaintenanceDetailPage({
   slug: string;
   onNavigate: (path: string) => void;
 }) {
+  const { user, loading: authLoading } = useAuth();
   const [item, setItem] = useState<MaintenanceFaultItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!requireAuth('videoPlayback', Boolean(user), onNavigate)) {
+      return;
+    }
+
     const controller = new AbortController();
     setLoading(true);
     setError(null);
@@ -68,6 +77,10 @@ export function MaintenanceDetailPage({
       signal: controller.signal,
     })
       .then(async (res) => {
+        if (res.status === 401) {
+          onNavigate(`/login?next=${encodeURIComponent(`/maintenance/${encodeURIComponent(slug)}`)}`);
+          return null;
+        }
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           throw new Error(
@@ -77,7 +90,7 @@ export function MaintenanceDetailPage({
         return (await res.json()) as { item: MaintenanceFaultItem };
       })
       .then((data) => {
-        setItem(data?.item || null);
+        if (data) setItem(data?.item || null);
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
@@ -89,7 +102,7 @@ export function MaintenanceDetailPage({
       });
 
     return () => controller.abort();
-  }, [slug]);
+  }, [authLoading, onNavigate, slug, user]);
 
   useEffect(() => {
     if (!item) return;
@@ -274,6 +287,23 @@ export function MaintenanceDetailPage({
           </div>
         </section>
       )}
+
+      {/* Video Comments */}
+      {(() => {
+        const commentSource =
+          item.source || (item.youtubeId ? 'youtube' : item.videoUrl ? 'mp4' : null);
+        const commentId =
+          commentSource === 'youtube'
+            ? item.sourceId || item.youtubeId || item.id
+            : item.sourceId || item.id;
+        return commentSource && commentId ? (
+          <VideoCommentsSection
+            videoSource={commentSource}
+            videoId={commentId}
+            onNavigate={onNavigate}
+          />
+        ) : null;
+      })()}
     </div>
   );
 }

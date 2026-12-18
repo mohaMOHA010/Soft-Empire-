@@ -5,6 +5,8 @@ import {
   StaggerGrid,
   StaggerItem,
 } from '../components/MotionPrimitives';
+import { useAuth } from '../context/AuthContext';
+import { requireAuth } from '../lib/accessGate';
 import { apiRequest } from '../lib/api';
 import { Brand, ServerService } from '../types';
 
@@ -22,6 +24,7 @@ export function ServersCatalogPage({
 }: {
   onNavigate: (path: string) => void;
 }) {
+  const { user, loading: authLoading } = useAuth();
   const [brands, setBrands] = useState<Brand[]>([]);
   const [services, setServices] = useState<ServerService[]>([]);
   const [selectedBrand, setSelectedBrand] = useState('all');
@@ -31,12 +34,16 @@ export function ServersCatalogPage({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!requireAuth('servicePages', Boolean(user), onNavigate)) return;
     apiRequest<Brand[]>('/api/brands')
       .then(setBrands)
       .catch(() => {});
-  }, []);
+  }, [authLoading, onNavigate, user]);
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!requireAuth('servicePages', Boolean(user), onNavigate)) return;
     let active = true;
     setLoading(true);
     const params = new URLSearchParams();
@@ -61,7 +68,7 @@ export function ServersCatalogPage({
     return () => {
       active = false;
     };
-  }, [selectedBrand, serviceType, search]);
+  }, [authLoading, onNavigate, search, selectedBrand, serviceType, user]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 space-y-12">

@@ -47,6 +47,7 @@ import {
   toNumericBridgeId,
   verifySameOrigin,
 } from './authD1.ts';
+import { gateCheck } from './accessGate.ts';
 import {
   GUEST_ORDER_STATUS_LABELS,
   type GuestOrderStatus,
@@ -1079,6 +1080,8 @@ export async function handleStandaloneApi(
 
   // Public Brands & Servers
   if (path === '/api/brands' && method === 'GET') {
+    const gated = await gateCheck('servicePages', request, env);
+    if (gated) return gated;
     const sorted = [...catalog.brands].sort(
       (a, b) => a.sortOrder - b.sortOrder || a.id - b.id
     );
@@ -1091,6 +1094,8 @@ export async function handleStandaloneApi(
 
   const brandSlugMatch = path.match(/^\/api\/brands\/([^/]+)$/);
   if (brandSlugMatch && method === 'GET') {
+    const gated = await gateCheck('servicePages', request, env);
+    if (gated) return gated;
     const slug = decodeURIComponent(brandSlugMatch[1]);
     const brand = catalog.brands.find((b) => b.slug === slug);
     if (!brand) return jsonResponse({ error: 'الماركة غير موجودة' }, 404);
@@ -1101,6 +1106,8 @@ export async function handleStandaloneApi(
   }
 
   if (path === '/api/servers' && method === 'GET') {
+    const gated = await gateCheck('servicePages', request, env);
+    if (gated) return gated;
     const brandSlug = url.searchParams.get('brand') || 'all';
     const serviceType = url.searchParams.get('type') || 'all';
     const search = (url.searchParams.get('search') || '').trim().toLowerCase();
@@ -1168,6 +1175,8 @@ export async function handleStandaloneApi(
 
   // Public Store Catalog
   if (path === '/api/store/categories' && method === 'GET') {
+    const gated = await gateCheck('servicePages', request, env);
+    if (gated) return gated;
     const cats = [...catalog.storeCategories].sort(
       (a, b) => a.sortOrder - b.sortOrder || a.id - b.id
     );
@@ -1180,6 +1189,8 @@ export async function handleStandaloneApi(
   }
 
   if (path === '/api/store/services' && method === 'GET') {
+    const gated = await gateCheck('servicePages', request, env);
+    if (gated) return gated;
     const categorySlug = url.searchParams.get('category') || 'all';
     const brand = (url.searchParams.get('brand') || 'all').trim().toLowerCase();
     const serviceType = url.searchParams.get('type') || 'all';
@@ -1246,6 +1257,8 @@ export async function handleStandaloneApi(
 
   const storeServiceMatch = path.match(/^\/api\/store\/services\/(\d+)$/);
   if (storeServiceMatch && method === 'GET') {
+    const gated = await gateCheck('servicePages', request, env);
+    if (gated) return gated;
     const id = Number(storeServiceMatch[1]);
     const service = catalog.storeServices.find((s) => s.id === id);
     if (!service) return jsonResponse({ error: 'الخدمة غير موجودة' }, 404);

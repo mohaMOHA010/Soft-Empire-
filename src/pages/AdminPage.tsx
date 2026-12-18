@@ -32,6 +32,10 @@ import { VulnerabilitiesAdminSection } from '../components/admin/vulnerabilities
 import { MaintenanceAdminSection } from '../components/admin/maintenance/MaintenanceAdminSection';
 import { SiteVideosAdminSection } from '../components/admin/siteVideos/SiteVideosAdminSection';
 import { IspAdminSection } from '../components/admin/isp/IspAdminSection';
+import { SubmissionsAdminSection } from '../components/admin/submissions/SubmissionsAdminSection';
+import { CommentsAdminSection } from '../components/admin/comments/CommentsAdminSection';
+import { ProblemsAdminSection } from '../components/admin/problems/ProblemsAdminSection';
+import { UsersAdminSection } from '../components/admin/users/UsersAdminSection';
 import { SharedEditModal } from '../components/admin/shared/SharedEditModal';
 import { SharedDeleteModal } from '../components/admin/shared/SharedDeleteModal';
 
@@ -75,6 +79,10 @@ type AdminTab =
   | 'store_services'
   | 'store_orders'
   | 'messages'
+  | 'submissions'
+  | 'comments'
+  | 'problems'
+  | 'users'
   | 'audit';
 
 const ADMIN_TAB_PERMISSIONS: Record<AdminTab, string> = {
@@ -91,6 +99,10 @@ const ADMIN_TAB_PERMISSIONS: Record<AdminTab, string> = {
   brands: 'boardviews.manage',
   servers: 'servers.manage',
   messages: 'users.manage',
+  submissions: 'submissions.manage',
+  comments: 'comments.manage',
+  problems: 'problems.manage',
+  users: 'users.view',
   audit: 'audit.view',
 };
 
@@ -101,6 +113,9 @@ const ADMIN_TAB_ORDER: AdminTab[] = [
   'maintenance',
   'site_videos',
   'isp',
+  'submissions',
+  'comments',
+  'problems',
   'store_services',
   'store_categories',
   'courses',
@@ -108,6 +123,7 @@ const ADMIN_TAB_ORDER: AdminTab[] = [
   'brands',
   'servers',
   'messages',
+  'users',
   'audit',
 ];
 
@@ -1293,6 +1309,9 @@ export function AdminPage({
     { id: 'maintenance', label: 'إدارة الصيانة' },
     { id: 'site_videos', label: 'فيديوهات الموقع' },
     { id: 'isp', label: 'isp' },
+    { id: 'submissions', label: 'مراجعة التقديمات' },
+    { id: 'comments', label: 'التعليقات' },
+    { id: 'problems', label: 'مشاكل وحلول' },
     { id: 'store_services', label: `خدمات المتجر (${storeServices.length})` },
     { id: 'store_categories', label: `أقسام المتجر (${storeCategories.length})` },
     { id: 'courses', label: `الكورسات (${courses.length})` },
@@ -1300,6 +1319,7 @@ export function AdminPage({
     { id: 'brands', label: `الماركات (${brands.length})` },
     { id: 'servers', label: `سيرفرات الكتالوج (${servers.length})` },
     { id: 'messages', label: `الرسائل (${messages.length})` },
+    { id: 'users', label: 'المستخدمون' },
     { id: 'audit', label: 'سجل المراجعة' },
   ].filter((item): item is { id: AdminTab; label: string } =>
     canAccessTab(item.id as AdminTab)
@@ -1400,6 +1420,26 @@ export function AdminPage({
       {/* ISP ADMIN SECTION */}
       {tab === 'isp' && canAccessTab('isp') && (
         <IspAdminSection onNavigate={onNavigate} />
+      )}
+
+      {/* USERS ADMIN SECTION */}
+      {tab === 'users' && canAccessTab('users') && (
+        <UsersAdminSection onNavigate={onNavigate} />
+      )}
+
+      {/* SUBMISSIONS ADMIN SECTION */}
+      {tab === 'submissions' && canAccessTab('submissions') && (
+        <SubmissionsAdminSection />
+      )}
+
+      {/* COMMENTS ADMIN SECTION */}
+      {tab === 'comments' && canAccessTab('comments') && (
+        <CommentsAdminSection />
+      )}
+
+      {/* PROBLEMS ADMIN SECTION */}
+      {tab === 'problems' && canAccessTab('problems') && (
+        <ProblemsAdminSection />
       )}
 
       {/* STORE TAB A: ORDERS MANAGEMENT */}

@@ -495,13 +495,17 @@ export interface BoardviewsUserDashboardSummary {
 
 export type AuthUserRole = 'admin' | 'staff' | 'user';
 export type AuthUserStatus = 'invited' | 'active' | 'disabled';
+export type ModerationFlag = 'ok' | 'watch' | 'muted';
 
 export interface AuthSessionUser {
   id: string | number;
   email: string;
   name: string;
+  username?: string | null;
+  phone?: string | null;
   role: AuthUserRole;
   status: AuthUserStatus;
+  moderation_flag?: ModerationFlag;
   lastLoginAt: string | null;
 }
 
@@ -530,8 +534,12 @@ export interface AdminUserListItem {
   id: string | number;
   email: string;
   name: string;
+  username: string | null;
+  phone: string | null;
   role: AuthUserRole;
   status: AuthUserStatus;
+  moderation_flag: ModerationFlag;
+  submission_count: number;
   lastLoginAt: string | null;
   createdAt: string;
   permissionsCount: number;
@@ -620,3 +628,78 @@ export interface IspVideoItem {
   updatedAt: string;
 }
 
+export type SubmissionSection = 'vulnerabilities' | 'maintenance';
+export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+export interface UserSubmissionItem {
+  id: string;
+  userId: string;
+  section: SubmissionSection;
+  source: VideoSource;
+  sourceId: string;
+  sourceUrl: string;
+  title: string;
+  notes: string;
+  status: SubmissionStatus;
+  rejectReason: string;
+  publishedId: string;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  submitterName?: string | null;
+  submitterUsername?: string | null;
+  submitterEmail?: string | null;
+  submitterModerationFlag?: string | null;
+}
+
+export type CommentVideoSource = 'youtube' | 'tiktok' | 'facebook' | 'mp4';
+export type CommentStatus = 'visible' | 'hidden' | 'deleted';
+
+export interface VideoCommentItem {
+  id: string;
+  videoSource: CommentVideoSource;
+  videoId: string;
+  userId: string;
+  body: string;
+  status: CommentStatus;
+  createdAt: string;
+  updatedAt: string;
+  authorName: string;
+  authorUsername: string | null;
+  authorEmail?: string | null;
+  authorModerationFlag?: string | null;
+}
+
+export type ProblemStatus = 'open' | 'locked' | 'deleted';
+
+export interface ProblemItem {
+  id: string;
+  slug: string;
+  userId: string;
+  title: string;
+  body: string;
+  deviceTag: string;
+  status: ProblemStatus;
+  pinned: boolean;
+  lastActivity: string;
+  createdAt: string;
+  updatedAt: string;
+  authorName: string;
+  authorUsername: string | null;
+  repliesCount: number;
+  authorEmail?: string | null;
+  authorModerationFlag?: string | null;
+}
+
+export interface ProblemReplyItem {
+  id: string;
+  problemId: string;
+  userId: string;
+  body: string;
+  status: 'visible' | 'deleted';
+  createdAt: string;
+  updatedAt: string;
+  authorName: string;
+  authorUsername: string | null;
+}

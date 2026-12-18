@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import { ServiceCategoryIcon } from '../components/ServiceIcon';
 import { GuestOrderCheckout } from '../components/GuestOrderCheckout';
+import { useAuth } from '../context/AuthContext';
+import { requireAuth } from '../lib/accessGate';
 import { applySeoMetadata } from '../lib/seo';
 import {
   type CatalogSection,
@@ -91,9 +93,15 @@ export function ServicesStorePage({
     initialSectionId ?? legacyMap?.sectionId ?? parsedNumericSlug ?? null;
   const resolvedInitialQuery = initialQuery || legacyMap?.query || '';
 
+  const { user, loading: authLoading } = useAuth();
   const [catalog, setCatalog] = useState<ServicesCatalog | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (authLoading) return;
+    requireAuth('servicePages', Boolean(user), onNavigate);
+  }, [authLoading, onNavigate, user]);
 
   const [activeSectionId, setActiveSectionId] = useState<number | null>(
     resolvedInitialSectionId

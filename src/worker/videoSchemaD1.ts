@@ -152,6 +152,27 @@ export const ALL_PERMISSIONS_SEED: PermissionSeed[] = [
     sort_order: 59,
   },
   {
+    key: 'submissions.manage',
+    group_ar: 'المحتوى والأكاديمية',
+    label_ar: 'مراجعة تقديمات المستخدمين',
+    description_ar: 'اعتماد أو رفض روابط الفيديوهات المقترحة من المستخدمين',
+    sort_order: 62,
+  },
+  {
+    key: 'comments.manage',
+    group_ar: 'المحتوى والأكاديمية',
+    label_ar: 'إدارة التعليقات',
+    description_ar: 'عرض وإخفاء وحذف تعليقات المستخدمين على الفيديوهات',
+    sort_order: 63,
+  },
+  {
+    key: 'problems.manage',
+    group_ar: 'المحتوى والأكاديمية',
+    label_ar: 'إدارة قسم مشاكل وحلول',
+    description_ar: 'تثبيت وقفل وحذف مواضيع وردود قسم مشاكل وحلول',
+    sort_order: 64,
+  },
+  {
     key: 'messages.view',
     group_ar: 'التواصل',
     label_ar: 'عرض رسائل التواصل',
@@ -178,6 +199,13 @@ export const ALL_PERMISSIONS_SEED: PermissionSeed[] = [
     label_ar: 'تعطيل وتفعيل الحسابات',
     description_ar: 'تعطيل أو إعادة تفعيل حسابات الموظفين والمستخدمين',
     sort_order: 90,
+  },
+  {
+    key: 'users.export',
+    group_ar: 'المستخدمون والصلاحيات',
+    label_ar: 'تصدير بيانات المستخدمين',
+    description_ar: 'تصدير قائمة المستخدمين أو بيانات التواصل بصيغة CSV',
+    sort_order: 95,
   },
   {
     key: 'permissions.manage',

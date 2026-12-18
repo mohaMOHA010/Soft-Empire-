@@ -156,6 +156,16 @@ const IspDetailPage = lazy(() =>
     default: m.IspDetailPage,
   }))
 );
+const ProblemsPage = lazy(() =>
+  import('./pages/ProblemsPage').then((m) => ({
+    default: m.ProblemsPage,
+  }))
+);
+const ProblemDetailPage = lazy(() =>
+  import('./pages/ProblemDetailPage').then((m) => ({
+    default: m.ProblemDetailPage,
+  }))
+);
 
 function RouteLoadingFallback({ viewer = false }: { viewer?: boolean }) {
   return (
@@ -323,6 +333,30 @@ export default function App() {
         </Suspense>
       );
     }
+    if (pathname === '/problems' || pathname === '/problems/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <ProblemsPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname.startsWith('/problems/')) {
+      const slug = decodeURIComponent(
+        pathname.replace('/problems/', '').split('/')[0] || ''
+      );
+      if (slug) {
+        return (
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <ProblemDetailPage slug={slug} onNavigate={navigate} />
+          </Suspense>
+        );
+      }
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <ProblemsPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
     if (pathname === '/courses') {
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
@@ -373,7 +407,7 @@ export default function App() {
         </Suspense>
       );
     }
-    if (pathname === '/login') {
+    if (pathname === '/login' || pathname === '/signup') {
       const nextParam = searchParams.get('next') || undefined;
       const inviteParam = searchParams.get('invite') || undefined;
       return (
@@ -381,6 +415,7 @@ export default function App() {
           <LoginPage
             nextPath={nextParam}
             inviteToken={inviteParam}
+            initialMode={pathname === '/signup' ? 'signup' : 'login'}
             onNavigate={navigate}
           />
         </Suspense>
@@ -480,7 +515,7 @@ export default function App() {
       );
     }
     const adminTabMatch = pathname.match(
-      /^\/admin\/(store_orders|boardviews|vulnerabilities|maintenance|site_videos|isp|store_services|store_categories|courses|lessons|brands|servers|messages)\/?$/
+      /^\/admin\/(store_orders|boardviews|vulnerabilities|maintenance|site_videos|isp|submissions|comments|problems|store_services|store_categories|courses|lessons|brands|servers|messages)\/?$/
     );
     if (adminTabMatch) {
       return (

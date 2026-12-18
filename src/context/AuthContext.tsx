@@ -34,7 +34,7 @@ function mapSessionUserToDbUser(sessionUser: AuthSessionUser): DbUser {
     uid: `d1:${sessionUser.id}`,
     email: sessionUser.email,
     displayName: sessionUser.name,
-    phone: '',
+    phone: sessionUser.phone || '',
     role: sessionUser.role,
   };
 }

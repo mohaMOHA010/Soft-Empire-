@@ -9,6 +9,7 @@ import {
   requirePermission,
   verifySameOrigin,
 } from './authD1';
+import { gateCheck } from './accessGate';
 import {
   type VideoSource,
   UNSUPPORTED_VIDEO_URL_ERROR,
@@ -355,6 +356,187 @@ async function readJsonBody(request: Request): Promise<Record<string, unknown>> 
   }
 }
 
+export type CreateMaintenanceResult =
+  | { ok: true; item: MaintenanceFaultDto }
+  | { ok: false; status: number; error: string };
+
+export async function createMaintenanceFaultRecord(
+  db: NonNullable<AuthD1Env['DB']>,
+  request: Request,
+  actor: { id: string | number; email: string },
+  body: Record<string, unknown>
+): Promise<CreateMaintenanceResult> {
+  await ensureMaintenanceSchema(db);
+
+  const rawUrlInput = body.videoUrl ?? body.sourceUrl ?? body.youtubeUrl;
+  const videoMeta = await resolveVideoSourceOnServer(rawUrlInput, true);
+
+  if (!videoMeta.valid) {
+    return {
+      ok: false,
+      status: 400,
+      error: videoMeta.error || UNSUPPORTED_VIDEO_URL_ERROR,
+    };
+  }
+
+  if (videoMeta.sourceUrl) {
+    const isDuplicate = await findDuplicateMaintenanceVideo(db, videoMeta);
+    if (isDuplicate) {
+      return { ok: false, status: 409, error: 'الرابط ده متسجل بالفعل' };
+    }
+  }
+
+  const rawThumb =
+    typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl.trim() : '';
+  if (rawThumb && !isSafeHttpUrl(rawThumb)) {
+    return { ok: false, status: 400, error: 'رابط الصورة المصغرة غير صالح.' };
+  }
+
+  const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
+  const shouldFetchMeta =
+    (!rawTitle && Boolean(videoMeta.source)) ||
+    (videoMeta.source === 'tiktok' && !rawThumb);
+  const fetchedMeta = shouldFetchMeta
+    ? await fetchPlatformMetadata(
+        videoMeta.source,
+        videoMeta.sourceUrl,
+        videoMeta.youtubeId,
+        videoMeta.isShort
+      )
+    : { title: '', thumbnailUrl: '' };
+
+  let title = rawTitle || fetchedMeta.title;
+  if (!title && videoMeta.source === 'tiktok') {
+    title = 'فيديو تيك توك';
+  } else if (!title && videoMeta.source === 'facebook') {
+    title = 'فيديو فيسبوك';
+  } else if (!title && videoMeta.source === 'youtube' && videoMeta.youtubeId) {
+    title = `فيديو يوتيوب (${videoMeta.youtubeId})`;
+  }
+
+  if (!title) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'يرجى إدخال عنوان عطل الصيانة أو رابط فيديو لجلب العنوان تلقائيًا.',
+    };
+  }
+
+  const id = crypto.randomUUID();
+  const rawSlug = typeof body.slug === 'string' ? body.slug.trim() : '';
+  const desiredSlug = slugifyTitle(rawSlug || title, id);
+  const slug = await ensureUniqueSlug(db, desiredSlug);
+
+  const summary =
+    typeof body.summary === 'string' ? body.summary.trim().slice(0, 500) : '';
+  const description =
+    typeof body.description === 'string' ? body.description.trim().slice(0, 10000) : '';
+  const deviceType =
+    typeof body.deviceType === 'string' && body.deviceType.trim()
+      ? body.deviceType.trim().slice(0, 64)
+      : 'mobile';
+  const brand =
+    typeof body.brand === 'string' && body.brand.trim()
+      ? body.brand.trim().slice(0, 64)
+      : 'generic';
+  const severity = normalizeSeverity(body.severity);
+
+  const thumbnailUrl =
+    rawThumb ||
+    (videoMeta.source === 'tiktok'
+      ? fetchedMeta.thumbnailUrl
+      : videoMeta.thumbnailUrl);
+
+  const status = normalizeStatus(body.status);
+  const nowIso = new Date().toISOString();
+  const ip = getClientIp(request);
+  const userAgent = getUserAgent(request);
+
+  const storedSource = videoMeta.source || '';
+  const stmts: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO maintenance_faults
+          (id, title, slug, summary, description, device_type, brand, severity, video_url, source, source_id, source_url, thumbnail_url, status, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        id,
+        title,
+        slug,
+        summary,
+        description,
+        deviceType,
+        brand,
+        severity,
+        videoMeta.sourceUrl,
+        storedSource,
+        videoMeta.sourceId,
+        videoMeta.sourceUrl,
+        thumbnailUrl,
+        status,
+        String(actor.id),
+        nowIso,
+        nowIso
+      ),
+    buildAuditStatement(db, {
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      action: 'maintenance.create',
+      targetType: 'maintenance_fault',
+      targetId: id,
+      details: {
+        title,
+        slug,
+        source: storedSource,
+        sourceId: videoMeta.sourceId,
+        brand,
+        deviceType,
+        severity,
+        status,
+      },
+      ip,
+      userAgent,
+      createdAt: nowIso,
+    }),
+  ];
+
+  await db.batch(stmts);
+
+  const created = await db
+    .prepare(
+      `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, source, source_id, source_url, thumbnail_url, status, created_by, created_at, updated_at
+       FROM maintenance_faults WHERE id = ? LIMIT 1`
+    )
+    .bind(id)
+    .first<MaintenanceFaultRow>();
+
+  return {
+    ok: true,
+    item: created
+      ? mapRowToDto(created)
+      : mapRowToDto({
+          id,
+          title,
+          slug,
+          summary,
+          description,
+          device_type: deviceType,
+          brand,
+          severity,
+          video_url: videoMeta.sourceUrl,
+          source: storedSource,
+          source_id: videoMeta.sourceId,
+          source_url: videoMeta.sourceUrl,
+          thumbnail_url: thumbnailUrl,
+          status,
+          created_by: String(actor.id),
+          created_at: nowIso,
+          updated_at: nowIso,
+        }),
+  };
+}
+
 export async function handleMaintenanceApi(
   request: Request,
   env?: AuthD1Env
@@ -491,6 +673,8 @@ export async function handleMaintenanceApi(
 
   // 2) GET /api/maintenance/:slug — Public detail endpoint
   if (publicSlugMatch && method === 'GET') {
+    const gated = await gateCheck('videoPlayback', request, env);
+    if (gated) return gated;
     if (!env?.DB) {
       return jsonResp({ error: 'العطل غير موجود.' }, 404);
     }
@@ -628,174 +812,11 @@ export async function handleMaintenanceApi(
   // POST /api/admin/maintenance
   if (isAdminListOrCreate && method === 'POST') {
     const body = await readJsonBody(request);
-    const rawUrlInput = body.videoUrl ?? body.sourceUrl ?? body.youtubeUrl;
-    const videoMeta = await resolveVideoSourceOnServer(rawUrlInput, true);
-
-    if (!videoMeta.valid) {
-      return jsonResp(
-        { error: videoMeta.error || UNSUPPORTED_VIDEO_URL_ERROR },
-        400
-      );
+    const result = await createMaintenanceFaultRecord(db, request, actor, body);
+    if (result.ok === false) {
+      return jsonResp({ error: result.error }, result.status);
     }
-
-    if (videoMeta.sourceUrl) {
-      const isDuplicate = await findDuplicateMaintenanceVideo(db, videoMeta);
-      if (isDuplicate) {
-        return jsonResp({ error: 'الرابط ده متسجل بالفعل' }, 409);
-      }
-    }
-
-    const rawThumb =
-      typeof body.thumbnailUrl === 'string' ? body.thumbnailUrl.trim() : '';
-    if (rawThumb && !isSafeHttpUrl(rawThumb)) {
-      return jsonResp({ error: 'رابط الصورة المصغرة غير صالح.' }, 400);
-    }
-
-    const rawTitle = typeof body.title === 'string' ? body.title.trim() : '';
-    const shouldFetchMeta =
-      (!rawTitle && Boolean(videoMeta.source)) ||
-      (videoMeta.source === 'tiktok' && !rawThumb);
-    const fetchedMeta = shouldFetchMeta
-      ? await fetchPlatformMetadata(
-          videoMeta.source,
-          videoMeta.sourceUrl,
-          videoMeta.youtubeId,
-          videoMeta.isShort
-        )
-      : { title: '', thumbnailUrl: '' };
-
-    let title = rawTitle || fetchedMeta.title;
-    if (!title && videoMeta.source === 'tiktok') {
-      title = 'فيديو تيك توك';
-    } else if (!title && videoMeta.source === 'facebook') {
-      title = 'فيديو فيسبوك';
-    } else if (!title && videoMeta.source === 'youtube' && videoMeta.youtubeId) {
-      title = `فيديو يوتيوب (${videoMeta.youtubeId})`;
-    }
-
-    if (!title) {
-      return jsonResp(
-        { error: 'يرجى إدخال عنوان عطل الصيانة أو رابط فيديو لجلب العنوان تلقائيًا.' },
-        400
-      );
-    }
-
-    const id = crypto.randomUUID();
-    const rawSlug = typeof body.slug === 'string' ? body.slug.trim() : '';
-    const desiredSlug = slugifyTitle(rawSlug || title, id);
-    const slug = await ensureUniqueSlug(db, desiredSlug);
-
-    const summary =
-      typeof body.summary === 'string' ? body.summary.trim().slice(0, 500) : '';
-    const description =
-      typeof body.description === 'string' ? body.description.trim().slice(0, 10000) : '';
-    const deviceType =
-      typeof body.deviceType === 'string' && body.deviceType.trim()
-        ? body.deviceType.trim().slice(0, 64)
-        : 'mobile';
-    const brand =
-      typeof body.brand === 'string' && body.brand.trim()
-        ? body.brand.trim().slice(0, 64)
-        : 'generic';
-    const severity = normalizeSeverity(body.severity);
-
-    const thumbnailUrl =
-      rawThumb ||
-      (videoMeta.source === 'tiktok'
-        ? fetchedMeta.thumbnailUrl
-        : videoMeta.thumbnailUrl);
-
-    const status = normalizeStatus(body.status);
-    const nowIso = new Date().toISOString();
-    const ip = getClientIp(request);
-    const userAgent = getUserAgent(request);
-
-    const storedSource = videoMeta.source || '';
-    const stmts: D1PreparedStatement[] = [
-      db
-        .prepare(
-          `INSERT INTO maintenance_faults
-            (id, title, slug, summary, description, device_type, brand, severity, video_url, source, source_id, source_url, thumbnail_url, status, created_by, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        )
-        .bind(
-          id,
-          title,
-          slug,
-          summary,
-          description,
-          deviceType,
-          brand,
-          severity,
-          videoMeta.sourceUrl,
-          storedSource,
-          videoMeta.sourceId,
-          videoMeta.sourceUrl,
-          thumbnailUrl,
-          status,
-          String(actor.id),
-          nowIso,
-          nowIso
-        ),
-      buildAuditStatement(db, {
-        actorUserId: actor.id,
-        actorEmail: actor.email,
-        action: 'maintenance.create',
-        targetType: 'maintenance_fault',
-        targetId: id,
-        details: {
-          title,
-          slug,
-          source: storedSource,
-          sourceId: videoMeta.sourceId,
-          brand,
-          deviceType,
-          severity,
-          status,
-        },
-        ip,
-        userAgent,
-        createdAt: nowIso,
-      }),
-    ];
-
-    await db.batch(stmts);
-
-    const created = await db
-      .prepare(
-        `SELECT id, title, slug, summary, description, device_type, brand, severity, video_url, source, source_id, source_url, thumbnail_url, status, created_by, created_at, updated_at
-         FROM maintenance_faults WHERE id = ? LIMIT 1`
-      )
-      .bind(id)
-      .first<MaintenanceFaultRow>();
-
-    return jsonResp(
-      {
-        ok: true,
-        item: created
-          ? mapRowToDto(created)
-          : mapRowToDto({
-              id,
-              title,
-              slug,
-              summary,
-              description,
-              device_type: deviceType,
-              brand,
-              severity,
-              video_url: videoMeta.sourceUrl,
-              source: storedSource,
-              source_id: videoMeta.sourceId,
-              source_url: videoMeta.sourceUrl,
-              thumbnail_url: thumbnailUrl,
-              status,
-              created_by: String(actor.id),
-              created_at: nowIso,
-              updated_at: nowIso,
-            }),
-      },
-      201
-    );
+    return jsonResp({ ok: true, item: result.item }, 201);
   }
 
   // Single item operations: GET / PUT / PATCH / DELETE /api/admin/maintenance/:id

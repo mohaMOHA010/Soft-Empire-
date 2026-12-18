@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Clock, MessageCircle, Server } from 'lucide-react';
 import { FadeSlideUp, StaggerGrid, StaggerItem } from '../components/MotionPrimitives';
+import { useAuth } from '../context/AuthContext';
+import { requireAuth } from '../lib/accessGate';
 import { apiRequest } from '../lib/api';
 import { Brand } from '../types';
 
@@ -11,11 +13,14 @@ export function BrandServersPage({
   slug: string;
   onNavigate: (path: string) => void;
 }) {
+  const { user, loading: authLoading } = useAuth();
   const [brand, setBrand] = useState<Brand | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!requireAuth('servicePages', Boolean(user), onNavigate)) return;
     let active = true;
     setLoading(true);
     apiRequest<Brand>(`/api/brands/${encodeURIComponent(slug)}`)
@@ -34,7 +39,7 @@ export function BrandServersPage({
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [authLoading, onNavigate, slug, user]);
 
   if (loading) {
     return (
