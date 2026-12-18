@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Eye,
   RefreshCw,
+  Trash2,
   XCircle,
 } from 'lucide-react';
 import { useToast } from '../../../context/ToastContext';
@@ -49,6 +50,15 @@ export function SubmissionsAdminSection() {
   const [rejectReason, setRejectReason] = useState('');
   const [rejectSaving, setRejectSaving] = useState(false);
   const [rejectError, setRejectError] = useState<string | null>(null);
+
+  // Delete modal state
+  const [deleteTarget, setDeleteTarget] = useState<UserSubmissionItem | null>(
+    null
+  );
+  const [keepPublished, setKeepPublished] = useState(true);
+  const [deleteNote, setDeleteNote] = useState('');
+  const [deleteSaving, setDeleteSaving] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const loadSubmissions = useCallback(async () => {
     setLoading(true);
@@ -134,6 +144,50 @@ export function SubmissionsAdminSection() {
       );
     } finally {
       setRejectSaving(false);
+    }
+  };
+
+  const handleOpenDeleteModal = (item: UserSubmissionItem) => {
+    setDeleteTarget(item);
+    setKeepPublished(true);
+    setDeleteNote('');
+    setDeleteError(null);
+  };
+
+  const handleDeleteSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget || deleteSaving) return;
+
+    setDeleteSaving(true);
+    setDeleteError(null);
+    try {
+      const res = await apiRequest<{
+        ok: boolean;
+        publishedDeleted?: boolean;
+      }>(`/api/admin/submissions/${encodeURIComponent(deleteTarget.id)}`, {
+        method: 'DELETE',
+        body: {
+          keepPublished:
+            deleteTarget.status === 'approved' && Boolean(deleteTarget.publishedId)
+              ? keepPublished
+              : true,
+          note: deleteNote.trim(),
+        },
+      });
+      showToast(
+        res.publishedDeleted
+          ? 'تم حذف التقديم والفيديو المنشور بنجاح.'
+          : 'تم حذف التقديم بنجاح.',
+        'success'
+      );
+      setDeleteTarget(null);
+      await loadSubmissions();
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'تعذر حذف التقديم'
+      );
+    } finally {
+      setDeleteSaving(false);
     }
   };
 
@@ -237,9 +291,13 @@ export function SubmissionsAdminSection() {
                       <span>
                         بواسطة:{' '}
                         <strong className="text-[var(--ink)]">
-                          {item.submitterName || item.submitterEmail || 'مستخدم'}
+                          {item.submitterDeleted
+                            ? 'مستخدم محذوف'
+                            : item.submitterName || item.submitterEmail || 'مستخدم'}
                         </strong>
-                        {item.submitterUsername ? ` (@${item.submitterUsername})` : ''}
+                        {!item.submitterDeleted && item.submitterUsername
+                          ? ` (@${item.submitterUsername})`
+                          : ''}
                       </span>
                       <span>·</span>
                       <span>
@@ -310,6 +368,15 @@ export function SubmissionsAdminSection() {
                         </button>
                       </>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleOpenDeleteModal(item)}
+                      className="cursor-pointer inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-2 text-xs font-bold text-[var(--danger)] hover:opacity-90"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>حذف</span>
+                    </button>
                   </div>
                 </div>
 
@@ -394,6 +461,102 @@ export function SubmissionsAdminSection() {
               يرجى كتابة 3 أحرف على الأقل.
             </p>
           )}
+        </div>
+      </SharedEditModal>
+
+      {/* Delete Submission Modal */}
+      <SharedEditModal
+        open={Boolean(deleteTarget)}
+        title="حذف التقديم"
+        subtitle={deleteTarget ? deleteTarget.title : undefined}
+        onClose={() => {
+          if (!deleteSaving) setDeleteTarget(null);
+        }}
+        onSubmit={handleDeleteSubmit}
+        submitLabel={
+          deleteTarget?.status === 'approved' &&
+          deleteTarget.publishedId &&
+          !keepPublished
+            ? 'حذف التقديم والفيديو المنشور'
+            : 'تأكيد حذف التقديم'
+        }
+        isValid={Boolean(deleteTarget)}
+        saving={deleteSaving}
+        error={deleteError}
+        maxWidthClass="max-w-lg"
+      >
+        {deleteTarget?.status === 'approved' && deleteTarget.publishedId ? (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-2.5 text-xs font-bold text-[var(--warning)]">
+              هذا التقديم تم نشره بالفعل في قسم {SECTION_LABELS[deleteTarget.section]} برقم تعريفي:{' '}
+              <span dir="ltr" className="font-mono underline">
+                {deleteTarget.publishedId}
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3 hover:border-[var(--brand)]">
+                <input
+                  type="radio"
+                  name="delete-submission-mode"
+                  checked={keepPublished === true}
+                  onChange={() => setKeepPublished(true)}
+                  className="mt-1 accent-[var(--brand)]"
+                />
+                <div className="space-y-0.5 text-xs">
+                  <div className="font-extrabold text-[var(--ink)]">
+                    سيب الفيديو المنشور وامسح التقديم بس
+                  </div>
+                  <div className="text-[var(--text-muted)]">
+                    يختفي التقديم من قائمة المراجعة ويبقى الفيديو ({deleteTarget.publishedId}) منشوراً في الموقع.
+                  </div>
+                </div>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3">
+                <input
+                  type="radio"
+                  name="delete-submission-mode"
+                  checked={keepPublished === false}
+                  onChange={() => setKeepPublished(false)}
+                  className="mt-1 accent-[var(--danger)]"
+                />
+                <div className="space-y-0.5 text-xs">
+                  <div className="font-extrabold text-[var(--danger)]">
+                    احذف الفيديو المنشور كمان
+                  </div>
+                  <div className="text-[var(--text-muted)]">
+                    سيتم حذف الفيديو المنشور (
+                    <span dir="ltr" className="font-mono font-bold text-[var(--danger)]">
+                      {deleteTarget.publishedId}
+                    </span>
+                    ) نهائياً من {SECTION_LABELS[deleteTarget.section]} بالإضافة إلى حذف التقديم.
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-2.5 text-xs text-[var(--text-muted)]">
+            سيتم حذف سجل التقديم من قائمة المراجعة وتوثيق العملية في سجل التدقيق دون التأثير على أي محتوى منشور.
+          </div>
+        )}
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="delete-submission-note"
+            className="block text-xs font-bold text-[var(--ink)]"
+          >
+            ملاحظة الحذف (اختياري — تُحفظ في السجل)
+          </label>
+          <textarea
+            id="delete-submission-note"
+            rows={2}
+            value={deleteNote}
+            onChange={(e) => setDeleteNote(e.target.value)}
+            placeholder="مثال: تقديم مكرر أو بناءً على طلب العضو..."
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
+          />
         </div>
       </SharedEditModal>
     </div>

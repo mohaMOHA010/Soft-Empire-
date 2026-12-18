@@ -1,5 +1,6 @@
 import {
   type AuthD1Env,
+  type D1Database,
   type D1PreparedStatement,
   authenticateD1Session,
   buildAuditStatement,
@@ -853,6 +854,51 @@ export async function createVulnerabilityVideoRecord(
   };
 }
 
+export async function deleteVulnerabilityVideoRecord(
+  db: D1Database,
+  request: Request,
+  actor: { id: string | number; email: string },
+  videoId: string
+): Promise<
+  | { ok: true; id: string; title: string }
+  | { ok: false; status: number; error: string }
+> {
+  const cleanId = videoId.trim();
+  if (!cleanId) {
+    return { ok: false, status: 400, error: 'معرف الفيديو مطلوب.' };
+  }
+
+  const existing = await db
+    .prepare('SELECT id, title FROM vulnerability_videos WHERE id = ? LIMIT 1')
+    .bind(cleanId)
+    .first<{ id: string; title: string }>();
+
+  if (!existing) {
+    return { ok: false, status: 404, error: 'الفيديو غير موجود.' };
+  }
+
+  const nowIso = new Date().toISOString();
+  const ip = getClientIp(request);
+  const userAgent = getUserAgent(request);
+
+  await db.batch([
+    db.prepare('DELETE FROM vulnerability_videos WHERE id = ?').bind(cleanId),
+    buildAuditStatement(db, {
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      action: 'video.delete',
+      targetType: 'vulnerability_video',
+      targetId: cleanId,
+      details: { title: existing.title },
+      ip,
+      userAgent,
+      createdAt: nowIso,
+    }),
+  ]);
+
+  return { ok: true, id: cleanId, title: existing.title };
+}
+
 export async function handleVulnerabilitiesApi(
   request: Request,
   env?: AuthD1Env
@@ -1489,39 +1535,12 @@ export async function handleVulnerabilitiesApi(
     }
 
     const videoId = decodeURIComponent(adminItemMatch[1]).trim();
-    if (!videoId) {
-      return jsonResp({ error: 'معرف الفيديو مطلوب.' }, 400);
+    const delRes = await deleteVulnerabilityVideoRecord(db, request, actor, videoId);
+    if (delRes.ok === false) {
+      return jsonResp({ error: delRes.error }, delRes.status);
     }
 
-    const existing = await db
-      .prepare('SELECT id, title FROM vulnerability_videos WHERE id = ? LIMIT 1')
-      .bind(videoId)
-      .first<{ id: string; title: string }>();
-
-    if (!existing) {
-      return jsonResp({ error: 'الفيديو غير موجود.' }, 404);
-    }
-
-    const nowIso = new Date().toISOString();
-    const ip = getClientIp(request);
-    const userAgent = getUserAgent(request);
-
-    await db.batch([
-      db.prepare('DELETE FROM vulnerability_videos WHERE id = ?').bind(videoId),
-      buildAuditStatement(db, {
-        actorUserId: actor.id,
-        actorEmail: actor.email,
-        action: 'video.delete',
-        targetType: 'vulnerability_video',
-        targetId: videoId,
-        details: { title: existing.title },
-        ip,
-        userAgent,
-        createdAt: nowIso,
-      }),
-    ]);
-
-    return jsonResp({ ok: true, id: videoId });
+    return jsonResp({ ok: true, id: delRes.id });
   }
 
   return jsonResp({ error: 'Method not allowed' }, 405);

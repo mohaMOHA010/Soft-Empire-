@@ -33,6 +33,7 @@ export interface CommentRow {
   author_username?: string | null;
   author_email?: string | null;
   author_moderation_flag?: string | null;
+  author_deleted?: number | null;
 }
 
 export interface VideoCommentDto {
@@ -48,6 +49,7 @@ export interface VideoCommentDto {
   authorUsername: string | null;
   authorEmail?: string | null;
   authorModerationFlag?: string | null;
+  authorDeleted?: boolean;
 }
 
 const VALID_SOURCES = new Set<CommentVideoSource>([
@@ -79,14 +81,29 @@ export async function ensureCommentsSchema(db: D1Database): Promise<void> {
             id TEXT PRIMARY KEY,
             video_source TEXT NOT NULL CHECK (video_source IN ('youtube', 'tiktok', 'facebook', 'mp4')),
             video_id TEXT NOT NULL,
-            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            user_id TEXT NOT NULL,
             body TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'hidden', 'deleted')),
             created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+            author_deleted INTEGER NOT NULL DEFAULT 0
           )`
         )
         .run();
+
+      const cPragma = await db
+        .prepare('PRAGMA table_info(comments)')
+        .all<{ name: string }>()
+        .catch(() => ({ results: [] as Array<{ name: string }> }));
+      const cCols = new Set(
+        (cPragma.results || []).map((c) => String(c.name || '').toLowerCase())
+      );
+      if (cCols.size > 0 && !cCols.has('author_deleted')) {
+        await db
+          .prepare('ALTER TABLE comments ADD COLUMN author_deleted INTEGER NOT NULL DEFAULT 0')
+          .run()
+          .catch(() => undefined);
+      }
 
       await db
         .prepare(
@@ -134,6 +151,7 @@ function mapCommentRowToDto(
   row: CommentRow,
   includeAdminFields = false
 ): VideoCommentDto {
+  const isDeletedAuthor = Boolean(row.author_deleted);
   const dto: VideoCommentDto = {
     id: row.id,
     videoSource: row.video_source,
@@ -143,15 +161,19 @@ function mapCommentRowToDto(
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    authorName:
-      (row.author_name && row.author_name.trim()) ||
-      (row.author_username && row.author_username.trim()) ||
-      'عضو Soft Empire',
-    authorUsername: row.author_username ?? null,
+    authorName: isDeletedAuthor
+      ? 'مستخدم محذوف'
+      : (row.author_name && row.author_name.trim()) ||
+        (row.author_username && row.author_username.trim()) ||
+        'عضو Soft Empire',
+    authorUsername: isDeletedAuthor ? null : row.author_username ?? null,
+    ...(isDeletedAuthor ? { authorDeleted: true } : {}),
   };
   if (includeAdminFields) {
-    dto.authorEmail = row.author_email ?? null;
-    dto.authorModerationFlag = row.author_moderation_flag ?? null;
+    dto.authorEmail = isDeletedAuthor ? null : row.author_email ?? null;
+    dto.authorModerationFlag = isDeletedAuthor
+      ? null
+      : row.author_moderation_flag ?? null;
   }
   return dto;
 }
@@ -219,6 +241,7 @@ export async function handleCommentsApi(
     const res = await db
       .prepare(
         `SELECT c.id, c.video_source, c.video_id, c.user_id, c.body, c.status, c.created_at, c.updated_at,
+                c.author_deleted,
                 u.name AS author_name, u.username AS author_username
          FROM comments c
          LEFT JOIN users u ON CAST(c.user_id AS TEXT) = CAST(u.id AS TEXT)
@@ -425,6 +448,7 @@ export async function handleCommentsApi(
       db
         .prepare(
           `SELECT c.id, c.video_source, c.video_id, c.user_id, c.body, c.status, c.created_at, c.updated_at,
+                  c.author_deleted,
                   u.name AS author_name, u.username AS author_username, u.email AS author_email,
                   u.moderation_flag AS author_moderation_flag
            FROM comments c

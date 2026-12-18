@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowUpDown,
   Check,
   ChevronLeft,
@@ -11,6 +12,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   UserPlus,
   UserX,
 } from 'lucide-react';
@@ -88,6 +90,14 @@ export function UsersAdminSection({
   const [moderationReason, setModerationReason] = useState('');
   const [moderationSaving, setModerationSaving] = useState(false);
   const [moderationError, setModerationError] = useState<string | null>(null);
+
+  // Permanent delete modal
+  const [deleteTarget, setDeleteTarget] = useState<AdminUserListItem | null>(
+    null
+  );
+  const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
+  const [deleteSaving, setDeleteSaving] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const isAdmin = user?.role === 'admin';
   const canViewUsers =
@@ -242,6 +252,43 @@ export function UsersAdminSection({
       );
     } finally {
       setModerationSaving(false);
+    }
+  };
+
+  const handleOpenDeleteModal = (target: AdminUserListItem) => {
+    setDeleteTarget(target);
+    setDeleteConfirmInput('');
+    setDeleteError(null);
+  };
+
+  const normalizedDeleteConfirm = deleteConfirmInput.trim().startsWith('@')
+    ? deleteConfirmInput.trim().slice(1)
+    : deleteConfirmInput.trim();
+  const isDeleteConfirmValid = Boolean(
+    deleteTarget?.username &&
+      normalizedDeleteConfirm === deleteTarget.username
+  );
+
+  const handleDeleteUserSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget || deleteSaving || !isDeleteConfirmValid) return;
+    setDeleteSaving(true);
+    setDeleteError(null);
+    try {
+      const encodedId = encodeURIComponent(String(deleteTarget.id));
+      await apiRequest(`/api/admin/users/${encodedId}`, {
+        method: 'DELETE',
+        body: { confirm: normalizedDeleteConfirm },
+      });
+      showToast('تم حذف الحساب نهائياً.', 'success');
+      setDeleteTarget(null);
+      await loadUsers();
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : 'تعذر حذف الحساب نهائياً'
+      );
+    } finally {
+      setDeleteSaving(false);
     }
   };
 
@@ -699,6 +746,19 @@ export function UsersAdminSection({
                                 )}
                               </button>
                             )}
+
+                          {isAdmin &&
+                            hasPermission('users.manage') &&
+                            String(item.id) !== String(user?.id) && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenDeleteModal(item)}
+                                className="cursor-pointer inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--danger)] hover:opacity-90"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>حذف نهائي</span>
+                              </button>
+                            )}
                         </div>
                       </td>
                     </tr>
@@ -793,6 +853,58 @@ export function UsersAdminSection({
             className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none"
           />
         </div>
+      </SharedEditModal>
+
+      {/* Permanent User Delete Modal */}
+      <SharedEditModal
+        open={Boolean(deleteTarget)}
+        title={`حذف الحساب نهائياً: ${deleteTarget?.name || ''}`}
+        subtitle={deleteTarget ? deleteTarget.email : undefined}
+        onClose={() => {
+          if (!deleteSaving) setDeleteTarget(null);
+        }}
+        onSubmit={handleDeleteUserSubmit}
+        submitLabel="حذف نهائي"
+        isValid={isDeleteConfirmValid}
+        saving={deleteSaving}
+        error={deleteError}
+        maxWidthClass="max-w-md"
+      >
+        <div className="flex items-start gap-2.5 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5 text-xs leading-relaxed font-bold text-[var(--danger)]">
+          <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+          <p>
+            الحساب وجلساته هيتمسحوا نهائيًا. تعليقاته ومواضيعه تفضل ظاهرة باسم مستخدم محذوف. سجل المراجعة يحتفظ بالإيميل.
+          </p>
+        </div>
+
+        {deleteTarget?.username ? (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="delete-user-confirm-input"
+              className="block text-xs font-bold text-[var(--ink)]"
+            >
+              اكتب{' '}
+              <span dir="ltr" className="font-mono text-[var(--danger)]">
+                @{deleteTarget.username}
+              </span>{' '}
+              للتأكيد
+            </label>
+            <input
+              id="delete-user-confirm-input"
+              type="text"
+              dir="ltr"
+              autoComplete="off"
+              value={deleteConfirmInput}
+              onChange={(e) => setDeleteConfirmInput(e.target.value)}
+              placeholder={`@${deleteTarget.username}`}
+              className="w-full min-h-[42px] rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2 font-mono text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--danger)] focus:outline-none"
+            />
+          </div>
+        ) : (
+          <div className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3 text-xs font-bold text-[var(--warning)]">
+            هذا الحساب لا يملك اسم مستخدم (@username) للتأكيد بالحرف — يمكنك استخدام خيار التعطيل بدلاً من الحذف النهائي.
+          </div>
+        )}
       </SharedEditModal>
     </div>
   );

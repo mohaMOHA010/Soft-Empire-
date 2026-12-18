@@ -161,7 +161,7 @@ export function VideoCommentsSection({
           </h2>
         </div>
         <span className="text-xs text-[var(--text-muted)]">
-          تُراجع التعليقات للحفاظ على جودة المحتوى
+          التعليقات تظهر فورًا. الإدارة بتحذف أي إساءة.
         </span>
       </div>
 

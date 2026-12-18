@@ -1962,6 +1962,200 @@ export async function handleAuthApi(
       return jsonResp({ ok: true, status: 'active' });
     }
 
+    // DELETE /api/admin/users/:id
+    const deleteUserMatch = path.match(/^\/api\/admin\/users\/([^/]+)$/);
+    if (deleteUserMatch && method === 'DELETE') {
+      if (actor.role !== 'admin') {
+        return jsonResp(
+          { error: 'حذف المستخدمين نهائياً متاح للمدير العام فقط.' },
+          403
+        );
+      }
+      const check = await requirePermission(env, actor, 'users.manage');
+      if (check.ok === false) return check.response;
+
+      await ensureAccountsSchema(db).catch(() => undefined);
+
+      const rawTargetId = decodeURIComponent(deleteUserMatch[1]).trim();
+      if (!rawTargetId) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
+
+      const target = await db
+        .prepare(
+          'SELECT id, email, username, phone, role, status FROM users WHERE id = ? OR CAST(id AS TEXT) = ? LIMIT 1'
+        )
+        .bind(rawTargetId, rawTargetId)
+        .first<{
+          id: string | number | null;
+          email: string;
+          username: string | null;
+          phone: string | null;
+          role: UserRole;
+          status: UserStatus;
+        }>();
+
+      if (!target) {
+        return jsonResp({ error: 'المستخدم غير موجود.' }, 404);
+      }
+      if (target.id === null || target.id === undefined || String(target.id).trim() === '') {
+        return jsonResp(
+          { error: 'حساب المستخدم لا يملك معرّف UUID صالح في قاعدة البيانات.' },
+          409
+        );
+      }
+
+      const targetId = String(target.id).trim();
+      if (targetId === String(actor.id)) {
+        return jsonResp({ error: 'لا يمكنك حذف حسابك الحالي.' }, 400);
+      }
+
+      if (target.role === 'admin') {
+        const otherActiveAdmin = await db
+          .prepare(
+            "SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin' AND status = 'active' AND id != ? AND CAST(id AS TEXT) != ?"
+          )
+          .bind(target.id, targetId)
+          .first<{ cnt: number }>();
+
+        if (Number(otherActiveAdmin?.cnt || 0) < 1) {
+          return jsonResp(
+            { error: 'لا يمكن حذف آخر مدير نشط في النظام.' },
+            409
+          );
+        }
+      }
+
+      const body = await readJsonBody(request);
+      const confirm = typeof body.confirm === 'string' ? body.confirm : '';
+      if (!target.username || confirm !== target.username) {
+        return jsonResp(
+          {
+            error:
+              'يرجى كتابة اسم المستخدم (username) مطابقاً بالحرف لتأكيد الحذف النهائي.',
+          },
+          400
+        );
+      }
+
+      // Check optional content tables and ensure author_deleted columns exist before updating
+      const existingTablesRes = await db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('comments', 'problems', 'problem_replies')"
+        )
+        .all<{ name: string }>()
+        .catch(() => ({ results: [] as Array<{ name: string }> }));
+      const tableSet = new Set(
+        (existingTablesRes.results || []).map((t) => t.name)
+      );
+
+      for (const tbl of ['comments', 'problems', 'problem_replies'] as const) {
+        if (!tableSet.has(tbl)) continue;
+        const pInfo = await db
+          .prepare(`PRAGMA table_info(${tbl})`)
+          .all<{ name: string }>()
+          .catch(() => ({ results: [] as Array<{ name: string }> }));
+        const colNames = new Set(
+          (pInfo.results || []).map((c) => String(c.name || '').toLowerCase())
+        );
+        if (!colNames.has('author_deleted')) {
+          await db
+            .prepare(
+              `ALTER TABLE ${tbl} ADD COLUMN author_deleted INTEGER NOT NULL DEFAULT 0`
+            )
+            .run()
+            .catch(() => undefined);
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      const ip = getClientIp(request);
+      const userAgent = getUserAgent(request);
+
+      const stmts: D1PreparedStatement[] = [
+        db
+          .prepare(
+            `INSERT OR REPLACE INTO deleted_users
+              (id, email, username, phone, role, deleted_by, deleted_at, details)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+          .bind(
+            targetId,
+            target.email,
+            target.username,
+            target.phone ?? null,
+            target.role,
+            String(actor.id),
+            nowIso,
+            JSON.stringify({ previousStatus: target.status })
+          ),
+      ];
+
+      if (tableSet.has('comments')) {
+        stmts.push(
+          db
+            .prepare(
+              'UPDATE comments SET author_deleted = 1 WHERE user_id = ? OR CAST(user_id AS TEXT) = ?'
+            )
+            .bind(target.id, targetId)
+        );
+      }
+      if (tableSet.has('problems')) {
+        stmts.push(
+          db
+            .prepare(
+              'UPDATE problems SET author_deleted = 1 WHERE user_id = ? OR CAST(user_id AS TEXT) = ?'
+            )
+            .bind(target.id, targetId)
+        );
+      }
+      if (tableSet.has('problem_replies')) {
+        stmts.push(
+          db
+            .prepare(
+              'UPDATE problem_replies SET author_deleted = 1 WHERE user_id = ? OR CAST(user_id AS TEXT) = ?'
+            )
+            .bind(target.id, targetId)
+        );
+      }
+
+      stmts.push(
+        db
+          .prepare(
+            'DELETE FROM user_permissions WHERE user_id = ? OR CAST(user_id AS TEXT) = ?'
+          )
+          .bind(target.id, targetId),
+        db
+          .prepare(
+            'DELETE FROM sessions WHERE user_id = ? OR CAST(user_id AS TEXT) = ?'
+          )
+          .bind(target.id, targetId),
+        db
+          .prepare('DELETE FROM users WHERE id = ? OR CAST(id AS TEXT) = ?')
+          .bind(target.id, targetId),
+        buildAuditStatement(db, {
+          actorUserId: actor.id,
+          actorEmail: actor.email,
+          action: 'user.delete',
+          targetType: 'user',
+          targetId,
+          details: {
+            email: target.email,
+            username: target.username,
+            phone: target.phone ?? null,
+            role: target.role,
+          },
+          ip,
+          userAgent,
+          createdAt: nowIso,
+        })
+      );
+
+      await db.batch(stmts);
+
+      return jsonResp({ ok: true, id: targetId });
+    }
+
     // GET /api/admin/users/:id/permissions
     const getPermsMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/permissions$/);
     if (getPermsMatch && method === 'GET') {

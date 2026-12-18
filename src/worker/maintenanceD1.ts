@@ -1,5 +1,6 @@
 import {
   type AuthD1Env,
+  type D1Database,
   type D1PreparedStatement,
   authenticateD1Session,
   buildAuditStatement,
@@ -535,6 +536,51 @@ export async function createMaintenanceFaultRecord(
           updated_at: nowIso,
         }),
   };
+}
+
+export async function deleteMaintenanceFaultRecord(
+  db: D1Database,
+  request: Request,
+  actor: { id: string | number; email: string },
+  faultId: string
+): Promise<
+  | { ok: true; id: string; title: string; slug: string }
+  | { ok: false; status: number; error: string }
+> {
+  const cleanId = faultId.trim();
+  if (!cleanId) {
+    return { ok: false, status: 400, error: 'معرف العطل مطلوب.' };
+  }
+
+  const existing = await db
+    .prepare('SELECT id, title, slug FROM maintenance_faults WHERE id = ? LIMIT 1')
+    .bind(cleanId)
+    .first<{ id: string; title: string; slug: string }>();
+
+  if (!existing) {
+    return { ok: false, status: 404, error: 'عطل الصيانة غير موجود.' };
+  }
+
+  const nowIso = new Date().toISOString();
+  const ip = getClientIp(request);
+  const userAgent = getUserAgent(request);
+
+  await db.batch([
+    db.prepare('DELETE FROM maintenance_faults WHERE id = ?').bind(cleanId),
+    buildAuditStatement(db, {
+      actorUserId: actor.id,
+      actorEmail: actor.email,
+      action: 'maintenance.delete',
+      targetType: 'maintenance_fault',
+      targetId: cleanId,
+      details: { title: existing.title, slug: existing.slug },
+      ip,
+      userAgent,
+      createdAt: nowIso,
+    }),
+  ]);
+
+  return { ok: true, id: cleanId, title: existing.title, slug: existing.slug };
 }
 
 export async function handleMaintenanceApi(
@@ -1080,26 +1126,12 @@ export async function handleMaintenanceApi(
         return deletePermCheck.response;
       }
 
-      const nowIso = new Date().toISOString();
-      const ip = getClientIp(request);
-      const userAgent = getUserAgent(request);
+      const delRes = await deleteMaintenanceFaultRecord(db, request, actor, faultId);
+      if (delRes.ok === false) {
+        return jsonResp({ error: delRes.error }, delRes.status);
+      }
 
-      await db.batch([
-        db.prepare('DELETE FROM maintenance_faults WHERE id = ?').bind(faultId),
-        buildAuditStatement(db, {
-          actorUserId: actor.id,
-          actorEmail: actor.email,
-          action: 'maintenance.delete',
-          targetType: 'maintenance_fault',
-          targetId: faultId,
-          details: { title: existing.title, slug: existing.slug },
-          ip,
-          userAgent,
-          createdAt: nowIso,
-        }),
-      ]);
-
-      return jsonResp({ ok: true, id: faultId });
+      return jsonResp({ ok: true, id: delRes.id });
     }
   }
 

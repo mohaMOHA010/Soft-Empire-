@@ -36,6 +36,7 @@ export interface ProblemRow {
   author_username?: string | null;
   author_email?: string | null;
   author_moderation_flag?: string | null;
+  author_deleted?: number | null;
   replies_count?: number;
 }
 
@@ -49,6 +50,7 @@ export interface ProblemReplyRow {
   updated_at: string;
   author_name?: string | null;
   author_username?: string | null;
+  author_deleted?: number | null;
 }
 
 export interface ProblemDto {
@@ -68,6 +70,7 @@ export interface ProblemDto {
   repliesCount: number;
   authorEmail?: string | null;
   authorModerationFlag?: string | null;
+  authorDeleted?: boolean;
 }
 
 export interface ProblemReplyDto {
@@ -80,6 +83,7 @@ export interface ProblemReplyDto {
   updatedAt: string;
   authorName: string;
   authorUsername: string | null;
+  authorDeleted?: boolean;
 }
 
 const PROBLEMS_SCHEMA_READY = new WeakSet<D1Database>();
@@ -103,7 +107,7 @@ export async function ensureProblemsSchema(db: D1Database): Promise<void> {
           `CREATE TABLE IF NOT EXISTS problems (
             id TEXT PRIMARY KEY,
             slug TEXT NOT NULL UNIQUE,
-            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            user_id TEXT NOT NULL,
             title TEXT NOT NULL,
             body TEXT NOT NULL,
             device_tag TEXT NOT NULL DEFAULT '',
@@ -111,7 +115,8 @@ export async function ensureProblemsSchema(db: D1Database): Promise<void> {
             pinned INTEGER NOT NULL DEFAULT 0,
             last_activity TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
             created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+            author_deleted INTEGER NOT NULL DEFAULT 0
           )`
         )
         .run();
@@ -121,14 +126,46 @@ export async function ensureProblemsSchema(db: D1Database): Promise<void> {
           `CREATE TABLE IF NOT EXISTS problem_replies (
             id TEXT PRIMARY KEY,
             problem_id TEXT NOT NULL REFERENCES problems(id) ON DELETE CASCADE,
-            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            user_id TEXT NOT NULL,
             body TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'visible' CHECK (status IN ('visible', 'deleted')),
             created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+            author_deleted INTEGER NOT NULL DEFAULT 0
           )`
         )
         .run();
+
+      const [pPragma, rPragma] = await Promise.all([
+        db
+          .prepare('PRAGMA table_info(problems)')
+          .all<{ name: string }>()
+          .catch(() => ({ results: [] as Array<{ name: string }> })),
+        db
+          .prepare('PRAGMA table_info(problem_replies)')
+          .all<{ name: string }>()
+          .catch(() => ({ results: [] as Array<{ name: string }> })),
+      ]);
+
+      const pCols = new Set(
+        (pPragma.results || []).map((c) => String(c.name || '').toLowerCase())
+      );
+      if (pCols.size > 0 && !pCols.has('author_deleted')) {
+        await db
+          .prepare('ALTER TABLE problems ADD COLUMN author_deleted INTEGER NOT NULL DEFAULT 0')
+          .run()
+          .catch(() => undefined);
+      }
+
+      const rCols = new Set(
+        (rPragma.results || []).map((c) => String(c.name || '').toLowerCase())
+      );
+      if (rCols.size > 0 && !rCols.has('author_deleted')) {
+        await db
+          .prepare('ALTER TABLE problem_replies ADD COLUMN author_deleted INTEGER NOT NULL DEFAULT 0')
+          .run()
+          .catch(() => undefined);
+      }
 
       await db
         .prepare(
@@ -195,6 +232,7 @@ function mapProblemRowToDto(
   row: ProblemRow,
   includeAdminFields = false
 ): ProblemDto {
+  const isDeletedAuthor = Boolean(row.author_deleted);
   const dto: ProblemDto = {
     id: row.id,
     slug: row.slug,
@@ -207,21 +245,26 @@ function mapProblemRowToDto(
     lastActivity: row.last_activity,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    authorName:
-      (row.author_name && row.author_name.trim()) ||
-      (row.author_username && row.author_username.trim()) ||
-      'عضو Soft Empire',
-    authorUsername: row.author_username ?? null,
+    authorName: isDeletedAuthor
+      ? 'مستخدم محذوف'
+      : (row.author_name && row.author_name.trim()) ||
+        (row.author_username && row.author_username.trim()) ||
+        'عضو Soft Empire',
+    authorUsername: isDeletedAuthor ? null : row.author_username ?? null,
     repliesCount: Number(row.replies_count || 0),
+    ...(isDeletedAuthor ? { authorDeleted: true } : {}),
   };
   if (includeAdminFields) {
-    dto.authorEmail = row.author_email ?? null;
-    dto.authorModerationFlag = row.author_moderation_flag ?? null;
+    dto.authorEmail = isDeletedAuthor ? null : row.author_email ?? null;
+    dto.authorModerationFlag = isDeletedAuthor
+      ? null
+      : row.author_moderation_flag ?? null;
   }
   return dto;
 }
 
 function mapReplyRowToDto(row: ProblemReplyRow): ProblemReplyDto {
+  const isDeletedAuthor = Boolean(row.author_deleted);
   return {
     id: row.id,
     problemId: row.problem_id,
@@ -230,11 +273,13 @@ function mapReplyRowToDto(row: ProblemReplyRow): ProblemReplyDto {
     status: row.status,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    authorName:
-      (row.author_name && row.author_name.trim()) ||
-      (row.author_username && row.author_username.trim()) ||
-      'عضو Soft Empire',
-    authorUsername: row.author_username ?? null,
+    authorName: isDeletedAuthor
+      ? 'مستخدم محذوف'
+      : (row.author_name && row.author_name.trim()) ||
+        (row.author_username && row.author_username.trim()) ||
+        'عضو Soft Empire',
+    authorUsername: isDeletedAuthor ? null : row.author_username ?? null,
+    ...(isDeletedAuthor ? { authorDeleted: true } : {}),
   };
 }
 
@@ -340,6 +385,7 @@ export async function handleProblemsApi(
       db
         .prepare(
           `SELECT p.id, p.slug, p.user_id, p.title, p.body, p.device_tag, p.status, p.pinned, p.last_activity, p.created_at, p.updated_at,
+                  p.author_deleted,
                   u.name AS author_name, u.username AS author_username,
                   (SELECT COUNT(*) FROM problem_replies pr WHERE pr.problem_id = p.id AND pr.status = 'visible') AS replies_count
            FROM problems p
@@ -387,6 +433,7 @@ export async function handleProblemsApi(
     const problemRow = await db
       .prepare(
         `SELECT p.id, p.slug, p.user_id, p.title, p.body, p.device_tag, p.status, p.pinned, p.last_activity, p.created_at, p.updated_at,
+                p.author_deleted,
                 u.name AS author_name, u.username AS author_username,
                 (SELECT COUNT(*) FROM problem_replies pr WHERE pr.problem_id = p.id AND pr.status = 'visible') AS replies_count
          FROM problems p
@@ -404,6 +451,7 @@ export async function handleProblemsApi(
     const repliesRes = await db
       .prepare(
         `SELECT r.id, r.problem_id, r.user_id, r.body, r.status, r.created_at, r.updated_at,
+                r.author_deleted,
                 u.name AS author_name, u.username AS author_username
          FROM problem_replies r
          LEFT JOIN users u ON CAST(r.user_id AS TEXT) = CAST(u.id AS TEXT)
@@ -691,6 +739,7 @@ export async function handleProblemsApi(
       db
         .prepare(
           `SELECT p.id, p.slug, p.user_id, p.title, p.body, p.device_tag, p.status, p.pinned, p.last_activity, p.created_at, p.updated_at,
+                  p.author_deleted,
                   u.name AS author_name, u.username AS author_username, u.email AS author_email,
                   u.moderation_flag AS author_moderation_flag,
                   (SELECT COUNT(*) FROM problem_replies pr WHERE pr.problem_id = p.id AND pr.status = 'visible') AS replies_count

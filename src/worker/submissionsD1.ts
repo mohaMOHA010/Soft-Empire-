@@ -9,7 +9,10 @@ import {
   requirePermission,
   verifySameOrigin,
 } from './authD1';
-import { createMaintenanceFaultRecord } from './maintenanceD1';
+import {
+  createMaintenanceFaultRecord,
+  deleteMaintenanceFaultRecord,
+} from './maintenanceD1';
 import {
   checkRateLimit,
   ensureAccountsSchema,
@@ -21,7 +24,10 @@ import {
   resolveVideoSourceOnServer,
 } from './videoMetadataD1';
 import { ensureVideoPermissionsCatalog } from './videoSchemaD1';
-import { createVulnerabilityVideoRecord } from './vulnerabilitiesD1';
+import {
+  createVulnerabilityVideoRecord,
+  deleteVulnerabilityVideoRecord,
+} from './vulnerabilitiesD1';
 
 export type SubmissionSection = 'vulnerabilities' | 'maintenance';
 export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
@@ -42,10 +48,13 @@ export interface UserSubmissionRow {
   reviewed_at: string | null;
   created_at: string;
   updated_at: string;
+  deleted_at?: string | null;
+  delete_note?: string | null;
   submitter_name?: string | null;
   submitter_username?: string | null;
   submitter_email?: string | null;
   submitter_moderation_flag?: string | null;
+  submitter_exists?: number | null;
 }
 
 export interface UserSubmissionDto {
@@ -68,6 +77,7 @@ export interface UserSubmissionDto {
   submitterUsername?: string | null;
   submitterEmail?: string | null;
   submitterModerationFlag?: string | null;
+  submitterDeleted?: boolean;
 }
 
 const SUBMISSIONS_SCHEMA_READY = new WeakSet<D1Database>();
@@ -90,7 +100,7 @@ export async function ensureSubmissionsSchema(db: D1Database): Promise<void> {
         .prepare(
           `CREATE TABLE IF NOT EXISTS user_submissions (
             id TEXT PRIMARY KEY,
-            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            user_id TEXT NOT NULL,
             section TEXT NOT NULL CHECK (section IN ('vulnerabilities', 'maintenance')),
             source TEXT NOT NULL CHECK (source IN ('youtube', 'tiktok', 'facebook')),
             source_id TEXT NOT NULL DEFAULT '',
@@ -103,10 +113,34 @@ export async function ensureSubmissionsSchema(db: D1Database): Promise<void> {
             reviewed_by TEXT REFERENCES users(id) ON DELETE SET NULL,
             reviewed_at TEXT,
             created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+            deleted_at TEXT,
+            delete_note TEXT
           )`
         )
         .run();
+
+      const subPragma = await db
+        .prepare('PRAGMA table_info(user_submissions)')
+        .all<{ name: string }>()
+        .catch(() => ({ results: [] as Array<{ name: string }> }));
+      const subCols = new Set(
+        (subPragma.results || []).map((c) => String(c.name || '').toLowerCase())
+      );
+      if (subCols.size > 0) {
+        if (!subCols.has('deleted_at')) {
+          await db
+            .prepare('ALTER TABLE user_submissions ADD COLUMN deleted_at TEXT')
+            .run()
+            .catch(() => undefined);
+        }
+        if (!subCols.has('delete_note')) {
+          await db
+            .prepare('ALTER TABLE user_submissions ADD COLUMN delete_note TEXT')
+            .run()
+            .catch(() => undefined);
+        }
+      }
 
       await db
         .prepare(
@@ -126,6 +160,12 @@ export async function ensureSubmissionsSchema(db: D1Database): Promise<void> {
         )
         .run()
         .catch(() => undefined);
+      await db
+        .prepare(
+          'CREATE INDEX IF NOT EXISTS idx_submissions_deleted_at ON user_submissions(deleted_at)'
+        )
+        .run()
+        .catch(() => undefined);
 
       SUBMISSIONS_SCHEMA_READY.add(db);
     } finally {
@@ -138,6 +178,8 @@ export async function ensureSubmissionsSchema(db: D1Database): Promise<void> {
 }
 
 function mapSubmissionRowToDto(row: UserSubmissionRow): UserSubmissionDto {
+  const isDeletedUser =
+    row.submitter_exists !== undefined && Number(row.submitter_exists) === 0;
   return {
     id: row.id,
     userId: String(row.user_id),
@@ -155,17 +197,32 @@ function mapSubmissionRowToDto(row: UserSubmissionRow): UserSubmissionDto {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     ...(row.submitter_name !== undefined
-      ? { submitterName: row.submitter_name ?? null }
+      ? {
+          submitterName: isDeletedUser
+            ? 'مستخدم محذوف'
+            : row.submitter_name ?? null,
+        }
       : {}),
     ...(row.submitter_username !== undefined
-      ? { submitterUsername: row.submitter_username ?? null }
+      ? {
+          submitterUsername: isDeletedUser
+            ? null
+            : row.submitter_username ?? null,
+        }
       : {}),
     ...(row.submitter_email !== undefined
-      ? { submitterEmail: row.submitter_email ?? null }
+      ? {
+          submitterEmail: isDeletedUser ? null : row.submitter_email ?? null,
+        }
       : {}),
     ...(row.submitter_moderation_flag !== undefined
-      ? { submitterModerationFlag: row.submitter_moderation_flag ?? null }
+      ? {
+          submitterModerationFlag: isDeletedUser
+            ? null
+            : row.submitter_moderation_flag ?? null,
+        }
       : {}),
+    ...(isDeletedUser ? { submitterDeleted: true } : {}),
   };
 }
 
@@ -193,8 +250,16 @@ export async function handleSubmissionsApi(
   const isAdminList = path === '/api/admin/submissions';
   const approveMatch = path.match(/^\/api\/admin\/submissions\/([^/]+)\/approve$/);
   const rejectMatch = path.match(/^\/api\/admin\/submissions\/([^/]+)\/reject$/);
+  const deleteMatch = path.match(/^\/api\/admin\/submissions\/([^/]+)$/);
 
-  if (!isUserSubmit && !isUserMine && !isAdminList && !approveMatch && !rejectMatch) {
+  if (
+    !isUserSubmit &&
+    !isUserMine &&
+    !isAdminList &&
+    !approveMatch &&
+    !rejectMatch &&
+    !deleteMatch
+  ) {
     return null;
   }
 
@@ -301,11 +366,12 @@ export async function handleSubmissionsApi(
     const notes =
       typeof body.notes === 'string' ? body.notes.trim().slice(0, 1500) : '';
 
-    // Check duplicate against existing pending submission or target section table
+    // Check duplicate against existing active pending submission or target section table
     const duplicatePending = await db
       .prepare(
         `SELECT id FROM user_submissions
          WHERE status = 'pending'
+           AND deleted_at IS NULL
            AND section = ?
            AND (
              (source = ? AND TRIM(COALESCE(source_id, '')) != '' AND source_id = ?)
@@ -437,7 +503,7 @@ export async function handleSubmissionsApi(
       .prepare(
         `SELECT id, user_id, section, source, source_id, source_url, title, notes, status, reject_reason, published_id, reviewed_by, reviewed_at, created_at, updated_at
          FROM user_submissions
-         WHERE user_id = ? OR CAST(user_id AS TEXT) = ?
+         WHERE (user_id = ? OR CAST(user_id AS TEXT) = ?) AND deleted_at IS NULL
          ORDER BY created_at DESC
          LIMIT 100`
       )
@@ -473,7 +539,9 @@ export async function handleSubmissionsApi(
       statusParam === 'pending' ||
       statusParam === 'approved' ||
       statusParam === 'rejected';
-    const whereSql = validStatus ? 'WHERE s.status = ?' : '';
+    const whereSql = validStatus
+      ? 'WHERE s.deleted_at IS NULL AND s.status = ?'
+      : 'WHERE s.deleted_at IS NULL';
     const bindings = validStatus ? [statusParam] : [];
 
     const [countRow, rows] = await Promise.all([
@@ -487,6 +555,7 @@ export async function handleSubmissionsApi(
              s.id, s.user_id, s.section, s.source, s.source_id, s.source_url,
              s.title, s.notes, s.status, s.reject_reason, s.published_id,
              s.reviewed_by, s.reviewed_at, s.created_at, s.updated_at,
+             (CASE WHEN u.id IS NOT NULL THEN 1 ELSE 0 END) AS submitter_exists,
              u.name AS submitter_name,
              u.username AS submitter_username,
              u.email AS submitter_email,
@@ -525,7 +594,7 @@ export async function handleSubmissionsApi(
     const sub = await db
       .prepare(
         `SELECT id, user_id, section, source, source_id, source_url, title, notes, status, reject_reason, published_id, reviewed_by, reviewed_at, created_at, updated_at
-         FROM user_submissions WHERE id = ? LIMIT 1`
+         FROM user_submissions WHERE id = ? AND deleted_at IS NULL LIMIT 1`
       )
       .bind(subId)
       .first<UserSubmissionRow>();
@@ -646,7 +715,7 @@ export async function handleSubmissionsApi(
     const sub = await db
       .prepare(
         `SELECT id, user_id, section, source, source_id, source_url, title, notes, status, reject_reason, published_id, reviewed_by, reviewed_at, created_at, updated_at
-         FROM user_submissions WHERE id = ? LIMIT 1`
+         FROM user_submissions WHERE id = ? AND deleted_at IS NULL LIMIT 1`
       )
       .bind(subId)
       .first<UserSubmissionRow>();
@@ -664,7 +733,7 @@ export async function handleSubmissionsApi(
         .prepare(
           `UPDATE user_submissions
            SET status = 'rejected', reject_reason = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ?
-           WHERE id = ? AND status = 'pending'`
+           WHERE id = ? AND status = 'pending' AND deleted_at IS NULL`
         )
         .bind(reason, String(actor.id), nowIso, nowIso, sub.id),
       buildAuditStatement(db, {
@@ -697,5 +766,102 @@ export async function handleSubmissionsApi(
     });
   }
 
-  return null;
+  // DELETE /api/admin/submissions/:id
+  if (deleteMatch && method === 'DELETE') {
+    const subId = decodeURIComponent(deleteMatch[1]).trim();
+    if (!subId) {
+      return jsonResp({ error: 'التقديم غير موجود.' }, 404);
+    }
+
+    const sub = await db
+      .prepare(
+        `SELECT id, user_id, section, source, source_id, source_url, title, notes, status, reject_reason, published_id, reviewed_by, reviewed_at, created_at, updated_at
+         FROM user_submissions WHERE id = ? AND deleted_at IS NULL LIMIT 1`
+      )
+      .bind(subId)
+      .first<UserSubmissionRow>();
+
+    if (!sub) {
+      return jsonResp({ error: 'التقديم غير موجود أو تم حذفه بالفعل.' }, 404);
+    }
+
+    const body = await readJsonBody(request);
+    const keepPublished =
+      typeof body.keepPublished === 'boolean' ? body.keepPublished : true;
+    const rawNote =
+      typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
+
+    let publishedDeleted = false;
+    let finalDeleteNote = rawNote;
+
+    if (sub.status === 'approved' && sub.published_id) {
+      if (!keepPublished) {
+        const delRes =
+          sub.section === 'vulnerabilities'
+            ? await deleteVulnerabilityVideoRecord(
+                db,
+                request,
+                actor,
+                sub.published_id
+              )
+            : await deleteMaintenanceFaultRecord(
+                db,
+                request,
+                actor,
+                sub.published_id
+              );
+
+        if (delRes.ok) {
+          publishedDeleted = true;
+        } else if (delRes.status !== 404) {
+          return jsonResp({ error: delRes.error }, delRes.status);
+        }
+      } else {
+        const keptInfo = `تم الإبقاء على الفيديو المنشور (${sub.published_id})`;
+        finalDeleteNote = rawNote ? `${rawNote} — ${keptInfo}` : keptInfo;
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    await db.batch([
+      db
+        .prepare(
+          `UPDATE user_submissions
+           SET deleted_at = ?, delete_note = ?, updated_at = ?
+           WHERE id = ? AND deleted_at IS NULL`
+        )
+        .bind(nowIso, finalDeleteNote, nowIso, sub.id),
+      buildAuditStatement(db, {
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        action: 'submission.delete',
+        targetType: 'submission',
+        targetId: sub.id,
+        details: {
+          section: sub.section,
+          previousStatus: sub.status,
+          publishedId: sub.published_id || null,
+          keepPublished,
+          publishedDeleted,
+          note: finalDeleteNote,
+          submitterUserId: sub.user_id,
+        },
+        ip: getClientIp(request),
+        userAgent: getUserAgent(request),
+        createdAt: nowIso,
+      }),
+    ]);
+
+    return jsonResp({
+      ok: true,
+      id: sub.id,
+      publishedId: sub.published_id || null,
+      keepPublished,
+      publishedDeleted,
+      deletedAt: nowIso,
+      deleteNote: finalDeleteNote,
+    });
+  }
+
+  return jsonResp({ error: 'Method not allowed' }, 405);
 }

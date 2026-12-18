@@ -101,6 +101,22 @@ export async function ensureAccountsSchema(db: D1Database): Promise<void> {
           .catch(() => undefined);
       }
 
+      await db
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS deleted_users (
+            id TEXT PRIMARY KEY,
+            email TEXT,
+            username TEXT,
+            phone TEXT,
+            role TEXT,
+            deleted_by TEXT,
+            deleted_at TEXT NOT NULL,
+            details TEXT
+          )`
+        )
+        .run()
+        .catch(() => undefined);
+
       ACCOUNTS_SCHEMA_READY.add(db);
     } finally {
       ACCOUNTS_SCHEMA_INFLIGHT.delete(db);

@@ -651,6 +651,7 @@ export interface UserSubmissionItem {
   submitterUsername?: string | null;
   submitterEmail?: string | null;
   submitterModerationFlag?: string | null;
+  submitterDeleted?: boolean;
 }
 
 export type CommentVideoSource = 'youtube' | 'tiktok' | 'facebook' | 'mp4';
@@ -669,6 +670,7 @@ export interface VideoCommentItem {
   authorUsername: string | null;
   authorEmail?: string | null;
   authorModerationFlag?: string | null;
+  authorDeleted?: boolean;
 }
 
 export type ProblemStatus = 'open' | 'locked' | 'deleted';
@@ -690,6 +692,7 @@ export interface ProblemItem {
   repliesCount: number;
   authorEmail?: string | null;
   authorModerationFlag?: string | null;
+  authorDeleted?: boolean;
 }
 
 export interface ProblemReplyItem {
@@ -702,4 +705,5 @@ export interface ProblemReplyItem {
   updatedAt: string;
   authorName: string;
   authorUsername: string | null;
+  authorDeleted?: boolean;
 }
