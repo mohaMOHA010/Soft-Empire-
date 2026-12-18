@@ -40,6 +40,12 @@ const HERO_SLIDES: HeroSlide[] = [
     mobile: 'https://files.catbox.moe/vvf9ps.png',
     alt: 'سيرفرات الهواتف المحمولة والطلب المباشر في Soft Empire',
   },
+  {
+    id: 6,
+    desktop: 'https://files.catbox.moe/0cvk2a.jpg',
+    mobile: 'https://files.catbox.moe/0ssqq3.jpg',
+    alt: 'شعار Soft Empire: تاج ذهبي فوق حرفي SE بالفضي والأزرق، وكلمة SOFT EMPIRE بخط أبيض وذهبي، وعلى اليسار هاتف أبيض بثلاث كاميرات وعلى اليمين مجسم أندرويد أخضر بنظارة شمسية، وحلقة كهرباء زرقاء حول الشعار مع عبارة عالم التقنية بين يديك',
+  },
 ];
 
 const AUTO_ADVANCE_MS = 5000;
