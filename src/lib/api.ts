@@ -38,23 +38,41 @@ export async function apiRequest<T>(
     headers.Authorization = `Bearer ${options.token}`;
   }
 
-  const res = await fetch(resolveApiUrl(url), {
-    method: options.method || 'GET',
-    headers,
-    credentials: 'include',
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
 
-  const contentType = res.headers.get('content-type') || '';
-  const data = contentType.includes('application/json') ? await res.json() : null;
+  try {
+    const res = await fetch(resolveApiUrl(url), {
+      method: options.method || 'GET',
+      headers,
+      credentials: 'include',
+      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      signal: controller.signal,
+    });
 
-  if (!res.ok) {
-    throw new ApiError(
-      data?.error || 'حدث خطأ أثناء الاتصال بالخادم',
-      res.status,
-      data
-    );
+    const data = (res.headers.get('content-type') || '').includes('application/json')
+      ? await res.json()
+      : null;
+
+    if (!res.ok) {
+      throw new ApiError(
+        data?.error || 'حدث خطأ أثناء الاتصال بالخادم',
+        res.status,
+        data
+      );
+    }
+
+    return data as T;
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw new ApiError(
+        'انتهت مهلة الاتصال بالخادم (15 ثانية). جرّب تاني.',
+        0,
+        null
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-
-  return data as T;
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ExternalLink, Play } from 'lucide-react';
 import {
   type VideoSource,
@@ -19,18 +19,7 @@ interface VideoSourcePlayerProps {
   isShort?: boolean;
 }
 
-const TIKTOK_SCRIPT_ATTR = 'data-se-tiktok-embed';
 const TIKTOK_EMBED_SCRIPT_SRC = 'https://www.tiktok.com/embed.js';
-
-function removeInjectedTikTokScripts() {
-  if (typeof document === 'undefined') return;
-  const scripts = document.querySelectorAll(
-    `script[${TIKTOK_SCRIPT_ATTR}], script[src*="tiktok.com/embed.js"]`
-  );
-  scripts.forEach((node) => {
-    node.parentNode?.removeChild(node);
-  });
-}
 
 function EmbedFallbackCard({
   source,
@@ -73,90 +62,58 @@ function EmbedFallbackCard({
 }
 
 function TikTokEmbedPlayer({
+  source,
   sourceId,
   safeUrl,
   title,
 }: {
+  source: VideoSource;
   sourceId: string;
   safeUrl: string;
   title: string;
 }) {
-  const wrapperRef = useRef<HTMLDivElement>(null);
-  const [embedFailed, setEmbedFailed] = useState(false);
-
   useEffect(() => {
-    setEmbedFailed(false);
-    removeInjectedTikTokScripts();
+    if (source !== 'tiktok' || !sourceId) return;
+    document
+      .querySelectorAll(`script[src="${TIKTOK_EMBED_SCRIPT_SRC}"]`)
+      .forEach((el) => el.remove());
 
-    if (!safeUrl) {
-      setEmbedFailed(true);
-      return;
-    }
-
-    let cancelled = false;
     const script = document.createElement('script');
     script.src = TIKTOK_EMBED_SCRIPT_SRC;
     script.async = true;
-    script.setAttribute(TIKTOK_SCRIPT_ATTR, 'true');
-    script.onerror = () => {
-      if (!cancelled) {
-        setEmbedFailed(true);
-      }
-    };
     document.body.appendChild(script);
 
-    const checkTimer = window.setTimeout(() => {
-      if (cancelled) return;
-      const hasRenderedIframe = Boolean(
-        wrapperRef.current?.querySelector('iframe')
-      );
-      if (!hasRenderedIframe) {
-        setEmbedFailed(true);
-      }
-    }, 6500);
-
     return () => {
-      cancelled = true;
-      window.clearTimeout(checkTimer);
-      removeInjectedTikTokScripts();
+      script.remove();
     };
-  }, [safeUrl, sourceId]);
+  }, [source, sourceId]);
 
-  if (embedFailed || !safeUrl) {
-    return <EmbedFallbackCard source="tiktok" safeUrl={safeUrl} title={title} />;
+  if (!safeUrl) {
+    return <EmbedFallbackCard source="tiktok" safeUrl="" title={title} />;
   }
 
   return (
-    <div className="space-y-2.5">
-      <div
-        ref={wrapperRef}
-        className="w-full min-h-[420px] rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center p-2 overflow-hidden"
-      >
-        <blockquote
-          key={`${sourceId}|${safeUrl}`}
-          className="tiktok-embed w-full max-w-[605px] mx-auto"
-          cite={safeUrl}
-          data-video-id={sourceId || undefined}
+    <div className="space-y-3">
+      {sourceId && (
+        <div
+          key={sourceId}
+          className="tiktok-embed-wrap mx-auto w-full aspect-[9/16] max-w-[340px] md:max-w-[605px] rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center overflow-hidden"
         >
-          <section>
-            <a href={safeUrl} target="_blank" rel="noopener noreferrer">
-              {title || safeUrl}
-            </a>
-          </section>
-        </blockquote>
-      </div>
+          <blockquote
+            className="tiktok-embed w-full max-w-[605px] min-w-[325px] m-0"
+            cite={safeUrl}
+            data-video-id={sourceId}
+          >
+            <section>
+              <a target="_blank" rel="noreferrer" href={safeUrl}>
+                {title || safeUrl}
+              </a>
+            </section>
+          </blockquote>
+        </div>
+      )}
 
-      <div className="flex items-center justify-end">
-        <a
-          href={safeUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--link-and-active)] hover:underline"
-        >
-          <ExternalLink className="w-3.5 h-3.5" />
-          افتح على تيك توك
-        </a>
-      </div>
+      <EmbedFallbackCard source="tiktok" safeUrl={safeUrl} title={title} />
     </div>
   );
 }
@@ -272,6 +229,7 @@ export function VideoSourcePlayer({
   if (source === 'tiktok') {
     return (
       <TikTokEmbedPlayer
+        source="tiktok"
         sourceId={(sourceId || '').trim()}
         safeUrl={safeUrl}
         title={title}
