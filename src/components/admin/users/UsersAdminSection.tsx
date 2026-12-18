@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { apiRequest, resolveApiUrl } from '../../../lib/api';
+import { ApiError, apiRequest, resolveApiUrl } from '../../../lib/api';
 import type { AdminUserListItem, ModerationFlag } from '../../../types';
 import { SharedEditModal } from '../shared/SharedEditModal';
 
@@ -284,9 +284,26 @@ export function UsersAdminSection({
       setDeleteTarget(null);
       await loadUsers();
     } catch (err) {
-      setDeleteError(
-        err instanceof Error ? err.message : 'تعذر حذف الحساب نهائياً'
-      );
+      if (err instanceof ApiError && err.data) {
+        const blockedBy = Array.isArray(err.data.blockedBy)
+          ? (err.data.blockedBy as string[]).filter(Boolean)
+          : [];
+        const detail =
+          typeof err.data.detail === 'string' && err.data.detail.trim()
+            ? err.data.detail.trim()
+            : '';
+        const parts = [err.message];
+        if (blockedBy.length > 0) {
+          parts.push(`المراجع المرتبطة: ${blockedBy.join('، ')}`);
+        } else if (detail) {
+          parts.push(detail);
+        }
+        setDeleteError(parts.join(' — '));
+      } else {
+        setDeleteError(
+          err instanceof Error ? err.message : 'تعذر حذف الحساب نهائياً'
+        );
+      }
     } finally {
       setDeleteSaving(false);
     }

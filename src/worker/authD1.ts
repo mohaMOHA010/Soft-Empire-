@@ -2068,6 +2068,27 @@ export async function handleAuthApi(
         }
       }
 
+      // Ensure audit_log.actor_user_id allows NULL before clearing references
+      const auditPragma = await db
+        .prepare('PRAGMA table_info(audit_log)')
+        .all<{ name: string; notnull: number }>()
+        .catch(() => ({
+          results: [] as Array<{ name: string; notnull: number }>,
+        }));
+      const actorUserIdCol = (auditPragma.results || []).find(
+        (c) => String(c.name || '').toLowerCase() === 'actor_user_id'
+      );
+      if (actorUserIdCol && Number(actorUserIdCol.notnull || 0) === 1) {
+        return jsonResp(
+          {
+            error:
+              'تعذر حذف الحساب: عمود audit_log.actor_user_id مضبوط على NOT NULL.',
+            blockedBy: ['audit_log.actor_user_id (NOT NULL)'],
+          },
+          409
+        );
+      }
+
       const nowIso = new Date().toISOString();
       const ip = getClientIp(request);
       const userAgent = getUserAgent(request);
@@ -2151,7 +2172,66 @@ export async function handleAuthApi(
         })
       );
 
-      await db.batch(stmts);
+      stmts.unshift(
+        db
+          .prepare(
+            'UPDATE audit_log SET actor_user_id = NULL WHERE actor_user_id = ? OR CAST(actor_user_id AS TEXT) = ?'
+          )
+          .bind(target.id, targetId)
+      );
+
+      try {
+        await db.batch(stmts);
+      } catch (batchErr: unknown) {
+        const errMsg =
+          batchErr instanceof Error ? batchErr.message : String(batchErr);
+        if (/foreign key/i.test(errMsg)) {
+          const referencingColumns = [
+            ['sessions', 'user_id'],
+            ['user_permissions', 'user_id'],
+            ['audit_log', 'actor_user_id'],
+            ['user_submissions', 'user_id'],
+            ['user_submissions', 'reviewed_by'],
+            ['comments', 'user_id'],
+            ['problems', 'user_id'],
+            ['problem_replies', 'user_id'],
+          ] as const;
+
+          const blockedBy: string[] = [];
+          for (const [table, column] of referencingColumns) {
+            try {
+              const row = await db
+                .prepare(
+                  `SELECT COUNT(*) AS c FROM ${table} WHERE ${column} = ? OR CAST(${column} AS TEXT) = ?`
+                )
+                .bind(target.id, targetId)
+                .first<{ c: number }>();
+              if (row && Number(row.c) > 0) {
+                blockedBy.push(`${table}.${column} (${row.c})`);
+              }
+            } catch {
+              // الجدول مش موجود، تخطاه
+            }
+          }
+
+          return jsonResp(
+            {
+              error: 'تعذر حذف الحساب: فيه سجلات لسه مرتبطة بيه.',
+              blockedBy,
+              detail: errMsg.slice(0, 300),
+            },
+            409
+          );
+        }
+
+        return jsonResp(
+          {
+            error: 'تعذر حذف الحساب نهائياً.',
+            detail: errMsg.slice(0, 300),
+          },
+          500
+        );
+      }
 
       return jsonResp({ ok: true, id: targetId });
     }
