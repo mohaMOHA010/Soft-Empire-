@@ -19,8 +19,6 @@ interface VideoSourcePlayerProps {
   isShort?: boolean;
 }
 
-const TIKTOK_EMBED_SCRIPT_SRC = 'https://www.tiktok.com/embed.js';
-
 function EmbedFallbackCard({
   source,
   safeUrl,
@@ -62,54 +60,28 @@ function EmbedFallbackCard({
 }
 
 function TikTokEmbedPlayer({
-  source,
   sourceId,
   safeUrl,
   title,
 }: {
-  source: VideoSource;
   sourceId: string;
   safeUrl: string;
   title: string;
 }) {
-  useEffect(() => {
-    if (source !== 'tiktok' || !sourceId) return;
-    document
-      .querySelectorAll(`script[src="${TIKTOK_EMBED_SCRIPT_SRC}"]`)
-      .forEach((el) => el.remove());
-
-    const script = document.createElement('script');
-    script.src = TIKTOK_EMBED_SCRIPT_SRC;
-    script.async = true;
-    document.body.appendChild(script);
-
-    return () => {
-      script.remove();
-    };
-  }, [source, sourceId]);
-
-  if (!safeUrl) {
-    return <EmbedFallbackCard source="tiktok" safeUrl="" title={title} />;
-  }
+  const safeVideoId = /^\d+$/.test(sourceId) ? sourceId : '';
 
   return (
     <div className="space-y-3">
-      {sourceId && (
-        <div
-          key={sourceId}
-          className="tiktok-embed-wrap mx-auto w-full aspect-[9/16] max-w-[340px] md:max-w-[605px] rounded-xl bg-[var(--surface-muted)] border border-[var(--border)] flex items-center justify-center overflow-hidden"
-        >
-          <blockquote
-            className="tiktok-embed w-full max-w-[605px] min-w-[325px] m-0"
-            cite={safeUrl}
-            data-video-id={sourceId}
-          >
-            <section>
-              <a target="_blank" rel="noreferrer" href={safeUrl}>
-                {title || safeUrl}
-              </a>
-            </section>
-          </blockquote>
+      {safeVideoId && (
+        <div className="flex justify-center bg-[var(--surface-muted)] py-3 px-4 rounded-xl border border-[var(--border)]">
+          <iframe
+            src={`https://www.tiktok.com/player/v1/${safeVideoId}`}
+            title={title || 'فيديو تيك توك'}
+            className="w-full max-w-[340px] md:max-w-[420px] aspect-[9/16] rounded-xl border-0 bg-black"
+            allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+            allowFullScreen
+            loading="lazy"
+          />
         </div>
       )}
 
@@ -225,11 +197,10 @@ export function VideoSourcePlayer({
     );
   }
 
-  // 2) TikTok blockquote embed (lazy script mount/cleanup)
+  // 2) TikTok official player v1 iframe embed
   if (source === 'tiktok') {
     return (
       <TikTokEmbedPlayer
-        source="tiktok"
         sourceId={(sourceId || '').trim()}
         safeUrl={safeUrl}
         title={title}
