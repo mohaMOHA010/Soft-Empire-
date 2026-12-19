@@ -21,7 +21,6 @@ import {
 import { VideoPlatformMedia } from '../../video/VideoPlatformMedia';
 import { SharedDeleteModal } from '../shared/SharedDeleteModal';
 import { SharedEditModal } from '../shared/SharedEditModal';
-import { ThumbnailUploadControl } from '../shared/ThumbnailUploadControl';
 
 const ADMIN_PAGE_LIMIT = 12;
 
@@ -143,7 +142,6 @@ export function VulnerabilitiesAdminSection() {
   const [formOpen, setFormOpen] = useState(false);
   const [isShortTouched, setIsShortTouched] = useState(false);
   const [thumbTouched, setThumbTouched] = useState(false);
-  const [uploadingThumb, setUploadingThumb] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(createInitialFormState);
 
@@ -199,7 +197,6 @@ export function VulnerabilitiesAdminSection() {
     setForm(createInitialFormState());
     setIsShortTouched(false);
     setThumbTouched(false);
-    setUploadingThumb(false);
     setFormOpen(true);
     setFormError(null);
     setError(null);
@@ -230,7 +227,6 @@ export function VulnerabilitiesAdminSection() {
     });
     setIsShortTouched(false);
     setThumbTouched(Boolean(video.thumbnailUrl));
-    setUploadingThumb(false);
     setFormOpen(true);
     setFormError(null);
     setError(null);
@@ -240,7 +236,6 @@ export function VulnerabilitiesAdminSection() {
     setFormOpen(false);
     setIsShortTouched(false);
     setThumbTouched(false);
-    setUploadingThumb(false);
     setEditingId(null);
     setFormError(null);
     setForm(createInitialFormState());
@@ -637,7 +632,7 @@ export function VulnerabilitiesAdminSection() {
         submitLabel={
           saving ? 'جاري الحفظ...' : editingId ? 'حفظ التعديلات' : 'إضافة الفيديو'
         }
-        isValid={isFormValid && !uploadingThumb}
+        isValid={isFormValid}
         saving={saving}
         error={formError}
       >
@@ -676,6 +671,7 @@ export function VulnerabilitiesAdminSection() {
                   thumbnailUrl={form.thumbnailUrl.trim() || parsedVideo.thumbnailUrl}
                   youtubeId={parsedVideo.youtubeId}
                   title={form.title || getVideoPlatformLabel(parsedVideo.source)}
+                  brand={form.brand}
                   isShort={parsedVideo.source === 'youtube' ? form.isShort : false}
                   showPlayOverlay={false}
                 />
@@ -744,20 +740,36 @@ export function VulnerabilitiesAdminSection() {
             )}
           </div>
 
-          <ThumbnailUploadControl
-            inputId="vuln-thumb-input"
-            label="رابط الصورة المصغرة (اختياري)"
-            placeholder="يُجلب تلقائياً عند توفره أو ارفع صورة"
-            value={form.thumbnailUrl}
-            previewFallbackUrl={parsedVideo.valid ? parsedVideo.thumbnailUrl : ''}
-            error={fieldErrors.thumbnailUrl}
-            disabled={saving}
-            onUploadingChange={setUploadingThumb}
-            onChange={(nextUrl) => {
-              setThumbTouched(nextUrl.trim().length > 0);
-              setForm((p) => ({ ...p, thumbnailUrl: nextUrl }));
-            }}
-          />
+          <div className="space-y-1.5 sm:col-span-2">
+            <label
+              htmlFor="vuln-thumb-input"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              رابط الصورة المصغرة (اختياري)
+            </label>
+            <input
+              id="vuln-thumb-input"
+              type="text"
+              dir="ltr"
+              value={form.thumbnailUrl}
+              onChange={(e) => {
+                setThumbTouched(e.target.value.trim().length > 0);
+                setForm((p) => ({ ...p, thumbnailUrl: e.target.value }));
+              }}
+              aria-invalid={Boolean(fieldErrors.thumbnailUrl)}
+              placeholder="يُجلب تلقائياً عند توفره"
+              className={`w-full rounded-xl border bg-[var(--surface-muted)] px-4 py-2.5 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
+                fieldErrors.thumbnailUrl
+                  ? 'border-[var(--danger)] focus:border-[var(--danger)]'
+                  : 'border-[var(--border)] focus:border-[var(--brand)]'
+              }`}
+            />
+            {fieldErrors.thumbnailUrl && (
+              <p className="text-xs font-semibold text-[var(--danger)]">
+                {fieldErrors.thumbnailUrl}
+              </p>
+            )}
+          </div>
 
           <div className="space-y-1.5">
             <label

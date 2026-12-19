@@ -673,6 +673,7 @@ function VideoCard({
         thumbnailUrl={thumbSrc}
         youtubeId={video.source === 'youtube' ? video.sourceId : null}
         title={video.t}
+        brand={video.b}
         isShort={isShort || video.sh}
         aspectClass={isShort ? 'aspect-[9/16]' : 'aspect-video'}
         showPlayOverlay={false}

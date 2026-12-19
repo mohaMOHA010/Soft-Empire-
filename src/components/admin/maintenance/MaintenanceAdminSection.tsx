@@ -28,7 +28,6 @@ import type {
 import { VideoPlatformMedia } from '../../video/VideoPlatformMedia';
 import { SharedDeleteModal } from '../shared/SharedDeleteModal';
 import { SharedEditModal } from '../shared/SharedEditModal';
-import { ThumbnailUploadControl } from '../shared/ThumbnailUploadControl';
 
 const ADMIN_PAGE_LIMIT = 12;
 
@@ -157,7 +156,6 @@ export function MaintenanceAdminSection({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loadingEditDetail, setLoadingEditDetail] = useState(false);
   const [thumbTouched, setThumbTouched] = useState(false);
-  const [uploadingThumb, setUploadingThumb] = useState(false);
   const [form, setForm] = useState(createInitialForm);
 
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -212,7 +210,6 @@ export function MaintenanceAdminSection({
     setEditingId(null);
     setLoadingEditDetail(false);
     setThumbTouched(false);
-    setUploadingThumb(false);
     setForm(createInitialForm());
     setFormOpen(true);
     setFormError(null);
@@ -222,7 +219,6 @@ export function MaintenanceAdminSection({
   const openEditForm = async (item: MaintenanceFaultItem) => {
     setEditingId(item.id);
     setThumbTouched(Boolean(item.thumbnailUrl));
-    setUploadingThumb(false);
     setForm({
       videoUrl: item.sourceUrl || item.videoUrl || '',
       title: item.title || '',
@@ -266,7 +262,6 @@ export function MaintenanceAdminSection({
     setEditingId(null);
     setLoadingEditDetail(false);
     setThumbTouched(false);
-    setUploadingThumb(false);
     setFormError(null);
     setForm(createInitialForm());
   };
@@ -741,13 +736,13 @@ export function MaintenanceAdminSection({
         submitLabel={
           saving ? 'جاري الحفظ...' : editingId ? 'حفظ ونشر' : 'نشر الفيديو'
         }
-        isValid={isFormValid && !loadingEditDetail && !uploadingThumb}
+        isValid={isFormValid && !loadingEditDetail}
         saving={saving}
         error={formError}
         extraActions={
           <button
             type="button"
-            disabled={saving || loadingEditDetail || uploadingThumb || !isFormValid}
+            disabled={saving || loadingEditDetail || !isFormValid}
             onClick={() => void saveFault('draft')}
             className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-2.5 text-sm font-bold text-[var(--warning)] disabled:cursor-not-allowed disabled:opacity-45"
           >
@@ -791,6 +786,7 @@ export function MaintenanceAdminSection({
                     thumbnailUrl={previewThumbUrl}
                     youtubeId={parsedVideo.youtubeId}
                     title={form.title || getVideoPlatformLabel(parsedVideo.source)}
+                    brand={form.brand}
                     isShort={parsedVideo.isShort}
                     showPlayOverlay={false}
                   />
@@ -924,20 +920,36 @@ export function MaintenanceAdminSection({
             </select>
           </div>
 
-          <ThumbnailUploadControl
-            inputId="maint-thumb"
-            label="رابط الصورة المصغرة (اختياري)"
-            placeholder="يُستخرج تلقائياً من يوتيوب لو فاضي أو ارفع صورة"
-            value={form.thumbnailUrl}
-            previewFallbackUrl={parsedVideo.valid ? parsedVideo.thumbnailUrl : ''}
-            error={fieldErrors.thumbnailUrl}
-            disabled={saving || loadingEditDetail}
-            onUploadingChange={setUploadingThumb}
-            onChange={(nextUrl) => {
-              setThumbTouched(nextUrl.trim().length > 0);
-              setForm((p) => ({ ...p, thumbnailUrl: nextUrl }));
-            }}
-          />
+          <div className="space-y-1.5">
+            <label
+              htmlFor="maint-thumb"
+              className="block text-xs font-bold text-[var(--text-muted)]"
+            >
+              رابط الصورة المصغرة (اختياري)
+            </label>
+            <input
+              id="maint-thumb"
+              type="text"
+              dir="ltr"
+              value={form.thumbnailUrl}
+              onChange={(e) => {
+                setThumbTouched(e.target.value.trim().length > 0);
+                setForm((p) => ({ ...p, thumbnailUrl: e.target.value }));
+              }}
+              aria-invalid={Boolean(fieldErrors.thumbnailUrl)}
+              placeholder="يُستخرج تلقائياً من يوتيوب لو فاضي"
+              className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
+                fieldErrors.thumbnailUrl
+                  ? 'border-[var(--danger)] focus:border-[var(--danger)]'
+                  : 'border-[var(--border)] focus:border-[var(--brand)]'
+              }`}
+            />
+            {fieldErrors.thumbnailUrl && (
+              <p className="text-xs font-semibold text-[var(--danger)]">
+                {fieldErrors.thumbnailUrl}
+              </p>
+            )}
+          </div>
 
           <div className="space-y-1.5 sm:col-span-2">
             <label

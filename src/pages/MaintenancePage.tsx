@@ -93,6 +93,7 @@ function MaintenanceCard({
         thumbnailUrl={item.thumbnailUrl}
         youtubeId={item.youtubeId}
         title={item.title}
+        brand={item.brand}
         isShort={item.isShort}
         showPlayOverlay={Boolean(item.videoUrl || item.youtubeId || item.source)}
       />
