@@ -19,6 +19,21 @@ interface VideoSourcePlayerProps {
   isShort?: boolean;
 }
 
+function isPortraitVideo(
+  source?: string | null,
+  sourceUrl?: string | null,
+  isShort?: boolean
+) {
+  if (source === 'tiktok') return true;
+  if (source === 'youtube') return Boolean(isShort);
+  if (source === 'facebook') return /\/reel\/|\/share\/r\//i.test(sourceUrl || '');
+  return false;
+}
+
+const PORTRAIT_FRAME_STYLE = {
+  width: 'min(420px, 100%, calc(78vh * 9 / 16))',
+} as const;
+
 function EmbedFallbackCard({
   source,
   safeUrl,
@@ -77,7 +92,8 @@ function TikTokEmbedPlayer({
           <iframe
             src={`https://www.tiktok.com/player/v1/${safeVideoId}`}
             title={title || 'فيديو تيك توك'}
-            className="w-full max-w-[340px] md:max-w-[420px] aspect-[9/16] rounded-xl border-0 bg-black"
+            style={PORTRAIT_FRAME_STYLE}
+            className="aspect-[9/16] w-full rounded-xl border-0 bg-black"
             allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
             allowFullScreen
             loading="lazy"
@@ -107,23 +123,43 @@ function FacebookEmbedPlayer({
     return <EmbedFallbackCard source="facebook" safeUrl={safeUrl} title={title} />;
   }
 
+  const portrait = isPortraitVideo('facebook', safeUrl);
   const pluginSrc = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(
     safeUrl
-  )}&show_text=false&width=734`;
+  )}&show_text=false&width=${portrait ? 420 : 734}`;
 
   return (
     <div className="space-y-2.5">
-      <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-[var(--border)]">
-        <iframe
-          key={safeUrl}
-          src={pluginSrc}
-          title={title || 'فيديو فيسبوك'}
-          className="w-full h-full border-0"
-          allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
-          allowFullScreen
-          onError={() => setEmbedFailed(true)}
-        />
-      </div>
+      {portrait ? (
+        <div className="flex justify-center">
+          <div
+            style={PORTRAIT_FRAME_STYLE}
+            className="relative aspect-[9/16] rounded-xl overflow-hidden bg-black border border-[var(--border)]"
+          >
+            <iframe
+              key={safeUrl}
+              src={pluginSrc}
+              title={title || 'فيديو فيسبوك'}
+              className="w-full h-full border-0"
+              allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+              allowFullScreen
+              onError={() => setEmbedFailed(true)}
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="relative w-full aspect-video rounded-xl overflow-hidden bg-black border border-[var(--border)]">
+          <iframe
+            key={safeUrl}
+            src={pluginSrc}
+            title={title || 'فيديو فيسبوك'}
+            className="w-full h-full border-0"
+            allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+            allowFullScreen
+            onError={() => setEmbedFailed(true)}
+          />
+        </div>
+      )}
 
       <div className="flex items-center justify-end">
         <a
@@ -166,10 +202,13 @@ export function VideoSourcePlayer({
       effectiveYouTubeId
     )}?autoplay=1&rel=0&modestbranding=1&playsinline=1`;
 
-    if (isShort) {
+    if (isPortraitVideo('youtube', safeUrl, isShort)) {
       return (
         <div className="flex justify-center bg-[var(--surface-muted)] py-3 px-4 rounded-xl">
-          <div className="w-full max-w-[390px] aspect-[9/16] rounded-xl overflow-hidden bg-black shadow-lg">
+          <div
+            style={PORTRAIT_FRAME_STYLE}
+            className="aspect-[9/16] rounded-xl overflow-hidden bg-black shadow-lg"
+          >
             <iframe
               key={effectiveYouTubeId}
               src={embedUrl}
