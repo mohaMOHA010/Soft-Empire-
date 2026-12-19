@@ -23,6 +23,7 @@ import type { IspVideoItem, IspVideoStatus } from '../../../types';
 import { VideoPlatformMedia } from '../../video/VideoPlatformMedia';
 import { SharedDeleteModal } from '../shared/SharedDeleteModal';
 import { SharedEditModal } from '../shared/SharedEditModal';
+import { ThumbnailUploadControl } from '../shared/ThumbnailUploadControl';
 
 const ADMIN_PAGE_LIMIT = 12;
 
@@ -77,6 +78,7 @@ export function IspAdminSection({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loadingEditDetail, setLoadingEditDetail] = useState(false);
   const [thumbTouched, setThumbTouched] = useState(false);
+  const [uploadingThumb, setUploadingThumb] = useState(false);
   const [isShortTouched, setIsShortTouched] = useState(false);
   const [form, setForm] = useState(createInitialForm);
 
@@ -132,6 +134,7 @@ export function IspAdminSection({
     setEditingId(null);
     setLoadingEditDetail(false);
     setThumbTouched(false);
+    setUploadingThumb(false);
     setIsShortTouched(false);
     setForm(createInitialForm());
     setFormOpen(true);
@@ -142,6 +145,7 @@ export function IspAdminSection({
   const openEditForm = async (item: IspVideoItem) => {
     setEditingId(item.id);
     setThumbTouched(Boolean(item.thumbnailUrl));
+    setUploadingThumb(false);
     setIsShortTouched(false);
     setForm({
       videoUrl:
@@ -192,6 +196,7 @@ export function IspAdminSection({
     setEditingId(null);
     setLoadingEditDetail(false);
     setThumbTouched(false);
+    setUploadingThumb(false);
     setIsShortTouched(false);
     setFormError(null);
     setForm(createInitialForm());
@@ -699,13 +704,13 @@ export function IspAdminSection({
         submitLabel={
           saving ? 'جاري الحفظ...' : editingId ? 'حفظ ونشر' : 'نشر الفيديو'
         }
-        isValid={isFormValid && !loadingEditDetail}
+        isValid={isFormValid && !loadingEditDetail && !uploadingThumb}
         saving={saving}
         error={formError}
         extraActions={
           <button
             type="button"
-            disabled={saving || loadingEditDetail || !isFormValid}
+            disabled={saving || loadingEditDetail || uploadingThumb || !isFormValid}
             onClick={() => void saveVideo('draft')}
             className="cursor-pointer min-h-[42px] rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-2.5 text-sm font-bold text-[var(--warning)] disabled:cursor-not-allowed disabled:opacity-45"
           >
@@ -824,36 +829,20 @@ export function IspAdminSection({
             )}
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="isp-video-thumb-input"
-              className="block text-xs font-bold text-[var(--text-muted)]"
-            >
-              رابط الصورة المصغرة (اختياري)
-            </label>
-            <input
-              id="isp-video-thumb-input"
-              type="text"
-              dir="ltr"
-              value={form.thumbnailUrl}
-              onChange={(e) => {
-                setThumbTouched(e.target.value.trim().length > 0);
-                setForm((p) => ({ ...p, thumbnailUrl: e.target.value }));
-              }}
-              aria-invalid={Boolean(fieldErrors.thumbnailUrl)}
-              placeholder="يُجلب تلقائياً عند توفره"
-              className={`w-full min-h-[42px] rounded-xl border bg-[var(--surface-muted)] px-4 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none ${
-                fieldErrors.thumbnailUrl
-                  ? 'border-[var(--danger)] focus:border-[var(--danger)]'
-                  : 'border-[var(--border)] focus:border-[var(--brand)]'
-              }`}
-            />
-            {fieldErrors.thumbnailUrl && (
-              <p className="text-xs font-semibold text-[var(--danger)]">
-                {fieldErrors.thumbnailUrl}
-              </p>
-            )}
-          </div>
+          <ThumbnailUploadControl
+            inputId="isp-video-thumb-input"
+            label="رابط الصورة المصغرة (اختياري)"
+            placeholder="يُجلب تلقائياً عند توفره أو ارفع صورة"
+            value={form.thumbnailUrl}
+            previewFallbackUrl={parsedVideo.valid ? parsedVideo.thumbnailUrl : ''}
+            error={fieldErrors.thumbnailUrl}
+            disabled={saving || loadingEditDetail}
+            onUploadingChange={setUploadingThumb}
+            onChange={(nextUrl) => {
+              setThumbTouched(nextUrl.trim().length > 0);
+              setForm((p) => ({ ...p, thumbnailUrl: nextUrl }));
+            }}
+          />
 
           {(!parsedVideo.valid || parsedVideo.source === 'youtube') && (
             <div className="flex items-end pb-1">

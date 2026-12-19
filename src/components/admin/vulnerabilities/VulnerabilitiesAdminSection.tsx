@@ -15,11 +15,13 @@ import {
   UNSUPPORTED_VIDEO_URL_ERROR,
   type VideoSource,
   getVideoPlatformLabel,
+  isSafeHttpUrl,
   parseVideoUrl,
 } from '../../../lib/youtube';
 import { VideoPlatformMedia } from '../../video/VideoPlatformMedia';
 import { SharedDeleteModal } from '../shared/SharedDeleteModal';
 import { SharedEditModal } from '../shared/SharedEditModal';
+import { ThumbnailUploadControl } from '../shared/ThumbnailUploadControl';
 
 const ADMIN_PAGE_LIMIT = 12;
 
@@ -98,9 +100,16 @@ function getTodayDateString(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function isSafeThumbInput(raw: string): boolean {
+  if (!raw) return true;
+  if (raw.startsWith('/')) return !raw.startsWith('//');
+  return isSafeHttpUrl(raw);
+}
+
 function createInitialFormState() {
   return {
     youtubeUrl: '',
+    thumbnailUrl: '',
     title: '',
     brand: 'generic',
     category: 'android',
@@ -133,6 +142,8 @@ export function VulnerabilitiesAdminSection() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [isShortTouched, setIsShortTouched] = useState(false);
+  const [thumbTouched, setThumbTouched] = useState(false);
+  const [uploadingThumb, setUploadingThumb] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState(createInitialFormState);
 
@@ -187,6 +198,8 @@ export function VulnerabilitiesAdminSection() {
     setEditingId(null);
     setForm(createInitialFormState());
     setIsShortTouched(false);
+    setThumbTouched(false);
+    setUploadingThumb(false);
     setFormOpen(true);
     setFormError(null);
     setError(null);
@@ -204,6 +217,7 @@ export function VulnerabilitiesAdminSection() {
     setEditingId(video.id);
     setForm({
       youtubeUrl: video.sourceUrl || fallbackUrl,
+      thumbnailUrl: video.thumbnailUrl || '',
       title: video.title,
       brand: video.brand || 'generic',
       category: video.category || 'android',
@@ -215,6 +229,8 @@ export function VulnerabilitiesAdminSection() {
       isPublished: Boolean(video.isPublished),
     });
     setIsShortTouched(false);
+    setThumbTouched(Boolean(video.thumbnailUrl));
+    setUploadingThumb(false);
     setFormOpen(true);
     setFormError(null);
     setError(null);
@@ -223,6 +239,8 @@ export function VulnerabilitiesAdminSection() {
   const closeForm = () => {
     setFormOpen(false);
     setIsShortTouched(false);
+    setThumbTouched(false);
+    setUploadingThumb(false);
     setEditingId(null);
     setFormError(null);
     setForm(createInitialFormState());
@@ -238,6 +256,13 @@ export function VulnerabilitiesAdminSection() {
     setForm((prev) => ({
       ...prev,
       youtubeUrl: value,
+      thumbnailUrl: thumbTouched
+        ? prev.thumbnailUrl
+        : parsed.valid && parsed.thumbnailUrl
+          ? parsed.thumbnailUrl
+          : parsed.valid && !parsed.thumbnailUrl
+            ? ''
+            : prev.thumbnailUrl,
       isShort:
         parsed.valid && parsed.source !== 'youtube'
           ? false
@@ -255,6 +280,7 @@ export function VulnerabilitiesAdminSection() {
   const fieldErrors = useMemo(() => {
     const errors: {
       youtubeUrl?: string;
+      thumbnailUrl?: string;
       title?: string;
       publishedOn?: string;
     } = {};
@@ -263,6 +289,12 @@ export function VulnerabilitiesAdminSection() {
       errors.youtubeUrl = 'يرجى لصق رابط فيديو (يوتيوب أو تيك توك أو فيسبوك).';
     } else if (!parsedVideo.valid || !parsedVideo.source) {
       errors.youtubeUrl = parsedVideo.error || UNSUPPORTED_VIDEO_URL_ERROR;
+    }
+
+    const thumbTrimmed = form.thumbnailUrl.trim();
+    if (thumbTrimmed && !isSafeThumbInput(thumbTrimmed)) {
+      errors.thumbnailUrl =
+        'رابط الصورة المصغرة غير صالح (يسمح بـ https:// أو http:// أو مسار داخلي).';
     }
 
     const trimmedTitle = form.title.trim();
@@ -276,7 +308,7 @@ export function VulnerabilitiesAdminSection() {
     }
 
     return errors;
-  }, [form.publishedOn, form.title, form.youtubeUrl, parsedVideo]);
+  }, [form.publishedOn, form.thumbnailUrl, form.title, form.youtubeUrl, parsedVideo]);
 
   const isFormValid = Object.keys(fieldErrors).length === 0;
 
@@ -300,6 +332,10 @@ export function VulnerabilitiesAdminSection() {
         source: parsedVideo.source,
         sourceId: parsedVideo.sourceId || '',
         sourceUrl: parsedVideo.sourceUrl || form.youtubeUrl.trim(),
+        thumbnailUrl: (
+          form.thumbnailUrl.trim() ||
+          (parsedVideo.valid ? parsedVideo.thumbnailUrl : '')
+        ).trim(),
         title: form.title.trim(),
         brand: form.brand || 'generic',
         category: form.category || 'android',
@@ -601,7 +637,7 @@ export function VulnerabilitiesAdminSection() {
         submitLabel={
           saving ? 'جاري الحفظ...' : editingId ? 'حفظ التعديلات' : 'إضافة الفيديو'
         }
-        isValid={isFormValid}
+        isValid={isFormValid && !uploadingThumb}
         saving={saving}
         error={formError}
       >
@@ -637,7 +673,7 @@ export function VulnerabilitiesAdminSection() {
               <div className="w-24 shrink-0 overflow-hidden rounded-lg border border-[var(--border)]">
                 <VideoPlatformMedia
                   source={parsedVideo.source}
-                  thumbnailUrl={parsedVideo.thumbnailUrl}
+                  thumbnailUrl={form.thumbnailUrl.trim() || parsedVideo.thumbnailUrl}
                   youtubeId={parsedVideo.youtubeId}
                   title={form.title || getVideoPlatformLabel(parsedVideo.source)}
                   isShort={parsedVideo.source === 'youtube' ? form.isShort : false}
@@ -707,6 +743,21 @@ export function VulnerabilitiesAdminSection() {
               </p>
             )}
           </div>
+
+          <ThumbnailUploadControl
+            inputId="vuln-thumb-input"
+            label="رابط الصورة المصغرة (اختياري)"
+            placeholder="يُجلب تلقائياً عند توفره أو ارفع صورة"
+            value={form.thumbnailUrl}
+            previewFallbackUrl={parsedVideo.valid ? parsedVideo.thumbnailUrl : ''}
+            error={fieldErrors.thumbnailUrl}
+            disabled={saving}
+            onUploadingChange={setUploadingThumb}
+            onChange={(nextUrl) => {
+              setThumbTouched(nextUrl.trim().length > 0);
+              setForm((p) => ({ ...p, thumbnailUrl: nextUrl }));
+            }}
+          />
 
           <div className="space-y-1.5">
             <label
