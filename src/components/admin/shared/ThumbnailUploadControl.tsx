@@ -1,9 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { Loader2, Upload, X } from 'lucide-react';
-import { useAuth } from '../../../context/AuthContext';
-import { resolveApiUrl } from '../../../lib/api';
 import { isSafeHttpUrl } from '../../../lib/youtube';
 
+const CATBOX_UPLOAD_URL = 'https://catbox.moe/user/api.php';
 const MAX_RAW_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_UPLOAD_BYTES = 300 * 1024; // 300 KB
 const TARGET_WIDTH = 1200;
@@ -30,15 +29,19 @@ function isSafePreviewSrc(raw: string): string {
   return isSafeHttpUrl(trimmed) ? trimmed : '';
 }
 
-function isValidHttpsUrl(raw: unknown): raw is string {
-  if (typeof raw !== 'string') return false;
+function validateCatboxFileUrl(raw: string): string | null {
   const trimmed = raw.trim();
-  if (!trimmed) return false;
+  if (!trimmed || /\s/.test(trimmed)) return null;
+  if (!trimmed.startsWith('https://files.catbox.moe/')) return null;
   try {
     const parsed = new URL(trimmed);
-    return parsed.protocol === 'https:';
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.hostname.toLowerCase() !== 'files.catbox.moe') return null;
+    if (!parsed.pathname || parsed.pathname === '/') return null;
+    if (!/\.(png|jpe?g|webp)$/i.test(parsed.pathname)) return null;
+    return parsed.toString();
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -126,7 +129,6 @@ export function ThumbnailUploadControl({
   disabled = false,
   onUploadingChange,
 }: ThumbnailUploadControlProps) {
-  const { getToken } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -172,23 +174,16 @@ export function ThumbnailUploadControl({
         return;
       }
 
-      const token = await getToken();
       const formData = new FormData();
-      formData.append('file', webpBlob, 'thumbnail.webp');
-
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers.Authorization = `Bearer ${token}`;
-      }
+      formData.append('reqtype', 'fileupload');
+      formData.append('fileToUpload', webpBlob, 'thumbnail.webp');
 
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), 20000);
       let res: Response;
       try {
-        res = await fetch(resolveApiUrl('/api/admin/upload-thumbnail'), {
+        res = await fetch(CATBOX_UPLOAD_URL, {
           method: 'POST',
-          credentials: 'include',
-          headers,
           body: formData,
           signal: controller.signal,
         });
@@ -196,29 +191,33 @@ export function ThumbnailUploadControl({
         window.clearTimeout(timer);
       }
 
-      const data = (res.headers.get('content-type') || '').includes('application/json')
-        ? ((await res.json().catch(() => null)) as { url?: unknown; error?: unknown } | null)
-        : null;
+      const rawText = await res.text().catch(() => '');
 
       if (!res.ok) {
-        const message =
-          typeof data?.error === 'string' && data.error.trim()
-            ? data.error.trim()
-            : 'فشل رفع الصورة المصغرة. حاول مرة أخرى.';
-        setUploadError(message);
+        const detail = rawText.trim().slice(0, 120);
+        setUploadError(
+          detail
+            ? `فشل رفع الصورة إلى Catbox (HTTP ${res.status}): ${detail}`
+            : `فشل رفع الصورة إلى Catbox (HTTP ${res.status}). حاول مرة أخرى.`
+        );
         return;
       }
 
-      if (!isValidHttpsUrl(data?.url)) {
-        setUploadError('الرابط الراجع من السيرفر غير صالح أو غير آمن (يجب أن يبدأ بـ https://).');
+      const safeUrl = validateCatboxFileUrl(rawText);
+      if (!safeUrl) {
+        setUploadError(
+          'الرابط الراجع من Catbox غير متوقع أو غير صالح. لم يتم تغيير رابط الصورة.'
+        );
         return;
       }
 
       setPreviewFailed(false);
-      onChange(data.url.trim());
+      onChange(safeUrl);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         setUploadError('انتهت مهلة رفع الصورة. تحقق من الاتصال وحاول مرة أخرى.');
+      } else if (err instanceof TypeError) {
+        setUploadError('تعذر الاتصال بخدمة Catbox من المتصفح (مشكلة شبكة أو حظر CORS).');
       } else {
         setUploadError(
           err instanceof Error && err.message

@@ -5,7 +5,6 @@ import { handleIspVideosApi } from './ispVideosD1';
 import { handleSubmissionsApi } from './submissionsD1';
 import { handleCommentsApi } from './commentsD1';
 import { handleProblemsApi } from './problemsD1';
-import { handleThumbnailUploadApi } from './uploadThumbnailD1';
 import { ensureVideoPermissionsCatalog } from './videoSchemaD1';
 import {
   checkRateLimit,
@@ -665,11 +664,6 @@ export async function handleAuthApi(
     const problemsResponse = await handleProblemsApi(request, env);
     if (problemsResponse) {
       return problemsResponse;
-    }
-
-    const uploadThumbnailResponse = await handleThumbnailUploadApi(request, env);
-    if (uploadThumbnailResponse) {
-      return uploadThumbnailResponse;
     }
   } catch (e: unknown) {
     return internalAuthErrorResponse(path, e);
