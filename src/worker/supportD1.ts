@@ -2,6 +2,7 @@ import {
   type AuthD1Env,
   type AuthUserRecord,
   type D1Database,
+  type D1PreparedStatement,
   authenticateD1Session,
   buildAuditStatement,
   constantTimeEqualStrings,
@@ -179,37 +180,53 @@ function slugifyDevice(brand: string, modelName: string, id: string): string {
   return `${base || 'device'}-${id.slice(0, 6)}`;
 }
 
+const BATCH_STMT_LIMIT = 200;
+
+async function runBatched(
+  db: D1Database,
+  statements: D1PreparedStatement[]
+): Promise<void> {
+  for (let i = 0; i < statements.length; i += BATCH_STMT_LIMIT) {
+    const chunk = statements.slice(i, i + BATCH_STMT_LIMIT);
+    if (chunk.length > 0) {
+      await db.batch(chunk);
+    }
+  }
+}
+
 async function writeChildren(
   db: D1Database,
   deviceId: string,
   codes: string[],
   operations: string[]
 ): Promise<void> {
-  await db.prepare('DELETE FROM support_device_codes WHERE device_id = ?').bind(deviceId).run();
-  await db
-    .prepare('DELETE FROM support_device_operations WHERE device_id = ?')
-    .bind(deviceId)
-    .run();
+  const stmts: D1PreparedStatement[] = [
+    db.prepare('DELETE FROM support_device_codes WHERE device_id = ?').bind(deviceId),
+    db.prepare('DELETE FROM support_device_operations WHERE device_id = ?').bind(deviceId),
+  ];
   for (const code of codes) {
-    await db
-      .prepare('INSERT OR IGNORE INTO support_device_codes (device_id, code) VALUES (?, ?)')
-      .bind(deviceId, code)
-      .run();
+    stmts.push(
+      db
+        .prepare('INSERT OR IGNORE INTO support_device_codes (device_id, code) VALUES (?, ?)')
+        .bind(deviceId, code)
+    );
   }
   for (const operation of operations) {
-    await db
-      .prepare(
-        'INSERT OR IGNORE INTO support_device_operations (device_id, operation) VALUES (?, ?)'
-      )
-      .bind(deviceId, operation)
-      .run();
+    stmts.push(
+      db
+        .prepare(
+          'INSERT OR IGNORE INTO support_device_operations (device_id, operation) VALUES (?, ?)'
+        )
+        .bind(deviceId, operation)
+    );
   }
+  await runBatched(db, stmts);
 }
 
-async function insertDevice(
+function buildInsertDeviceStatements(
   db: D1Database,
   input: Record<string, unknown>
-): Promise<string | null> {
+): { id: string; statements: D1PreparedStatement[] } | null {
   const brand = normalizeBrand(input?.brand);
   const modelName = String(input?.modelName ?? input?.model ?? input?.name ?? '')
     .trim()
@@ -225,33 +242,59 @@ async function insertDevice(
     : [];
   const id = crypto.randomUUID();
   const nowIso = new Date().toISOString();
-  await db
-    .prepare(
-      `INSERT INTO support_devices
-         (id, brand, model_name, slug, search_text, codes_text, chipset, chipset_family, tool, raw_functions, notes, source, source_id, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .bind(
-      id,
-      brand,
-      modelName,
-      slugifyDevice(brand, modelName, id),
-      buildSearchText(modelName, codes),
-      codes.join(' | '),
-      String(input?.chipset || '').trim().slice(0, 60),
-      String(input?.chipsetFamily || input?.chipset_family || '').trim().slice(0, 40),
-      String(input?.tool || input?.tool_key || '').trim().slice(0, 40),
-      JSON.stringify(rawFunctions),
-      String(input?.notes || '').trim().slice(0, 500),
-      String(input?.source || '').trim().slice(0, 40),
-      String(input?.sourceId ?? input?.source_id ?? '').trim().slice(0, 40),
-      String(input?.status || '').toLowerCase() === 'draft' ? 'draft' : 'published',
-      nowIso,
-      nowIso
-    )
-    .run();
-  await writeChildren(db, id, codes, operations);
-  return id;
+  const statements: D1PreparedStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO support_devices
+           (id, brand, model_name, slug, search_text, codes_text, chipset, chipset_family, tool, raw_functions, notes, source, source_id, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        id,
+        brand,
+        modelName,
+        slugifyDevice(brand, modelName, id),
+        buildSearchText(modelName, codes),
+        codes.join(' | '),
+        String(input?.chipset || '').trim().slice(0, 60),
+        String(input?.chipsetFamily || input?.chipset_family || '').trim().slice(0, 40),
+        String(input?.tool || input?.tool_key || '').trim().slice(0, 40),
+        JSON.stringify(rawFunctions),
+        String(input?.notes || '').trim().slice(0, 500),
+        String(input?.source || '').trim().slice(0, 40),
+        String(input?.sourceId ?? input?.source_id ?? '').trim().slice(0, 40),
+        String(input?.status || '').toLowerCase() === 'draft' ? 'draft' : 'published',
+        nowIso,
+        nowIso
+      ),
+  ];
+  for (const code of codes) {
+    statements.push(
+      db
+        .prepare('INSERT OR IGNORE INTO support_device_codes (device_id, code) VALUES (?, ?)')
+        .bind(id, code)
+    );
+  }
+  for (const operation of operations) {
+    statements.push(
+      db
+        .prepare(
+          'INSERT OR IGNORE INTO support_device_operations (device_id, operation) VALUES (?, ?)'
+        )
+        .bind(id, operation)
+    );
+  }
+  return { id, statements };
+}
+
+async function insertDevice(
+  db: D1Database,
+  input: Record<string, unknown>
+): Promise<string | null> {
+  const built = buildInsertDeviceStatements(db, input);
+  if (!built) return null;
+  await runBatched(db, built.statements);
+  return built.id;
 }
 
 const DEVICE_SELECT = `d.id, d.brand, d.model_name, d.slug, d.chipset, d.chipset_family, d.tool,
@@ -492,29 +535,37 @@ export async function handleSupportApi(
       }
       let created = 0;
       let skipped = 0;
+      const statements: D1PreparedStatement[] = [];
       for (const row of rows) {
         const record =
           row && typeof row === 'object' ? (row as Record<string, unknown>) : {};
-        const id = await insertDevice(db, record);
-        if (id) created += 1;
-        else skipped += 1;
+        const built = buildInsertDeviceStatements(db, record);
+        if (built) {
+          created += 1;
+          statements.push(...built.statements);
+        } else {
+          skipped += 1;
+        }
       }
-      await buildAuditStatement(db, {
-        actorUserId: auditActorUserId,
-        actorEmail: auditActorEmail,
-        action: 'support.import',
-        targetType: 'support_device',
-        targetId: 'bulk',
-        details: {
-          mode: body.mode || 'merge',
-          created,
-          skipped,
-          received: rows.length,
-          ...auditSourceDetails,
-        },
-        ip: getClientIp(request),
-        userAgent: getUserAgent(request),
-      }).run();
+      statements.push(
+        buildAuditStatement(db, {
+          actorUserId: auditActorUserId,
+          actorEmail: auditActorEmail,
+          action: 'support.import',
+          targetType: 'support_device',
+          targetId: 'bulk',
+          details: {
+            mode: body.mode || 'merge',
+            created,
+            skipped,
+            received: rows.length,
+            ...auditSourceDetails,
+          },
+          ip: getClientIp(request),
+          userAgent: getUserAgent(request),
+        })
+      );
+      await runBatched(db, statements);
       return jsonResp({ ok: true, created, skipped });
     }
 
