@@ -68,6 +68,7 @@ export function AccountPage({
         'site_videos.manage',
         'isp_videos.manage',
         'submissions.manage',
+        'support.manage',
         'services.manage',
         'courses.manage',
         'servers.manage',

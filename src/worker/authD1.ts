@@ -1,5 +1,6 @@
 import { handleVulnerabilitiesApi } from './vulnerabilitiesD1';
 import { handleMaintenanceApi } from './maintenanceD1';
+import { handleSupportApi } from './supportD1';
 import { handleSiteVideosApi } from './siteVideosD1';
 import { handleIspVideosApi } from './ispVideosD1';
 import { handleSubmissionsApi } from './submissionsD1';
@@ -639,6 +640,11 @@ export async function handleAuthApi(
     const maintenanceResponse = await handleMaintenanceApi(request, env);
     if (maintenanceResponse) {
       return maintenanceResponse;
+    }
+
+    const supportResponse = await handleSupportApi(request, env);
+    if (supportResponse) {
+      return supportResponse;
     }
 
     const siteVideosResponse = await handleSiteVideosApi(request, env);

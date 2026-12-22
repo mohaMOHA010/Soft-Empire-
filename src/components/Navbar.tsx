@@ -23,6 +23,7 @@ interface NavbarProps {
 
 const NAV_LINKS = [
   { label: 'الرئيسية', path: '/' },
+  { label: 'الأجهزة المدعومة', path: '/supported-devices' },
   { label: 'الثغرات', path: '/vulnerabilities' },
   { label: 'أعطال الصيانة', path: '/maintenance' },
   { label: 'فيديوهات خاصة بالموقع', path: '/site-videos' },
@@ -241,6 +242,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
           'submissions.manage',
           'comments.manage',
           'problems.manage',
+          'support.manage',
           'services.manage',
           'courses.manage',
           'servers.manage',

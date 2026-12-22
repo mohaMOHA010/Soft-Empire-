@@ -173,6 +173,20 @@ export const ALL_PERMISSIONS_SEED: PermissionSeed[] = [
     sort_order: 64,
   },
   {
+    key: 'support.manage',
+    group_ar: 'الأجهزة المدعومة',
+    label_ar: 'إدارة الأجهزة المدعومة',
+    description_ar: 'إضافة وتعديل أجهزة مكتشف التوافق والعمليات المدعومة لكل جهاز',
+    sort_order: 66,
+  },
+  {
+    key: 'support.delete',
+    group_ar: 'الأجهزة المدعومة',
+    label_ar: 'حذف الأجهزة المدعومة',
+    description_ar: 'حذف جهاز من مكتشف التوافق نهائيًا',
+    sort_order: 67,
+  },
+  {
     key: 'messages.view',
     group_ar: 'التواصل',
     label_ar: 'عرض رسائل التواصل',

@@ -166,6 +166,10 @@ const ProblemDetailPage = lazy(() =>
     default: m.ProblemDetailPage,
   }))
 );
+const SupportedDevicesPage = lazy(() => import('./pages/SupportedDevicesPage'));
+const AdminSupportedDevicesPage = lazy(
+  () => import('./pages/AdminSupportedDevicesPage')
+);
 
 function RouteLoadingFallback({ viewer = false }: { viewer?: boolean }) {
   return (
@@ -282,6 +286,13 @@ export default function App() {
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
           <MaintenancePage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname === '/supported-devices' || pathname === '/supported-devices/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <SupportedDevicesPage onNavigate={navigate} />
         </Suspense>
       );
     }
@@ -503,6 +514,13 @@ export default function App() {
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
           <AdminAuditPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname === '/admin/supported-devices' || pathname === '/admin/supported-devices/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <AdminSupportedDevicesPage onNavigate={navigate} />
         </Suspense>
       );
     }

@@ -27,6 +27,7 @@ export function AdminUsersPage({
       'maintenance.manage',
       'site_videos.manage',
       'isp_videos.manage',
+      'support.manage',
       'services.manage',
       'courses.manage',
       'servers.manage',
