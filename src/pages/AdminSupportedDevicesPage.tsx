@@ -58,6 +58,39 @@ const EMPTY_FORM: FormState = {
 const INPUT_CLASS =
   'min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:border-[var(--brand)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]';
 
+const CAIRO_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Africa/Cairo',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+function formatCairoTime(value: string): string {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  // التواريخ بتيجي من D1 بصيغة ISO فيها Z؛ لو مفيش منطقة زمنية بنفترض UTC
+  const hasZone = /Z$|[+-]\d{2}:?\d{2}$/.test(raw);
+  const date = new Date(hasZone ? raw : `${raw.replace(' ', 'T')}Z`);
+  if (Number.isNaN(date.getTime())) return raw;
+  return CAIRO_FORMATTER.format(date);
+}
+
+const ACTION_LABELS: Record<string, string> = {
+  create: 'إضافة',
+  update: 'تعديل',
+  delete: 'حذف',
+  import: 'استيراد',
+};
+
+function actionLabel(action: string): string {
+  const raw = String(action || '');
+  const key = raw.replace(/^support\./, '').toLowerCase();
+  return ACTION_LABELS[key] || raw.replace('support.', '');
+}
+
 type Props = { onNavigate: (path: string, options?: { replace?: boolean }) => void };
 
 export default function AdminSupportedDevicesPage({ onNavigate }: Props) {
@@ -68,6 +101,7 @@ export default function AdminSupportedDevicesPage({ onNavigate }: Props) {
 
   const [items, setItems] = useState<AdminDevice[]>([]);
   const [total, setTotal] = useState(0);
+  const [catalogueTotal, setCatalogueTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [page, setPage] = useState(1);
   const [queryInput, setQueryInput] = useState('');
@@ -149,11 +183,12 @@ export default function AdminSupportedDevicesPage({ onNavigate }: Props) {
       signal: controller.signal,
     })
       .then((response) => (response.ok ? response.json() : null))
-      .then((data) =>
+      .then((data) => {
         setOperations(
           Array.isArray(data?.filters?.operations) ? data.filters.operations : []
-        )
-      )
+        );
+        setCatalogueTotal(Number(data?.total || 0));
+      })
       .catch(() => undefined);
     return () => controller.abort();
   }, []);
@@ -295,7 +330,8 @@ export default function AdminSupportedDevicesPage({ onNavigate }: Props) {
             إدارة الأجهزة المدعومة
           </h1>
           <p className="mt-1 text-sm text-[var(--text-muted)]">
-            كل تعديل هنا بيظهر في الصفحة العامة فورًا. الأجهزة: {total.toLocaleString('en-US')}
+            كل تعديل هنا بيظهر في الصفحة العامة فورًا. الأجهزة:{' '}
+            {(catalogueTotal || total).toLocaleString('en-US')}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -330,6 +366,9 @@ export default function AdminSupportedDevicesPage({ onNavigate }: Props) {
             className="min-h-[44px] w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] py-2.5 pr-10 pl-4 text-sm text-[var(--ink)] focus:border-[var(--brand)] focus:outline-none"
           />
         </div>
+        <span className="shrink-0 self-center text-xs font-semibold text-[var(--text-muted)]">
+          النتائج: {total.toLocaleString('en-US')}
+        </span>
         <select
           value={statusFilter}
           onChange={(event) => {
@@ -500,19 +539,22 @@ export default function AdminSupportedDevicesPage({ onNavigate }: Props) {
               <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-muted)]">
                 <History className="h-3.5 w-3.5" />
                 <span>سجل التعديلات</span>
+                <span className="text-[10px] font-normal text-[var(--text-faint)]">
+                  بتوقيت القاهرة
+                </span>
               </p>
               <ul className="space-y-1 text-[11px] text-[var(--text-muted)]">
                 {history.map((entry, index) => (
                   <li key={index} className="flex flex-wrap items-center gap-1.5">
                     <span className="font-mono" dir="ltr">
-                      {entry.created_at.slice(0, 16).replace('T', ' ')}
+                      {formatCairoTime(entry.created_at)}
                     </span>
                     <span>·</span>
                     <span className="font-semibold text-[var(--ink)]" dir="ltr">
                       {entry.actor_email}
                     </span>
                     <span>·</span>
-                    <span>{entry.action.replace('support.', '')}</span>
+                    <span title={entry.action}>{actionLabel(entry.action)}</span>
                   </li>
                 ))}
               </ul>
