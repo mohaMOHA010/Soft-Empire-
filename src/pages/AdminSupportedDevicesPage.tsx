@@ -617,8 +617,16 @@ export default function AdminSupportedDevicesPage({ onNavigate }: Props) {
                   <td className="px-4 py-3 font-mono text-[11px] text-[var(--text-muted)]" dir="ltr">
                     {device.codes.join(', ') || '—'}
                   </td>
-                  <td className="px-4 py-3 font-mono text-[11px] text-[var(--text-muted)]">
-                    {device.operations.length}
+                  <td className="px-4 py-3">
+                    {device.operations.length === 0 ? (
+                      <span className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-bold text-[var(--warning)]">
+                        بدون عمليات
+                      </span>
+                    ) : (
+                      <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                        {device.operations.length}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <span

@@ -99,6 +99,11 @@ export async function ensureSupportSchema(db: D1Database | undefined): Promise<v
           'CREATE INDEX IF NOT EXISTS idx_support_operation ON support_device_operations(operation)'
         )
         .run();
+      await db
+        .prepare(
+          'CREATE INDEX IF NOT EXISTS idx_support_source ON support_devices(source, source_id)'
+        )
+        .run();
       SCHEMA_READY.add(db);
     } catch (err) {
       console.error('[support] schema error:', err);
@@ -142,14 +147,16 @@ function normalizeOperation(value: unknown): string {
 }
 
 function normalizeCodes(input: unknown): string[] {
-  const raw = Array.isArray(input)
-    ? input
-    : String(input || '')
-        .split(/[,|;]/)
-        .map((value) => value);
+  const parts: unknown[] = Array.isArray(input) ? input : [input];
+  const pieces: string[] = [];
+  for (const part of parts) {
+    String(part ?? '')
+      .split(/[,|;]/)
+      .forEach((piece) => pieces.push(piece));
+  }
   return Array.from(
     new Set(
-      raw
+      pieces
         .map((code) => String(code || '').trim().toUpperCase().slice(0, 48))
         .filter((code) => code.length > 0)
     )
@@ -323,14 +330,22 @@ function mapDeviceRow(row: Record<string, unknown> | null) {
     source: String(row.source || '').trim(),
     status: String(row.status || 'published').trim(),
     updatedAt: String(row.updated_at || '').trim(),
-    codes: String(row.codes || '')
-      .split('|')
-      .map((code) => code.trim())
-      .filter(Boolean),
-    operations: String(row.ops || '')
-      .split('|')
-      .map((operation) => operation.trim())
-      .filter(Boolean),
+    codes: Array.from(
+      new Set(
+        String(row.codes || '')
+          .split('|')
+          .map((code) => code.trim())
+          .filter(Boolean)
+      )
+    ),
+    operations: Array.from(
+      new Set(
+        String(row.ops || '')
+          .split('|')
+          .map((operation) => operation.trim())
+          .filter(Boolean)
+      )
+    ),
     rawFunctions,
   };
 }
@@ -526,23 +541,59 @@ export async function handleSupportApi(
       if (rows.length > 400) {
         return jsonResp({ error: 'الحد الأقصى 400 صف في الطلب الواحد — قسّم الملف.' }, 400);
       }
-      if (String(body.mode || 'merge').toLowerCase() === 'replace') {
+      const mode =
+        String(body.mode || 'merge').toLowerCase() === 'replace' ? 'replace' : 'merge';
+      if (mode === 'replace') {
         await db.batch([
           db.prepare('DELETE FROM support_device_operations'),
           db.prepare('DELETE FROM support_device_codes'),
           db.prepare('DELETE FROM support_devices'),
         ]);
       }
+
+      // في merge بس: نعرف الصفوف اللي أصلها موجودة، باستعلام واحد لكل source
+      const existingKeys = new Set<string>();
+      if (mode === 'merge') {
+        const sources = Array.from(
+          new Set(
+            rows
+              .map((row: unknown) => {
+                const record =
+                  row && typeof row === 'object' ? (row as Record<string, unknown>) : {};
+                return String(record.source || '').trim();
+              })
+              .filter((value: string) => value.length > 0)
+          )
+        );
+        for (const source of sources) {
+          const existing = await db
+            .prepare('SELECT source_id FROM support_devices WHERE source = ?')
+            .bind(source)
+            .all<{ source_id?: string | number | null }>();
+          for (const found of existing.results || []) {
+            existingKeys.add(`${source}:${String(found.source_id || '')}`);
+          }
+        }
+      }
+
       let created = 0;
       let skipped = 0;
       const statements: D1PreparedStatement[] = [];
       for (const row of rows) {
         const record =
           row && typeof row === 'object' ? (row as Record<string, unknown>) : {};
+        const sourceKey = `${String(record.source || '').trim()}:${String(
+          record.sourceId ?? record.source_id ?? ''
+        ).trim()}`;
+        if (mode === 'merge' && sourceKey !== ':' && existingKeys.has(sourceKey)) {
+          skipped += 1;
+          continue;
+        }
         const built = buildInsertDeviceStatements(db, record);
         if (built) {
           created += 1;
           statements.push(...built.statements);
+          if (sourceKey !== ':') existingKeys.add(sourceKey);
         } else {
           skipped += 1;
         }
@@ -555,7 +606,7 @@ export async function handleSupportApi(
           targetType: 'support_device',
           targetId: 'bulk',
           details: {
-            mode: body.mode || 'merge',
+            mode,
             created,
             skipped,
             received: rows.length,

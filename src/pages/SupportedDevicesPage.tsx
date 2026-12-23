@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { resolveApiUrl } from '../lib/api';
 import { applySeoMetadata } from '../lib/seo';
-import { Check, Cpu, MessageCircle, Search, Smartphone, X } from 'lucide-react';
+import { Check, Cpu, MessageCircle, Search, Smartphone, Wrench, X } from 'lucide-react';
 
 type DeviceItem = {
   id: string;
@@ -20,6 +20,38 @@ type OperationFilter = { key: string; labelAr: string; categorySlug: string; cou
 type Props = { onNavigate: (path: string, options?: { replace?: boolean }) => void };
 
 const WHATSAPP_NUMBER = '201001676476';
+
+function deviceWhatsAppHref(item: { brand: string; modelName: string; codes: string[] }) {
+  const text = [
+    'مرحبًا، عايز أعرف العمليات المدعومة للجهاز ده:',
+    `${item.brand} ${item.modelName}`,
+    item.codes.length ? `الكود: ${item.codes.join(', ')}` : '',
+  ]
+    .filter(Boolean)
+    .join(' — ');
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+}
+
+// sectionId 11 = «التفعيل والكريديت» في خريطة سلاچز المتجر
+const TOOL_META: Record<string, { label: string; page: string }> = {
+  unlocktool: { label: 'UnlockTool', page: '/services?section=11&q=UnlockTool' },
+  umt: { label: 'UMT', page: '/services?section=11&q=UMT' },
+  chimera: { label: 'Chimera Tool', page: '/services?section=11&q=Chimera' },
+  tft: { label: 'TFT Unlock Tool', page: '/services?section=11&q=TFT' },
+  hydra: { label: 'Hydra Tool', page: '/services?section=11&q=Hydra' },
+  cm2: { label: 'Infinity CM2', page: '/services?section=11&q=CM2' },
+  octoplus: { label: 'Octoplus', page: '/services?section=11&q=Octoplus' },
+  z3x: { label: 'Z3X', page: '/services?section=11&q=Z3X' },
+};
+
+function toolMeta(key: string): { label: string; page: string } {
+  const raw = String(key || '').trim();
+  if (!raw) return { label: '', page: '' };
+  const known = TOOL_META[raw.toLowerCase()];
+  if (known) return known;
+  // أداة جديدة مش في الخريطة: اسمها بحرف كبير أول، ومن غير لينك لحد ما تتأكد إن ليها صفحة
+  return { label: raw.charAt(0).toUpperCase() + raw.slice(1), page: '' };
+}
 
 export default function SupportedDevicesPage({ onNavigate }: Props) {
   const params =
@@ -126,6 +158,7 @@ export default function SupportedDevicesPage({ onNavigate }: Props) {
     [operations, operation]
   );
   const hasFilters = query.trim().length > 0 || brand !== 'all' || Boolean(operation);
+  const catalogueTotal = brands.reduce((sum, entry) => sum + entry.count, 0) || total;
 
   const whatsappHref = useMemo(() => {
     const parts = ['مرحبًا، عايز أعرف إذا كان جهازي مدعوم:'];
@@ -159,12 +192,14 @@ export default function SupportedDevicesPage({ onNavigate }: Props) {
               اكتب موديل جهازك أو كود الموديل، اختار الماركة والمشكلة، واعرف العمليات المدعومة والخدمة المناسبة في نفس الصفحة.
             </p>
           </div>
-          <div className="shrink-0 text-right sm:text-left">
+          <div className="shrink-0 space-y-1 text-right sm:text-left">
             <span className="block text-xs text-[var(--on-dark-muted)]">أجهزة في القائمة</span>
-            <span className="font-mono text-2xl font-extrabold tabular-nums text-[var(--accent)]">
-              {total.toLocaleString('en-US')}
+            <span className="flex items-baseline justify-end gap-1.5 sm:justify-start">
+              <span className="font-mono text-2xl font-extrabold tabular-nums text-[var(--accent)]">
+                {catalogueTotal.toLocaleString('en-US')}
+              </span>
+              <span className="text-xs font-semibold text-[var(--on-dark-muted)]">جهاز</span>
             </span>
-            <span className="mr-1.5 text-xs font-semibold text-[var(--on-dark-muted)]">جهاز</span>
           </div>
         </div>
       </header>
@@ -241,14 +276,14 @@ export default function SupportedDevicesPage({ onNavigate }: Props) {
                 setOperation(entry.key);
                 setPage(1);
               }}
-              className={`min-h-[40px] shrink-0 cursor-pointer whitespace-nowrap rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex min-h-[40px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                 operation === entry.key
                   ? 'border-[var(--brand)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
                   : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--ink)]'
               }`}
             >
-              {entry.labelAr}
-              <span className="mr-1 font-mono text-[10px] text-[var(--text-faint)]">
+              <span>{entry.labelAr}</span>
+              <span className="font-mono text-[10px] text-[var(--text-faint)]">
                 {entry.count.toLocaleString('en-US')}
               </span>
             </button>
@@ -306,6 +341,23 @@ export default function SupportedDevicesPage({ onNavigate }: Props) {
                 </h2>
               </div>
 
+              {toolMeta(item.tool).label &&
+                (toolMeta(item.tool).page ? (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate(toolMeta(item.tool).page)}
+                    className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 self-start rounded-lg border border-[var(--brand)] bg-[var(--surface-muted)] px-2.5 py-1 text-[11px] font-bold text-[var(--link-and-active)] hover:underline"
+                  >
+                    <Wrench className="h-3 w-3" aria-hidden="true" />
+                    <span>مدعوم على {toolMeta(item.tool).label}</span>
+                  </button>
+                ) : (
+                  <span className="inline-flex min-h-[32px] items-center gap-1.5 self-start rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-[11px] font-bold text-[var(--text-muted)]">
+                    <Wrench className="h-3 w-3" aria-hidden="true" />
+                    <span>مدعوم على {toolMeta(item.tool).label}</span>
+                  </span>
+                ))}
+
               {item.codes.length > 0 && (
                 <div className="flex flex-wrap gap-1.5" dir="ltr">
                   {item.codes.map((code) => (
@@ -348,18 +400,37 @@ export default function SupportedDevicesPage({ onNavigate }: Props) {
                 })}
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  const first = item.operations
-                    .map((key) => operations.find((entry) => entry.key === key)?.categorySlug)
-                    .find((slug) => Boolean(slug));
-                  onNavigate(first ? `/services/${first}` : '/services');
-                }}
-                className="mt-auto inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-bold text-[var(--on-dark)] hover:bg-[var(--brand-hover)]"
-              >
-                اطلب الخدمة
-              </button>
+              {item.operations.length === 0 && !toolMeta(item.tool).page ? (
+                <a
+                  href={deviceWhatsAppHref(item)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-auto inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl border border-[var(--brand)] bg-[var(--bg)] px-4 text-sm font-bold text-[var(--link-and-active)]"
+                >
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                  <span>اسأل عن الجهاز ده</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const toolPage = toolMeta(item.tool).page;
+                    if (toolPage) {
+                      onNavigate(toolPage);
+                      return;
+                    }
+                    const first = item.operations
+                      .map((key) => operations.find((entry) => entry.key === key)?.categorySlug)
+                      .find((slug) => Boolean(slug));
+                    onNavigate(first ? `/services/${first}` : '/services');
+                  }}
+                  className="mt-auto inline-flex min-h-[40px] items-center justify-center gap-2 rounded-xl bg-[var(--brand)] px-4 text-sm font-bold text-[var(--on-dark)] hover:bg-[var(--brand-hover)]"
+                >
+                  {toolMeta(item.tool).page
+                    ? `اطلب تفعيل ${toolMeta(item.tool).label}`
+                    : 'اطلب الخدمة'}
+                </button>
+              )}
             </article>
           ))}
         </div>
