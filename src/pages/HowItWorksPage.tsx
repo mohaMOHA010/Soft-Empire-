@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
   BarChart3,
   CalendarClock,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   CreditCard,
   FileText,
   History,
   Landmark,
+  Maximize2,
   MessageCircle,
   Play,
   Receipt,
@@ -21,6 +24,7 @@ import {
   Wallet,
   Warehouse,
   Wrench,
+  X,
   Youtube,
   type LucideIcon,
 } from 'lucide-react';
@@ -159,6 +163,163 @@ const TUTORIAL_ITEMS: TutorialItem[] = [
   },
 ];
 
+interface SystemScreenshot {
+  id: string;
+  title: string;
+  description: string;
+  imageUrl: string;
+  icon: LucideIcon;
+}
+
+const SYSTEM_SCREENSHOTS: SystemScreenshot[] = [
+  {
+    id: 'shot-sales',
+    title: 'المبيعات ونقطة البيع',
+    description: 'اختار الأصناف، اخصم، واطلع الفاتورة في ثواني.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/sales.png',
+    icon: ShoppingCart,
+  },
+  {
+    id: 'shot-inventory',
+    title: 'المخزن وإدارة الأصناف',
+    description: 'كل قطعة بعددها وقيمتها، وتنبيه لما الصنف يقرب يخلص.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/inventory.png',
+    icon: Warehouse,
+  },
+  {
+    id: 'shot-customers',
+    title: 'العملاء',
+    description: 'كل عميل وسجله ومديونيته في مكان واحد.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/customers.png',
+    icon: Users,
+  },
+  {
+    id: 'shot-returns',
+    title: 'المرتجعات والاستبدال',
+    description: 'ارجّع أو استبدل من غير ما تلخبط المخزن أو الخزينة.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/returns.png',
+    icon: RefreshCw,
+  },
+  {
+    id: 'shot-suppliers',
+    title: 'الموردين',
+    description: 'موردينك ومستحقاتهم وحساب كل واحد فيهم.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/suppliers.png',
+    icon: Truck,
+  },
+  {
+    id: 'shot-maintenance',
+    title: 'الصيانة',
+    description: 'استلم الجهاز، تابع حالته، وسلّمه للعميل.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/maintenance.png',
+    icon: Wrench,
+  },
+  {
+    id: 'shot-installments',
+    title: 'التقسيط',
+    description: 'خطة تقسيط واضحة بقسط شهري ومتبقي محسوب.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/installments.png',
+    icon: CalendarClock,
+  },
+  {
+    id: 'shot-treasury',
+    title: 'الكاش والمحافظ',
+    description: 'التدفق المالي بتاعك يوم بيوم.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/treasury.png',
+    icon: Wallet,
+  },
+  {
+    id: 'shot-credit',
+    title: 'البيع الآجل',
+    description: 'اللي اتباع آجل مسجّل ومتابع.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/credit.png',
+    icon: CreditCard,
+  },
+  {
+    id: 'shot-debts',
+    title: 'الديون والمستحقات',
+    description: 'مين له ومين عليه، والفرق بينهم في رقم واحد.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/debts.png',
+    icon: Landmark,
+  },
+  {
+    id: 'shot-activity',
+    title: 'سجل المعاملات',
+    description: 'كل حركة حصلت في المحل مسجّلة بالتاريخ.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/activity.png',
+    icon: History,
+  },
+  {
+    id: 'shot-reports',
+    title: 'الفواتير والتقارير',
+    description: 'تقارير جاهزة بدل الحساب بالورقة والقلم.',
+    imageUrl: 'https://samphone-shots.softe487.workers.dev/reports.png',
+    icon: BarChart3,
+  },
+];
+
+function ScreenshotCard({
+  shot,
+  onOpen,
+}: {
+  shot: SystemScreenshot;
+  onOpen: () => void;
+}) {
+  const [failed, setFailed] = useState(false);
+  const Icon = shot.icon;
+
+  return (
+    <article className="group flex flex-col rounded-[24px] border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--shadow)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--brand)]/60">
+      <div className="mb-4 text-right px-0.5">
+        <div className="flex items-center gap-2.5">
+          <div className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--surface-muted)] text-[var(--link-and-active)] border border-[var(--border)]">
+            <Icon className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
+          </div>
+          <h3 className="text-lg sm:text-xl font-extrabold text-[var(--ink)] leading-snug">
+            {shot.title}
+          </h3>
+        </div>
+        <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
+          {shot.description}
+        </p>
+      </div>
+
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={`تكبير صورة ${shot.title}`}
+        className="relative block w-full cursor-zoom-in overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-muted)] shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+      >
+        <div className="relative aspect-[1020/575] w-full overflow-hidden">
+          {!failed ? (
+            <img
+              src={shot.imageUrl}
+              alt={shot.title}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setFailed(true)}
+              className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.02]"
+            />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-gradient-to-br from-[#07191C] via-[#0B2D31] to-[#11424A] px-4 text-center text-white">
+              <Icon className="h-9 w-9 text-[#5EEAD4]" strokeWidth={1.8} aria-hidden="true" />
+              <span className="text-sm font-bold text-[#DCECE8]">{shot.title}</span>
+            </div>
+          )}
+
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-3 left-3 inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#07191C]/75 text-white opacity-90 sm:opacity-0 backdrop-blur-xs transition-opacity duration-200 group-hover:opacity-100"
+          >
+            <Maximize2 className="h-4 w-4" strokeWidth={2} />
+          </span>
+        </div>
+      </button>
+    </article>
+  );
+}
+
 function getYoutubeEmbedUrl(videoId: string) {
   return `https://www.youtube-nocookie.com/embed/${encodeURIComponent(
     videoId
@@ -286,6 +447,7 @@ function LazyShortPlayer({
 export function HowItWorksPage({ onNavigate }: HowItWorksPageProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [activeVideoId, setActiveVideoId] = useState<string | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
     applySeoMetadata({
@@ -295,6 +457,37 @@ export function HowItWorksPage({ onNavigate }: HowItWorksPageProps) {
       path: '/how-it-works',
     });
   }, []);
+
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxIndex(null);
+      } else if (e.key === 'ArrowLeft') {
+        setLightboxIndex((curr) =>
+          curr === null ? null : (curr + 1) % SYSTEM_SCREENSHOTS.length
+        );
+      } else if (e.key === 'ArrowRight') {
+        setLightboxIndex((curr) =>
+          curr === null
+            ? null
+            : (curr - 1 + SYSTEM_SCREENSHOTS.length) % SYSTEM_SCREENSHOTS.length
+        );
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [lightboxIndex]);
+
+  const activeShot =
+    lightboxIndex !== null ? SYSTEM_SCREENSHOTS[lightboxIndex] : null;
 
   const reveal = (delay = 0) =>
     prefersReducedMotion
@@ -539,6 +732,128 @@ export function HowItWorksPage({ onNavigate }: HowItWorksPageProps) {
           </a>
         </motion.div>
       </section>
+
+      {/* 3) Inside the System Screenshots Gallery */}
+      <section
+        aria-labelledby="system-screenshots-heading"
+        className="border-t border-[var(--divider)] bg-[var(--surface)]/55 py-16 sm:py-20"
+      >
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <motion.div {...reveal()} className="mx-auto max-w-3xl text-center mb-12">
+            <p className="text-sm font-bold text-[var(--link-and-active)]">
+              لقطات حقيقية من واجهات النظام
+            </p>
+            <h2
+              id="system-screenshots-heading"
+              className="mt-1.5 text-2xl sm:text-4xl font-extrabold text-[var(--ink)]"
+              style={{ textWrap: 'balance' }}
+            >
+              شوف السيستم من جوه
+            </h2>
+            <p className="mt-3 text-sm sm:text-base leading-7 text-[var(--text-muted)]">
+              اضغط على أي صورة لتكبيرها ومشاهدة تفاصيل الشاشة بوضوح من غير ما تخرج من الصفحة.
+            </p>
+          </motion.div>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-7">
+            {SYSTEM_SCREENSHOTS.map((shot, idx) => (
+              <motion.div key={shot.id} {...reveal(Math.min((idx % 2) * 0.06, 0.12))}>
+                <ScreenshotCard
+                  shot={shot}
+                  onOpen={() => setLightboxIndex(idx)}
+                />
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Lightbox Modal */}
+      <AnimatePresence>
+        {activeShot && lightboxIndex !== null && (
+          <motion.div
+            key="screenshot-lightbox"
+            initial={prefersReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeShot.title}
+            onClick={() => setLightboxIndex(null)}
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-[#041012]/90 p-3 sm:p-6 backdrop-blur-xs"
+          >
+            <motion.div
+              initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-5xl overflow-hidden rounded-[24px] border border-white/15 bg-[#081C1F] text-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3.5 sm:px-6">
+                <div className="min-w-0 text-right">
+                  <h3 className="text-base sm:text-lg font-extrabold text-white truncate">
+                    {activeShot.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#C8DDD8] truncate">
+                    {activeShot.description}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setLightboxIndex(null)}
+                  aria-label="إغلاق الصورة"
+                  className="cursor-pointer inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C451]"
+                >
+                  <X className="h-5 w-5" strokeWidth={2.2} />
+                </button>
+              </div>
+
+              <div className="relative bg-[#051214]">
+                <img
+                  src={activeShot.imageUrl}
+                  alt={activeShot.title}
+                  referrerPolicy="no-referrer"
+                  className="mx-auto block max-h-[72vh] w-full object-contain"
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxIndex(
+                      (lightboxIndex - 1 + SYSTEM_SCREENSHOTS.length) %
+                        SYSTEM_SCREENSHOTS.length
+                    )
+                  }
+                  aria-label="الصورة السابقة"
+                  className="cursor-pointer absolute right-3 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-[#07191C]/80 text-white transition-colors hover:bg-[#0E7C71] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C451]"
+                >
+                  <ChevronRight className="h-5 w-5" strokeWidth={2.4} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxIndex(
+                      (lightboxIndex + 1) % SYSTEM_SCREENSHOTS.length
+                    )
+                  }
+                  aria-label="الصورة التالية"
+                  className="cursor-pointer absolute left-3 top-1/2 -translate-y-1/2 inline-flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-[#07191C]/80 text-white transition-colors hover:bg-[#0E7C71] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C451]"
+                >
+                  <ChevronLeft className="h-5 w-5" strokeWidth={2.4} />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-center border-t border-white/10 px-4 py-2.5 text-xs font-semibold text-[#B9CEC9] tabular-nums">
+                {lightboxIndex + 1} / {SYSTEM_SCREENSHOTS.length}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
