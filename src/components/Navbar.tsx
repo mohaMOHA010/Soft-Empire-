@@ -36,6 +36,25 @@ const NAV_LINKS = [
   { label: 'تواصل معنا', path: '/contact' },
 ];
 
+const DESKTOP_EXTRA_LINKS = [
+  { label: 'الأجهزة المدعومة', path: '/supported-devices', inlineFrom: 'xl' as const },
+  { label: 'الكورسات', path: '/courses', inlineFrom: 'lg' as const },
+  { label: 'المخططات', path: '/boardviews', inlineFrom: 'xl' as const },
+];
+
+const DESKTOP_MORE_LINKS = [
+  { label: 'الأجهزة المدعومة', path: '/supported-devices', hideFrom: 'xl' as const },
+  { label: 'المخططات', path: '/boardviews', hideFrom: 'xl' as const },
+  { label: 'السيرفرات', path: '/servers' },
+  { label: 'الثغرات', path: '/vulnerabilities' },
+  { label: 'أعطال الصيانة', path: '/maintenance' },
+  { label: 'فيديوهات خاصة بالموقع', path: '/site-videos' },
+  { label: 'isp', path: '/isp' },
+  { label: 'مشاكل وحلول', path: '/problems' },
+  { label: 'من نحن', path: '/about' },
+  { label: 'تواصل معنا', path: '/contact' },
+];
+
 interface UnifiedSearchResult {
   id: string;
   section: string;
@@ -51,6 +70,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
   const { isDark, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [megaOpen, setMegaOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -58,6 +78,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
   const [searchResults, setSearchResults] = useState<UnifiedSearchResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const megaContainerRef = useRef<HTMLDivElement | null>(null);
+  const moreContainerRef = useRef<HTMLDivElement | null>(null);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -68,6 +89,12 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
         !megaContainerRef.current.contains(e.target as Node)
       ) {
         setMegaOpen(false);
+      }
+      if (
+        moreContainerRef.current &&
+        !moreContainerRef.current.contains(e.target as Node)
+      ) {
+        setMoreOpen(false);
       }
       if (
         userMenuRef.current &&
@@ -211,6 +238,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
   const handleGo = (path: string) => {
     setMobileOpen(false);
     setMegaOpen(false);
+    setMoreOpen(false);
     setUserMenuOpen(false);
     setSearchOpen(false);
     onNavigate(path);
@@ -219,6 +247,7 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
   const handleGoToSystemSection = () => {
     setMobileOpen(false);
     setMegaOpen(false);
+    setMoreOpen(false);
     setUserMenuOpen(false);
     setSearchOpen(false);
     if (currentPath === '/' || currentPath === '') {
@@ -308,9 +337,11 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
 
   const servicesActive = currentPath.startsWith('/services');
 
+  const moreActive = DESKTOP_MORE_LINKS.some((l) => isActive(l.path));
+
   return (
-    <header className="se-theme-transition sticky top-0 z-50 border-b border-[var(--divider)] bg-[var(--bg)]">
-      <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between gap-3 lg:gap-6 px-4 sm:px-6 lg:px-8">
+    <header className="se-theme-transition sticky top-0 z-50 w-full border-b border-[var(--divider)] bg-[var(--bg)]">
+      <div className="mx-auto flex h-[68px] w-full max-w-7xl min-w-0 items-center justify-between gap-2 lg:gap-4 px-3 sm:px-6 lg:px-8">
         {/* Brand Logo Mark */}
         <button
           type="button"
@@ -321,10 +352,10 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
           <BrandLogo responsiveCompact size="navbar" />
         </button>
 
-        {/* Desktop Nav Links + Services Mega-Menu */}
+        {/* Desktop Nav Links + Services Mega-Menu + More Dropdown */}
         <nav
           aria-label="التنقل الرئيسي"
-          className="hidden lg:flex items-center gap-2.5 xl:gap-4 text-xs xl:text-sm font-semibold"
+          className="hidden lg:flex min-w-0 items-center gap-3 xl:gap-4 text-xs xl:text-[13.5px] font-semibold"
         >
           <button
             type="button"
@@ -425,14 +456,16 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
             )}
           </div>
 
-          {NAV_LINKS.slice(1).map((link) => {
+          {DESKTOP_EXTRA_LINKS.map((link) => {
             const active = isActive(link.path);
             return (
               <button
                 key={link.path}
                 type="button"
                 onClick={() => handleGo(link.path)}
-                className={`cursor-pointer whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-t ${
+                className={`${
+                  link.inlineFrom === 'xl' ? 'hidden xl:inline-flex' : 'inline-flex'
+                } cursor-pointer whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-t ${
                   active
                     ? 'border-[var(--brand)] text-[var(--link-and-active)] font-bold'
                     : 'border-transparent text-[var(--text-muted)] hover:text-[var(--ink)] hover:border-[var(--border)]'
@@ -442,6 +475,58 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
               </button>
             );
           })}
+
+          {/* More Dropdown for secondary links so navbar never overflows */}
+          <div
+            ref={moreContainerRef}
+            className="relative"
+            onMouseEnter={() => setMoreOpen(true)}
+            onMouseLeave={() => setMoreOpen(false)}
+          >
+            <button
+              type="button"
+              onClick={() => setMoreOpen((prev) => !prev)}
+              aria-expanded={moreOpen}
+              className={`cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0 py-1.5 border-b-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] rounded-t ${
+                moreActive
+                  ? 'border-[var(--brand)] text-[var(--link-and-active)] font-bold'
+                  : 'border-transparent text-[var(--text-muted)] hover:text-[var(--ink)] hover:border-[var(--border)]'
+              }`}
+            >
+              <span>المزيد</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                  moreOpen ? 'rotate-180 text-[var(--link-and-active)]' : ''
+                }`}
+              />
+            </button>
+
+            {moreOpen && (
+              <div className="absolute left-0 top-full pt-2 w-60 z-50">
+                <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2 shadow-[var(--shadow)] space-y-0.5">
+                  {DESKTOP_MORE_LINKS.map((link) => {
+                    const active = isActive(link.path);
+                    return (
+                      <button
+                        key={link.path}
+                        type="button"
+                        onClick={() => handleGo(link.path)}
+                        className={`${
+                          link.hideFrom === 'xl' ? 'xl:hidden block' : 'block'
+                        } cursor-pointer w-full rounded-xl px-3.5 py-2.5 text-right text-sm transition-colors ${
+                          active
+                            ? 'bg-[var(--surface-muted)] text-[var(--link-and-active)] font-bold'
+                            : 'text-[var(--ink)] hover:bg-[var(--surface-muted)] font-semibold'
+                        }`}
+                      >
+                        {link.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         </nav>
 
         {/* Actions: Search + Theme Toggle + User Menu / Login + Mobile Hamburger */}

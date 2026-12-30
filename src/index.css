@@ -152,12 +152,13 @@
     background-color: var(--bg);
     color: var(--ink);
     scroll-behavior: smooth;
+    overflow-x: clip;
   }
 
   body {
     background-color: var(--bg);
     color: var(--ink);
-    overflow-x: hidden;
+    overflow-x: clip;
     transition:
       background-color 200ms ease,
       color 200ms ease,

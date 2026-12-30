@@ -655,12 +655,12 @@ export default function App() {
       <ThemeProvider>
         <AuthProvider>
           <ToastProvider>
-            <div className="se-theme-transition min-h-screen flex flex-col bg-[var(--bg)] text-[var(--ink)]">
+            <div className="se-theme-transition min-h-screen w-full min-w-0 overflow-x-clip flex flex-col bg-[var(--bg)] text-[var(--ink)]">
               {!isViewerRoute && (
                 <Navbar currentPath={pathname} onNavigate={navigate} />
               )}
 
-              <main className="flex-1">
+              <main className="flex-1 min-w-0 overflow-x-clip">
                 <AnimatePresence mode="wait">
                   <motion.div
                     key={pathname}
