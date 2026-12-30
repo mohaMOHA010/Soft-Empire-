@@ -170,6 +170,16 @@ const SupportedDevicesPage = lazy(() => import('./pages/SupportedDevicesPage'));
 const AdminSupportedDevicesPage = lazy(
   () => import('./pages/AdminSupportedDevicesPage')
 );
+const ShopSystemPage = lazy(() =>
+  import('./pages/ShopSystemPage').then((m) => ({
+    default: m.ShopSystemPage,
+  }))
+);
+const HowItWorksPage = lazy(() =>
+  import('./pages/HowItWorksPage').then((m) => ({
+    default: m.HowItWorksPage,
+  }))
+);
 
 function RouteLoadingFallback({ viewer = false }: { viewer?: boolean }) {
   return (
@@ -293,6 +303,20 @@ export default function App() {
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
           <SupportedDevicesPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname === '/shop-system' || pathname === '/shop-system/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <ShopSystemPage onNavigate={navigate} />
+        </Suspense>
+      );
+    }
+    if (pathname === '/how-it-works' || pathname === '/how-it-works/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <HowItWorksPage onNavigate={navigate} />
         </Suspense>
       );
     }

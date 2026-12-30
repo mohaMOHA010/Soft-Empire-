@@ -216,6 +216,22 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
     onNavigate(path);
   };
 
+  const handleGoToSystemSection = () => {
+    setMobileOpen(false);
+    setMegaOpen(false);
+    setUserMenuOpen(false);
+    setSearchOpen(false);
+    if (currentPath === '/' || currentPath === '') {
+      document.getElementById('mobile-shop-system')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+      return;
+    }
+    window.sessionStorage.setItem('se_scroll_to', 'mobile-shop-system');
+    onNavigate('/');
+  };
+
   const isSignedIn = Boolean(user || firebaseUser);
   const displayName =
     user?.name || dbUser?.displayName || user?.email || firebaseUser?.email || 'حسابي';
@@ -308,8 +324,19 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
         {/* Desktop Nav Links + Services Mega-Menu */}
         <nav
           aria-label="التنقل الرئيسي"
-          className="hidden lg:flex items-center gap-4 xl:gap-5 text-xs xl:text-sm font-semibold"
+          className="hidden lg:flex items-center gap-2.5 xl:gap-4 text-xs xl:text-sm font-semibold"
         >
+          <button
+            type="button"
+            onClick={handleGoToSystemSection}
+            className="cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-full border border-[var(--brand)]/40 bg-[var(--brand)]/10 px-2.5 xl:px-3 py-1 text-[var(--link-and-active)] font-bold transition-colors hover:border-[var(--brand)]/70 hover:bg-[var(--brand)]/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+          >
+            <span>سيستم إدارة محلات الموبايلات</span>
+            <span className="rounded-full bg-[#F5C451] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-[#0B1F1C]">
+              جديد
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => handleGo('/')}
@@ -533,6 +560,17 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="lg:hidden border-t border-[var(--divider)] bg-[var(--surface)] px-4 py-4 space-y-2 max-h-[82vh] overflow-y-auto">
+          <button
+            type="button"
+            onClick={handleGoToSystemSection}
+            className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--brand)]/40 bg-[var(--brand)]/10 px-4 py-3 text-right text-sm font-bold text-[var(--link-and-active)] transition-colors hover:bg-[var(--brand)]/18"
+          >
+            <span>سيستم إدارة محلات الموبايلات</span>
+            <span className="shrink-0 rounded-full bg-[#F5C451] px-2 py-0.5 text-[11px] font-extrabold leading-none text-[#0B1F1C]">
+              جديد
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => handleGo('/')}

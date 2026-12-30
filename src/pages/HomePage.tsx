@@ -6,9 +6,13 @@ import {
   ChevronLeft,
   Cpu,
   Microscope,
+  Package,
+  PlayCircle,
+  Receipt,
   Search,
   Server,
   ShieldCheck,
+  Smartphone,
 } from 'lucide-react';
 import { HeroSlider } from '../components/HeroSlider';
 import { VulnerabilitiesHomeBlock } from './VulnerabilitiesPage';
@@ -147,6 +151,17 @@ export function HomePage({ onNavigate }: HomePageProps) {
         'منصة Soft Empire (إمبراطورية السوفت) لتعلّم صيانة الموبايل باحتراف في مصر والشرق الأوسط: كورسات سوفت وير أونلاين وأوفلاين، هارد وير وميكروسولدرينج، ومكتبة مخططات وسيرفرات الهواتف المحمولة.',
       path: '/',
     });
+    let scrollTimer: number | undefined;
+    const pendingTarget = window.sessionStorage.getItem('se_scroll_to');
+    if (pendingTarget === 'mobile-shop-system' || window.location.hash === '#mobile-shop-system') {
+      if (pendingTarget) window.sessionStorage.removeItem('se_scroll_to');
+      scrollTimer = window.setTimeout(() => {
+        document.getElementById('mobile-shop-system')?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }, 120);
+    }
     let mounted = true;
     Promise.all([
       apiRequest<Course[]>('/api/courses'),
@@ -179,6 +194,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
 
     return () => {
       mounted = false;
+      if (scrollTimer !== undefined) window.clearTimeout(scrollTimer);
     };
   }, []);
 
@@ -563,6 +579,88 @@ export function HomePage({ onNavigate }: HomePageProps) {
 
       {/* Maintenance Faults (أعطال الصيانة) Block */}
       <MaintenanceHomeBlock onNavigate={onNavigate} />
+
+      {/* Mobile Shop Management System Promo Section */}
+      <section
+        id="mobile-shop-system"
+        aria-labelledby="mobile-shop-system-heading"
+        className="scroll-mt-24 mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8"
+      >
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+          whileInView={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.5, ease: 'easeOut' }}
+          className="relative overflow-hidden rounded-[28px] border border-teal-400/25 bg-gradient-to-br from-[#07191C] via-[#0B2D31] to-[#11424A] px-6 py-10 sm:px-10 sm:py-14 lg:px-16 lg:py-16 text-center shadow-[0_24px_60px_-15px_rgba(7,25,28,0.48)]"
+        >
+          {/* Subtle ambient radial glows */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 h-72 w-72 rounded-full bg-teal-400/18 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-[#F5C451]/14 blur-3xl"
+          />
+
+          <div className="relative z-10 mx-auto max-w-3xl">
+            {/* Subtle feature icons */}
+            <div className="mb-6 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.08] px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-[#C8F5EC]">
+                <Smartphone className="h-4 w-4 text-[#F5C451]" strokeWidth={2} aria-hidden="true" />
+                <span>مبيعات وصيانة</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.08] px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-[#C8F5EC]">
+                <Package className="h-4 w-4 text-[#5EEAD4]" strokeWidth={2} aria-hidden="true" />
+                <span>إدارة المخزون</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.08] px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-[#C8F5EC]">
+                <Receipt className="h-4 w-4 text-[#F5C451]" strokeWidth={2} aria-hidden="true" />
+                <span>فواتير وتقارير</span>
+              </span>
+            </div>
+
+            <h2
+              id="mobile-shop-system-heading"
+              className="text-2xl sm:text-4xl lg:text-[2.65rem] font-extrabold leading-[1.3] tracking-tight text-white"
+            >
+              نظّم شغلك وجرّب السيستم بتاعنا دلوقتي مجانًا
+            </h2>
+
+            <p className="mx-auto mt-5 max-w-2xl text-sm sm:text-lg leading-8 text-[#D0E2DE]">
+              سيستم إدارة محلات الموبايلات — مبيعات، مخزون، صيانة، فواتير وتقارير في مكان واحد.
+            </p>
+
+            <div className="mt-8 sm:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3.5 sm:gap-4">
+              <button
+                type="button"
+                onClick={() => onNavigate('/shop-system')}
+                className="cursor-pointer group inline-flex w-full sm:w-auto min-h-[54px] items-center justify-center gap-2.5 rounded-2xl bg-[#F5C451] px-8 py-3.5 text-base font-extrabold text-[#0B1F1C] shadow-[0_12px_28px_-6px_rgba(245,196,81,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FAD16B] hover:shadow-[0_16px_34px_-6px_rgba(245,196,81,0.7)] active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F5C451] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B2D31]"
+              >
+                <span>جرّب دلوقتي</span>
+                <ArrowLeft
+                  className="h-5 w-5 transition-transform duration-200 group-hover:-translate-x-1"
+                  strokeWidth={2.2}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate('/how-it-works')}
+                className="cursor-pointer group inline-flex w-full sm:w-auto min-h-[54px] items-center justify-center gap-2.5 rounded-2xl border border-white/30 bg-white/[0.08] px-8 py-3.5 text-base font-bold text-white backdrop-blur-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-white/55 hover:bg-white/[0.16] active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B2D31]"
+              >
+                <PlayCircle
+                  className="h-5 w-5 text-[#5EEAD4] transition-transform duration-200 group-hover:scale-110"
+                  strokeWidth={2}
+                  aria-hidden="true"
+                />
+                <span>شرح السيستم</span>
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      </section>
 
       {/* Featured Courses Section */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
