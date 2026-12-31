@@ -227,7 +227,7 @@ for (const [key, doc] of Object.entries(guideDocs)) {
           sub: `${modelTitle.split(' (')[0]} · ${c.kindAr}`,
           preview: truncate(c.role, 90),
           url: boardId
-            ? `/boardviews/viewer/${boardId}?comp=${encodeURIComponent(c.designator)}`
+            ? `/boardviews/viewer/${key}?comp=${encodeURIComponent(c.designator)}`
             : `/boardviews/${key}?tab=guide#guide-${topic.anchor}`,
           kw: [
             c.designator,
@@ -300,7 +300,7 @@ for (const [key, doc] of Object.entries(guideDocs)) {
         preview: boardText || board?.value || row.desc,
         url:
           boardId && onBoard.has(code.toUpperCase())
-            ? `/boardviews/viewer/${boardId}?comp=${encodeURIComponent(code)}`
+            ? `/boardviews/viewer/${key}?comp=${encodeURIComponent(code)}`
             : `/boardviews/part/${key}/${encodeURIComponent(code)}`,
         kw: [
           rowKw,
@@ -327,7 +327,7 @@ for (const [key, doc] of Object.entries(guideDocs)) {
       sub: `${modelTitle.split(' (')[0]} · ${BOARD_KIND_AR[comp.kind] ?? comp.kind}`,
       preview: comp.description,
       url: boardId
-        ? `/boardviews/viewer/${boardId}?comp=${encodeURIComponent(comp.designator)}`
+        ? `/boardviews/viewer/${key}?comp=${encodeURIComponent(comp.designator)}`
         : `/boardviews/${key}`,
       kw: [
         comp.designator,
@@ -365,7 +365,7 @@ for (const [key, doc] of Object.entries(guideDocs)) {
           ? `${modelTitle.split(' (')[0]} · حساس حرارة البطارية NTC — مفيش سلسلة عطل مخصصة للسخونة في دليل ${modelTitle.split(' (')[0]}`
           : `${modelTitle.split(' (')[0]} · مسار على ${comps.length} قطعة${comps.length ? ` (${comps.slice(0, 3).join('، ')})` : ''}`,
         preview: net.description,
-        url: boardId ? `/boardviews/viewer/${boardId}?net=${encodeURIComponent(net.name)}` : `/boardviews/${key}`,
+        url: boardId ? `/boardviews/viewer/${key}?net=${encodeURIComponent(net.name)}` : `/boardviews/${key}`,
         kw: [net.name, net.description, alias, ...comps.slice(0, 8)].join(' '),
       });
     }

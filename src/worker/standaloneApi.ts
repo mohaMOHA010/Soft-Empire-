@@ -30,6 +30,10 @@ import {
 } from '../data/a12ConnectivityData.ts';
 import { buildIphone11ProConnectivityPayload } from '../data/iphone11ProConnectivityData.ts';
 import {
+  type SeedMergeTarget,
+  mergeSeedDevices,
+} from './catalogSeedMerge.ts';
+import {
   CIRCUIT_CATEGORIES,
   computeOrthogonalNetTraces,
 } from '../lib/boardviewConnectivity.ts';
@@ -561,6 +565,60 @@ async function persistCatalogToD1(env?: EdgeWorkerEnv): Promise<void> {
   }
 }
 
+// Devices added by this build that must reach the live catalog even though the
+// live state in D1 was snapshotted before they existed.
+const SEED_DEVICE_TARGETS: SeedMergeTarget[] = [
+  { brandSlug: 'samsung', modelSlug: 'galaxy-a12' },
+  { brandSlug: 'apple', modelSlug: 'iphone-11-pro' },
+];
+
+let catalogSeedDevicesMerged = false;
+
+async function ensureSeedDevices(env?: EdgeWorkerEnv): Promise<void> {
+  if (catalogSeedDevicesMerged) return;
+  catalogSeedDevicesMerged = true;
+  try {
+    const seeds = buildInitialCatalog();
+    const result = mergeSeedDevices(
+      catalog,
+      seeds,
+      SEED_DEVICE_TARGETS,
+      new Date().toISOString()
+    );
+    if (!result.changed) return;
+    if (result.maxId > seqCounter) seqCounter = result.maxId;
+    console.log('[catalog-seed] merged devices', JSON.stringify(result));
+    await persistCatalogToD1(env);
+  } catch {
+    // Serve the hydrated catalog unchanged if the merge fails.
+  }
+}
+
+// `/api/boardviews/boards/<brand>/<model>` resolves to that model's primary
+// board, so links generated at build time never depend on a board id the live
+// catalog may not have.
+function resolveBoardIdFromSlugPath(pathname: string): string | null {
+  const m = pathname.match(/^\/api\/boardviews\/boards\/(.+)$/);
+  if (!m) return null;
+  let raw = m[1];
+  try {
+    raw = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  const parts = raw.split('/');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+  const [brandSlug, modelSlug] = parts;
+  const brand = catalog.brands.find((b) => b.slug === brandSlug);
+  if (!brand) return null;
+  const model = catalog.bvModels.find((x) => x.brandId === brand.id && x.slug === modelSlug);
+  if (!model) return null;
+  const board = catalog.bvBoards.find(
+    (b) => b.modelId === model.id && b.isPublished && b.status !== 'draft'
+  );
+  return board ? String(board.id) : null;
+}
+
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -988,6 +1046,7 @@ export async function handleStandaloneApi(
   }
 
   await hydrateCatalogFromD1(env);
+  await ensureSeedDevices(env);
 
   // SVG & Board JSON Assets
   const brandSvgMatch = path.match(/^\/api\/boardviews\/assets\/brand\/([^/]+)$/);
@@ -1841,7 +1900,10 @@ export async function handleStandaloneApi(
   }
 
   // Single Board Viewer Detail
-  const boardDetailMatch = path.match(/^\/api\/boardviews\/boards\/(\d+)$/);
+  const boardSlugId = resolveBoardIdFromSlugPath(path);
+  const boardDetailMatch = boardSlugId
+    ? ([path, boardSlugId] as unknown as RegExpMatchArray)
+    : path.match(/^\/api\/boardviews\/boards\/(\d+)$/);
   if (boardDetailMatch && method === 'GET') {
     const boardId = Number(boardDetailMatch[1]);
     const isAdmin = currentUser?.role === 'admin';

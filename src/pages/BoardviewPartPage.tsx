@@ -75,7 +75,7 @@ export function BoardviewPartPage({
           <button
             type="button"
             onClick={() =>
-              onNavigate(`/boardviews/viewer/${boardId}?comp=${encodeURIComponent(designator)}`)
+              onNavigate(`/boardviews/viewer/${brandSlug}/${modelSlug}?comp=${encodeURIComponent(designator)}`)
             }
             className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--brand)] bg-[var(--brand)] px-3 text-[11.5px] font-bold text-[var(--on-dark)] hover:opacity-90"
           >

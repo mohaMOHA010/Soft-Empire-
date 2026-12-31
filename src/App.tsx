@@ -595,7 +595,7 @@ export default function App() {
     }
     if (pathname.startsWith('/boardviews/viewer/')) {
       const boardId = decodeURIComponent(
-        pathname.replace('/boardviews/viewer/', '').split('/')[0]
+        pathname.replace('/boardviews/viewer/', '').split('/').slice(0, 2).join('/')
       );
       const sectionSlug = searchParams.get('section') || undefined;
       const compDesignator = searchParams.get('comp') || undefined;
