@@ -121,7 +121,23 @@ export default {
       }
     }
 
-    return env.ASSETS.fetch(request);
+    const assetResponse = await env.ASSETS.fetch(request);
+    const contentType = assetResponse.headers.get('content-type') || '';
+    if (!contentType.includes('text/html')) {
+      return assetResponse;
+    }
+    // HTML must never be cached: the SPA shell points at a hashed bundle, so a
+    // stale copy silently keeps a browser on an old build.
+    const htmlHeaders = new Headers(assetResponse.headers);
+    htmlHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    htmlHeaders.delete('ETag');
+    htmlHeaders.delete('Last-Modified');
+    htmlHeaders.delete('Expires');
+    return new Response(assetResponse.body, {
+      status: assetResponse.status,
+      statusText: assetResponse.statusText,
+      headers: htmlHeaders,
+    });
   },
 };
 
