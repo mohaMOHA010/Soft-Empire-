@@ -39,7 +39,14 @@ export type OrthogonalPolyline = TracePoint[];
 /**
  * Derives clean orthogonal (Manhattan-routed) PCB trace polylines connecting a set of pin coordinates
  * via a Manhattan Minimum Spanning Tree (Prim's algorithm). Strictly 90-degree segments, no diagonals.
+ *
+ * The MST below is O(n^3) in the number of distinct pin points. A ground plane net on a modern
+ * board (iPhone 11 Pro: GND = 3560 pins) costs ~50s of blocked main thread for a result that is
+ * never drawn (GND is skipped by the renderer) and would be unreadable spaghetti anyway. Nets
+ * beyond MAX_TRACE_POINTS are therefore left unrouted instead of freezing the viewer.
  */
+export const MAX_TRACE_POINTS = 240;
+
 export function computeOrthogonalNetTraces(
   points: TracePoint[]
 ): OrthogonalPolyline[] {
@@ -56,6 +63,7 @@ export function computeOrthogonalNetTraces(
     }
   }
   if (unique.length < 2) return [];
+  if (unique.length > MAX_TRACE_POINTS) return [];
 
   const n = unique.length;
   const visited = new Array<boolean>(n).fill(false);

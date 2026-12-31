@@ -25,6 +25,11 @@ import {
 } from '../data/boardviewsCatalogData.ts';
 import { buildConnectivityDocumentFromSeed } from '../data/a15ConnectivityData.ts';
 import {
+  buildA12ConnectivityPayload,
+  buildA12SchematicBlocks,
+} from '../data/a12ConnectivityData.ts';
+import { buildIphone11ProConnectivityPayload } from '../data/iphone11ProConnectivityData.ts';
+import {
   CIRCUIT_CATEGORIES,
   computeOrthogonalNetTraces,
 } from '../lib/boardviewConnectivity.ts';
@@ -742,6 +747,20 @@ function buildEdgeConnectivityDoc(board: BvBoardRecord, model: BvModelRecord, br
     }
   }
   const info = extractModelInfo(model.name, model.slug);
+  const isA12 = brand.slug === 'samsung' && model.slug === 'galaxy-a12';
+  const isIphone11Pro = brand.slug === 'apple' && model.slug === 'iphone-11-pro';
+  if (isIphone11Pro) {
+    return buildConnectivityDocumentFromSeed({
+      boardId: board.id,
+      brandName: brand.nameEn || brand.name,
+      brandSlug: brand.slug,
+      modelName: info.displayName,
+      modelSlug: model.slug,
+      boardVersion: board.boardVersion,
+      payload: buildIphone11ProConnectivityPayload(),
+      schematicBlocks: [],
+    });
+  }
   return buildConnectivityDocumentFromSeed({
     boardId: board.id,
     brandName: brand.nameEn || brand.name,
@@ -749,6 +768,12 @@ function buildEdgeConnectivityDoc(board: BvBoardRecord, model: BvModelRecord, br
     modelName: info.displayName,
     modelSlug: model.slug,
     boardVersion: board.boardVersion,
+    ...(isA12
+      ? {
+          payload: buildA12ConnectivityPayload(),
+          schematicBlocks: buildA12SchematicBlocks(),
+        }
+      : {}),
   });
 }
 

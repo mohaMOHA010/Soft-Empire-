@@ -11,9 +11,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { resolveApiUrl } from '../lib/api';
-import { loadServicesCatalog } from '../lib/servicesCatalog';
 import { BrandLogo } from './BrandLogo';
+import { SearchSheet } from './search/SearchSheet';
 import { ServiceCategoryIcon, STORE_SECTION_CARDS } from './ServiceIcon';
 
 interface NavbarProps {
@@ -55,15 +54,6 @@ const DESKTOP_MORE_LINKS = [
   { label: 'تواصل معنا', path: '/contact' },
 ];
 
-interface UnifiedSearchResult {
-  id: string;
-  section: string;
-  title: string;
-  subtitle: string;
-  path: string;
-  accent: 'amber' | 'cyan' | 'sky';
-}
-
 export function Navbar({ currentPath, onNavigate }: NavbarProps) {
   const { user, dbUser, firebaseUser, hasPermission, hasAnyPermission, logout } =
     useAuth();
@@ -74,13 +64,9 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
   const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<UnifiedSearchResult[]>([]);
-  const [searchLoading, setSearchLoading] = useState(false);
   const megaContainerRef = useRef<HTMLDivElement | null>(null);
   const moreContainerRef = useRef<HTMLDivElement | null>(null);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -106,134 +92,6 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
-
-  useEffect(() => {
-    if (!searchOpen) return;
-    window.requestAnimationFrame(() => searchInputRef.current?.focus());
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSearchOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [searchOpen]);
-
-  useEffect(() => {
-    if (!searchOpen) return;
-    const q = searchQuery.trim();
-    if (q.length < 2) {
-      setSearchResults([]);
-      setSearchLoading(false);
-      return;
-    }
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      setSearchLoading(true);
-      try {
-        const normQ = q.toLowerCase();
-        const [maintRes, vulnRes, coursesRes, catalog] = await Promise.all([
-          fetch(
-            resolveApiUrl(`/api/maintenance?q=${encodeURIComponent(q)}&limit=5`),
-            { credentials: 'include', signal: controller.signal }
-          )
-            .then((r) => (r.ok ? r.json() : { items: [] }))
-            .catch(() => ({ items: [] })),
-          fetch(
-            resolveApiUrl(`/api/vulnerabilities?q=${encodeURIComponent(q)}&limit=4`),
-            {
-              credentials: 'include',
-              signal: controller.signal,
-            }
-          )
-            .then((r) => (r.ok ? r.json() : { videos: [] }))
-            .catch(() => ({ videos: [] })),
-          fetch(resolveApiUrl('/api/courses'), {
-            credentials: 'include',
-            signal: controller.signal,
-          })
-            .then((r) => (r.ok ? r.json() : []))
-            .catch(() => []),
-          loadServicesCatalog().catch(() => ({ services: [], sections: [] })),
-        ]);
-
-        if (controller.signal.aborted) return;
-
-        const results: UnifiedSearchResult[] = [];
-
-        const maintItems = Array.isArray(maintRes?.items) ? maintRes.items : [];
-        for (const item of maintItems.slice(0, 5)) {
-          results.push({
-            id: `m-${item.id}`,
-            section: 'أعطال الصيانة',
-            title: String(item.title || ''),
-            subtitle: `${item.brand || ''} · ${item.deviceType || ''}`.replace(/^\s*·\s*|\s*·\s*$/g, ''),
-            path: `/maintenance/${encodeURIComponent(String(item.slug || item.id))}`,
-            accent: 'amber',
-          });
-        }
-
-        const vulnList = Array.isArray(vulnRes)
-          ? vulnRes
-          : Array.isArray(vulnRes?.videos)
-            ? vulnRes.videos
-            : [];
-        for (const v of vulnList.slice(0, 4)) {
-          results.push({
-            id: `v-${v.id}`,
-            section: 'الثغرات',
-            title: String(v.title || ''),
-            subtitle: String(v.brand || ''),
-            path: `/vulnerabilities?v=${encodeURIComponent(String(v.id))}`,
-            accent: 'cyan',
-          });
-        }
-
-        const srvList = Array.isArray(catalog?.services) ? catalog.services : [];
-        for (const srv of srvList
-          .filter((s) => String(s.name || '').toLowerCase().includes(normQ))
-          .slice(0, 4)) {
-          results.push({
-            id: `s-${srv.id}`,
-            section: 'خدمات المتجر',
-            title: srv.name,
-            subtitle: `${srv.price_egp} ج.م`,
-            path: `/services?q=${encodeURIComponent(srv.name)}`,
-            accent: 'sky',
-          });
-        }
-
-        const coursesList = Array.isArray(coursesRes) ? coursesRes : [];
-        for (const c of coursesList
-          .filter(
-            (course: { title?: string; shortDesc?: string }) =>
-              String(course.title || '').toLowerCase().includes(normQ) ||
-              String(course.shortDesc || '').toLowerCase().includes(normQ)
-          )
-          .slice(0, 3)) {
-          results.push({
-            id: `c-${c.id}`,
-            section: 'الكورسات',
-            title: String(c.title || ''),
-            subtitle: String(c.duration || ''),
-            path: `/courses/${encodeURIComponent(String(c.slug || ''))}`,
-            accent: 'sky',
-          });
-        }
-
-        setSearchResults(results);
-      } finally {
-        if (!controller.signal.aborted) {
-          setSearchLoading(false);
-        }
-      }
-    }, 180);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [searchOpen, searchQuery]);
 
   const handleGo = (path: string) => {
     setMobileOpen(false);
@@ -797,125 +655,12 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
         </div>
       )}
 
-      {/* Unified Search Modal */}
-      {searchOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="البحث الموحّد في المنصة"
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/65 p-4 pt-16 sm:pt-24"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSearchOpen(false);
-          }}
-        >
-          <div className="w-full max-w-2xl overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)]">
-            <div className="flex items-center gap-2 border-b border-[var(--divider)] px-4 py-3">
-              <Search className="h-5 w-5 shrink-0 text-[var(--link-and-active)]" />
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ابحث في أعطال الصيانة، الثغرات، الخدمات، والكورسات..."
-                aria-label="ابحث في أعطال الصيانة، الثغرات، الخدمات، والكورسات"
-                className="flex-1 bg-transparent text-sm sm:text-base text-[var(--ink)] placeholder:text-[var(--text-faint)] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setSearchOpen(false)}
-                aria-label="إغلاق البحث"
-                className="cursor-pointer inline-flex h-9 w-9 items-center justify-center rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="max-h-[65vh] overflow-y-auto p-3">
-              {searchQuery.trim().length < 2 ? (
-                <div className="space-y-3 p-3">
-                  <p className="text-xs font-bold text-[var(--text-muted)]">
-                    أقسام البحث السريع:
-                  </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleGo('/maintenance')}
-                      className="cursor-pointer rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2.5 text-xs font-bold text-[var(--warning)] hover:opacity-90"
-                    >
-                      أعطال الصيانة
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleGo('/vulnerabilities')}
-                      className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-xs font-bold text-[var(--link-and-active)] hover:border-[var(--brand)]"
-                    >
-                      مكتبة الثغرات
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleGo('/services')}
-                      className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2.5 text-xs font-bold text-[var(--link-and-active)] hover:border-[var(--brand)]"
-                    >
-                      خدمات المتجر
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleGo('/courses')}
-                      className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--brand)]"
-                    >
-                      الكورسات
-                    </button>
-                  </div>
-                </div>
-              ) : searchLoading ? (
-                <div className="py-8 text-center text-sm text-[var(--text-muted)]">
-                  جاري البحث في أقسام المنصة...
-                </div>
-              ) : searchResults.length === 0 ? (
-                <div className="py-8 text-center space-y-2">
-                  <p className="text-sm font-bold text-[var(--ink)]">
-                    مفيش نتائج مطابقة لـ «{searchQuery.trim()}»
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    جرّب كلمة أو ماركة مختلفة مثل Samsung أو iPhone أو شحن.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {searchResults.map((res) => (
-                    <button
-                      key={res.id}
-                      type="button"
-                      onClick={() => handleGo(res.path)}
-                      className="cursor-pointer flex w-full items-center justify-between gap-3 rounded-xl border border-transparent bg-[var(--bg)] px-3.5 py-2.5 text-right hover:border-[var(--border)] hover:bg-[var(--surface-muted)] transition-colors"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="text-sm font-bold text-[var(--ink)] truncate" dir="auto">
-                          {res.title}
-                        </div>
-                        {res.subtitle && (
-                          <div className="text-xs text-[var(--text-muted)] truncate" dir="auto">
-                            {res.subtitle}
-                          </div>
-                        )}
-                      </div>
-                      <span
-                        className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold border ${
-                          res.accent === 'amber'
-                            ? 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]'
-                            : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--link-and-active)]'
-                        }`}
-                      >
-                        {res.section}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <SearchSheet
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        currentPath={currentPath}
+        onNavigate={handleGo}
+      />
     </header>
   );
 }

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -36,6 +36,9 @@ import {
 } from '../components/boardviews';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { GuideTab } from '../components/boardviews/GuideTab';
+import { getGuideEntry } from '../data/boardviewGuides';
+import { SYMPTOM_CHIPS_BY_MODEL } from '../content/teachingAr';
 import { apiRequest } from '../lib/api';
 import { applySeoMetadata } from '../lib/seo';
 import type {
@@ -47,7 +50,7 @@ import type {
   ModelDetailResponse,
 } from '../types';
 
-type DetailTab = 'overview' | 'boards' | 'notes' | 'related';
+type DetailTab = 'overview' | 'boards' | 'notes' | 'related' | 'guide';
 
 interface LocalRecentItem {
   id: number;
@@ -94,13 +97,31 @@ function saveLocalRecent(item: LocalRecentItem): LocalRecentItem[] {
   return next;
 }
 
+/** Board views arrive from the API as English tokens; show them in Arabic, keeping the token. */
+const VIEW_AR: Record<string, string> = {
+  Top: 'الوجه العلوي',
+  Bottom: 'الوجه السفلي',
+  Schematic: 'المخطط',
+};
+
+function viewLabel(v: string): string {
+  const ar = VIEW_AR[v];
+  return ar ? `${ar} (${v})` : v;
+}
+
 export function BoardviewsModelDetailPage({
   brandSlug,
   modelSlug,
+  initialTab,
+  initialPartCode,
   onNavigate,
 }: {
   brandSlug: string;
   modelSlug: string;
+  /** `?tab=guide` lets a search result open straight into the guide. */
+  initialTab?: string;
+  /** `?part=<code>` opens the parts table with that row already found. */
+  initialPartCode?: string;
   onNavigate: (path: string) => void;
 }) {
   const { firebaseUser, dbUser, getToken } = useAuth();
@@ -109,7 +130,26 @@ export function BoardviewsModelDetailPage({
   const [detail, setDetail] = useState<ModelDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<DetailTab>('overview');
+  const symptomChips = useMemo(
+    () => SYMPTOM_CHIPS_BY_MODEL[`${brandSlug}/${modelSlug}`] ?? [],
+    [brandSlug, modelSlug]
+  );
+
+  const openSymptom = (topicId: string) => {
+    if (activeTab === 'guide') {
+      // Already inside the guide: change the anchor and let the tab follow it.
+      window.location.hash = `guide-${topicId}`;
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      return;
+    }
+    onNavigate(`/boardviews/${brandSlug}/${modelSlug}?tab=guide#guide-${topicId}`);
+  };
+
+  const [activeTab, setActiveTab] = useState<DetailTab>(
+    initialTab === 'guide' || initialTab === 'boards' || initialTab === 'notes' || initialTab === 'related'
+      ? initialTab
+      : 'overview'
+  );
 
   const [isFavorite, setIsFavorite] = useState(false);
   const [favPending, setFavPending] = useState(false);
@@ -128,6 +168,26 @@ export function BoardviewsModelDetailPage({
   );
 
   const relatedCarouselRef = useRef<HTMLDivElement | null>(null);
+
+  // A search result can point at `?tab=guide` while this page is already mounted
+  // (the technician searches from the model page itself), so the prop has to be
+  // followed, not just read once into the initial state.
+  useEffect(() => {
+    if (
+      initialTab === 'guide' ||
+      initialTab === 'boards' ||
+      initialTab === 'notes' ||
+      initialTab === 'related'
+    ) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
+
+  // A model only gets the «الدليل» tab when a translated guide exists for it.
+  const guideEntry = useMemo(
+    () => getGuideEntry(brandSlug, modelSlug),
+    [brandSlug, modelSlug]
+  );
 
   const loadAccessStatus = useCallback(async () => {
     try {
@@ -150,7 +210,11 @@ export function BoardviewsModelDetailPage({
   useEffect(() => {
     let active = true;
     setLoading(true);
-    setActiveTab('overview');
+    setActiveTab(
+      initialTab === 'guide' || initialTab === 'boards' || initialTab === 'notes' || initialTab === 'related'
+        ? initialTab
+        : 'overview'
+    );
 
     apiRequest<ModelDetailResponse>(
       `/api/boardviews/brands/${encodeURIComponent(
@@ -779,9 +843,9 @@ export function BoardviewsModelDetailPage({
                       {board.availableViews.map((view) => (
                         <span
                           key={view}
-                          className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 font-mono text-xs font-semibold text-[var(--link-and-active)]"
+                          className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--link-and-active)]"
                         >
-                          {view}
+                          {viewLabel(view)}
                         </span>
                       ))}
                     </div>
@@ -835,6 +899,32 @@ export function BoardviewsModelDetailPage({
           </div>
         </section>
 
+        {/* Symptom entry: a technician arrives with a symptom, not with a tab. */}
+        {symptomChips.length > 0 && (
+          <section className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11.5px] font-extrabold text-[var(--ink)]">
+                ابدأ من العرض اللي عندك
+              </p>
+              <span className="text-[10px] text-[var(--text-faint)]">
+                كل شريحة بتفتح سلسلة العطل بتاعتها
+              </span>
+            </div>
+            <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
+              {symptomChips.map((chip) => (
+                <button
+                  key={chip.topicId}
+                  type="button"
+                  onClick={() => openSymptom(chip.topicId)}
+                  className="shrink-0 cursor-pointer rounded-full border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-1.5 text-[11.5px] font-bold text-[var(--warning)] transition hover:border-[var(--brand)] hover:text-[var(--ink)]"
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
         {/* Detailed Tabs Section */}
         <section className="space-y-6">
           <div
@@ -851,6 +941,9 @@ export function BoardviewsModelDetailPage({
                   id: 'related',
                   label: `موديلات مشابهة (${relatedModels.length})`,
                 },
+                ...(guideEntry
+                  ? [{ id: 'guide' as DetailTab, label: 'الدليل' }]
+                  : []),
               ] as Array<{ id: DetailTab; label: string }>
             ).map((tab) => {
               const active = activeTab === tab.id;
@@ -947,9 +1040,9 @@ export function BoardviewsModelDetailPage({
                         {board.availableViews.map((v) => (
                           <span
                             key={v}
-                            className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 font-mono text-xs text-[var(--link-and-active)]"
+                            className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-xs text-[var(--link-and-active)]"
                           >
-                            {v}
+                            {viewLabel(v)}
                           </span>
                         ))}
                       </div>
@@ -1214,6 +1307,16 @@ export function BoardviewsModelDetailPage({
               ))}
             </div>
           </section>
+        )}
+
+        {/* Tab 5: Arabic device guide (only for models that have one) */}
+        {activeTab === 'guide' && guideEntry && (
+          <GuideTab
+            entry={guideEntry}
+            boards={boards}
+            initialPartCode={initialPartCode}
+            onNavigate={onNavigate}
+          />
         )}
       </div>
 

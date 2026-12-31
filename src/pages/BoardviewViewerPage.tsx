@@ -37,6 +37,8 @@ import {
   type BoardviewCanvasHandle,
 } from '../components/boardviews/BoardviewCanvas';
 import { BoardviewsPaywallModal } from '../components/boardviews/BoardviewsPaywallModal';
+import { PartDiagnosticCard } from '../components/boardviews/PartDiagnosticCard';
+import { loadPartFacts, partCardHref, type PartFacts } from '../lib/partFacts';
 import { buildConnectivityDocumentFromSeed } from '../data/a15ConnectivityData';
 import { DEMO_BOARD_PRESETS } from '../data/boardviewDemoData';
 import { useAuth } from '../context/AuthContext';
@@ -74,6 +76,28 @@ import type {
 } from '../types/boardview';
 
 type DrawerTab = 'none' | 'layers' | 'search' | 'settings' | 'inspect';
+
+/** Arabic names for the component kinds the board files use; unknown kinds fall back to the raw token. */
+const KIND_AR: Record<string, string> = {
+  ic: 'دائرة متكاملة',
+  bga: 'شريحة BGA',
+  capacitor: 'مكثف',
+  resistor: 'مقاومة',
+  inductor: 'ملف',
+  diode: 'ديود',
+  connector: 'كونيكتور',
+  testpoint: 'نقطة قياس',
+  oscillator: 'مذبذب',
+  crystal: 'كريستالة',
+  transistor: 'ترانزستور',
+  switch: 'مفتاح',
+  filter: 'فلتر',
+  shield: 'غطاء معدني',
+};
+
+function kindAr(kind: string): string {
+  return KIND_AR[kind?.toLowerCase?.() ?? ''] ?? (kind || '').toUpperCase();
+}
 
 const DEFAULT_LAYERS: ViewerLayers = {
   silkscreen: true,
@@ -133,11 +157,13 @@ export function BoardviewViewerPage({
   boardId,
   initialSectionSlug,
   initialComponentDesignator,
+  initialNetName,
   onNavigate,
 }: {
   boardId: string;
   initialSectionSlug?: string;
   initialComponentDesignator?: string;
+  initialNetName?: string;
   onNavigate: (path: string) => void;
 }) {
   const { firebaseUser, getToken } = useAuth();
@@ -184,6 +210,10 @@ export function BoardviewViewerPage({
     useState<BoardComponent | null>(null);
   const [selectedPin, setSelectedPin] = useState<BoardPin | null>(null);
   const [selectedNets, setSelectedNets] = useState<string[]>([]);
+  const [partFacts, setPartFacts] = useState<PartFacts | null>(null);
+  // Mobile: the inspect sheet is resizable so the board stays visible while reading pins.
+  const [sheetH, setSheetH] = useState(46);
+  const sheetDrag = useRef<{ startY: number; startH: number } | null>(null);
   const [isolatedNet, setIsolatedNet] = useState<string | null>(null);
   const [activePowerNet, setActivePowerNet] = useState<string | null>(null);
 
@@ -442,12 +472,39 @@ export function BoardviewViewerPage({
     };
   }, [boardId, firebaseUser, getToken, initialSectionSlug, reloadSeq, showToast]);
 
+  // Card facts for the selected component (part code, chains, siblings, guide text).
+  useEffect(() => {
+    const designator = selectedComponent?.designator;
+    if (!designator || !doc?.brandSlug || !doc?.modelSlug) {
+      setPartFacts(null);
+      return;
+    }
+    let alive = true;
+    loadPartFacts(`${doc.brandSlug}/${doc.modelSlug}`, designator)
+      .then((facts) => {
+        if (alive) setPartFacts(facts);
+      })
+      .catch(() => {
+        if (alive) setPartFacts(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [selectedComponent?.designator, doc?.brandSlug, doc?.modelSlug]);
+
   // Auto-focus section bounding box & optional initial component after doc mounts
   useEffect(() => {
     if (loading || !doc) return;
     const timer = window.setTimeout(() => {
       if (activeSection) {
         canvasRef.current?.fitSection(activeSection.bbox);
+      }
+      if (initialNetName && (doc.nets ?? []).some((n) => n.name === initialNetName)) {
+        setSelectedNets([initialNetName]);
+        setIsolatedNet(initialNetName);
+        setSelectedComponent(null);
+        setSelectedPin(null);
+        setDrawer('inspect');
       }
       if (initialComponentDesignator) {
         const comp = doc.components.find(
@@ -468,7 +525,7 @@ export function BoardviewViewerPage({
     }, 60);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, doc?.id, initialSectionSlug, initialComponentDesignator]);
+  }, [loading, doc?.id, initialSectionSlug, initialComponentDesignator, initialNetName]);
 
   const persistPrefs = useCallback(
     (
@@ -652,6 +709,20 @@ export function BoardviewViewerPage({
     setIsolatedNet(null);
     setDrawer((prev) => (prev === 'inspect' ? 'none' : prev));
   }, []);
+
+  const onSheetDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    sheetDrag.current = { startY: e.clientY, startH: sheetH };
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+  };
+  const onSheetDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = sheetDrag.current;
+    if (!start) return;
+    const deltaVh = ((start.startY - e.clientY) / window.innerHeight) * 100;
+    setSheetH(Math.min(88, Math.max(26, start.startH + deltaVh)));
+  };
+  const onSheetDragEnd = () => {
+    sheetDrag.current = null;
+  };
 
   const jumpToComponent = (comp: BoardComponent, pin?: BoardPin) => {
     const needsSideFlip = comp.side !== side;
@@ -941,7 +1012,7 @@ export function BoardviewViewerPage({
               }`}
               dir="ltr"
             >
-              PCB Map
+              خريطة اللوحة
             </button>
             <button
               type="button"
@@ -953,7 +1024,7 @@ export function BoardviewViewerPage({
               }`}
               dir="ltr"
             >
-              Schematic
+              المخطط
             </button>
           </div>
         </div>
@@ -1041,8 +1112,8 @@ export function BoardviewViewerPage({
             }`}
           >
             <FlipHorizontal2 className="h-4 w-4 shrink-0" />
-            <span className="font-mono text-[11px] uppercase" dir="ltr">
-              {side}
+            <span className="text-[11px] font-bold">
+              {side === 'top' ? 'علوي' : 'سفلي'}
             </span>
           </button>
 
@@ -1191,12 +1262,12 @@ export function BoardviewViewerPage({
           <span className="font-mono text-[var(--text-muted)]">{doc.boardVersion}</span>
           <span className="hidden text-[var(--text-faint)] sm:inline">|</span>
           <span className="hidden font-mono text-[11px] text-[var(--text-muted)] sm:inline">
-            {doc.components.length} parts · {side.toUpperCase()}
+            {doc.components.length} قطعة · {side === 'top' ? 'الوجه العلوي' : 'الوجه السفلي'}
           </span>
           {isOfflineCached && (
             <span className="inline-flex items-center gap-1 rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--warning)]">
               <WifiOff className="h-3 w-3" />
-              Offline
+              بدون إنترنت
             </span>
           )}
         </div>
@@ -1205,14 +1276,24 @@ export function BoardviewViewerPage({
         {drawer !== 'none' && (
           <aside
             aria-label="لوحة فحص المكونات والمسارات"
+            style={{ '--sheet-h': `${sheetH}vh` } as React.CSSProperties}
             className="
               absolute z-30 flex flex-col overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow)]
-              inset-x-0 bottom-0 max-h-[62vh] rounded-t-3xl
-              md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:w-[390px] md:max-h-none md:rounded-[20px]
+              inset-x-0 bottom-0 h-[var(--sheet-h)] max-h-[88vh] rounded-t-3xl
+              md:inset-x-auto md:top-3 md:right-3 md:bottom-3 md:h-auto md:w-[390px] md:max-h-none md:rounded-[20px]
             "
           >
-            {/* Mobile Drag Indicator */}
-            <div className="flex justify-center pt-2.5 md:hidden" aria-hidden="true">
+            {/* Mobile drag handle: pull the sheet down to see the board again */}
+            <div
+              role="separator"
+              aria-label="اسحب لتغيير ارتفاع البطاقة"
+              aria-orientation="horizontal"
+              onPointerDown={onSheetDragStart}
+              onPointerMove={onSheetDragMove}
+              onPointerUp={onSheetDragEnd}
+              onPointerCancel={onSheetDragEnd}
+              className="flex touch-none cursor-grab justify-center py-2.5 active:cursor-grabbing md:hidden"
+            >
               <span className="h-1.5 w-10 rounded-full bg-[var(--border)]" />
             </div>
 
@@ -1424,7 +1505,7 @@ export function BoardviewViewerPage({
                                 <div className="font-mono text-xs font-bold text-[var(--ink)]">
                                   {comp.designator}{' '}
                                   <span className="text-[var(--text-muted)]">
-                                    ({comp.side.toUpperCase()})
+                                    ({comp.side === 'top' ? 'الوجه العلوي' : 'الوجه السفلي'})
                                   </span>
                                 </div>
                                 <div className="text-[11px] text-[var(--text-muted)]">
@@ -1580,7 +1661,7 @@ export function BoardviewViewerPage({
                                 {entry.brandName} {entry.modelName}
                               </div>
                               <div className="truncate text-[10px] text-[var(--text-muted)]" dir="ltr">
-                                {entry.boardVersion} · {entry.componentsCount} parts
+                                {entry.boardVersion} · {entry.componentsCount} قطعة
                               </div>
                             </button>
                             <button
@@ -1625,120 +1706,48 @@ export function BoardviewViewerPage({
               {/* 4. INSPECT BOTTOM SHEET / PANEL */}
               {drawer === 'inspect' && (
                 <div className="space-y-4">
-                  {/* Component Summary Card */}
+                  {/* Diagnostic card for the selected component */}
                   {selectedComponent && (
-                    <div className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className="font-mono text-base font-extrabold text-[var(--link-and-active)]"
-                          dir="ltr"
-                        >
-                          {selectedComponent.designator}
-                        </span>
-                        <span
-                          className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--text-muted)]"
-                          dir="ltr"
-                        >
-                          {selectedComponent.kind.toUpperCase()} ·{' '}
-                          {selectedComponent.package} ·{' '}
-                          {selectedComponent.side.toUpperCase()}
-                        </span>
-                      </div>
-                      <div className="font-mono text-xs font-bold text-[var(--ink)]" dir="ltr">
-                        {selectedComponent.value}
-                      </div>
-                      <p className="text-xs leading-relaxed text-[var(--text-muted)]">
-                        {selectedComponent.description}
-                      </p>
-
-                      {/* Component Pins List with Tap-to-Focus & Long-Press-to-Isolate */}
-                      {selectedComponent.pins.length > 0 && (
-                        <div className="space-y-2 border-t border-[var(--divider)] pt-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-[var(--ink)]">
-                              أرجل المكوّن ومساراتها ({selectedComponent.pins.length})
-                            </span>
-                            <span className="text-[10px] text-[var(--link-and-active)]">
-                              اضغط مطولاً لعزل مسار واحد
-                            </span>
-                          </div>
-
-                          <div className="max-h-48 space-y-1.5 overflow-y-auto">
-                            {selectedComponent.pins.map((pin) => {
-                              const isPinActive = selectedPin?.id === pin.id;
-                              const isIsolated = isolatedNet === pin.net;
-                              return (
-                                <div
-                                  key={pin.id}
-                                  className={`flex items-center gap-1.5 rounded-xl border p-1 transition ${
-                                    isIsolated
-                                      ? 'border-[var(--warning-border)] bg-[var(--warning-bg)]'
-                                      : isPinActive
-                                      ? 'border-[var(--success-border)] bg-[var(--success-bg)]'
-                                      : 'border-[var(--border)] bg-[var(--surface)]'
-                                  }`}
-                                >
-                                  <button
-                                    type="button"
-                                    onPointerDown={() =>
-                                      handleNetPointerDown(pin.net)
-                                    }
-                                    onPointerUp={cancelLongPressTimer}
-                                    onPointerCancel={cancelLongPressTimer}
-                                    onPointerLeave={cancelLongPressTimer}
-                                    onClick={() => {
-                                      if (longPressTriggeredRef.current) {
-                                        longPressTriggeredRef.current = false;
-                                        return;
-                                      }
-                                      handleSelectPin(pin, selectedComponent);
-                                    }}
-                                    className="flex min-h-[38px] flex-1 items-center justify-between gap-2 px-2 text-xs"
-                                    dir="ltr"
-                                  >
-                                    <span className="font-mono text-[var(--text-muted)]">
-                                      Pin {pin.pinNumber}
-                                    </span>
-                                    <span
-                                      className={`font-mono font-bold ${
-                                        pin.net === 'GND'
-                                          ? 'text-[var(--text-muted)]'
-                                          : 'text-[var(--success)]'
-                                      }`}
-                                    >
-                                      {pin.net}
-                                    </span>
-                                    {(pin.diodeValue || pin.refValue) && (
-                                      <span className="rounded bg-[var(--danger-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--danger)]">
-                                        {pin.diodeValue || pin.refValue}
-                                      </span>
-                                    )}
-                                  </button>
-
-                                  <button
-                                    type="button"
-                                    onClick={() => handleToggleIsolateNet(pin.net)}
-                                    title={`عزل المسار ${pin.net}`}
-                                    aria-label={`عزل المسار ${pin.net}`}
-                                    className={`flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border text-xs transition ${
-                                      isIsolated
-                                        ? 'border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning)]'
-                                        : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--text-muted)] hover:border-[var(--brand)] hover:text-[var(--link-and-active)]'
-                                    }`}
-                                  >
-                                    <Filter className="h-3.5 w-3.5" />
-                                  </button>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                    <PartDiagnosticCard
+                      designator={selectedComponent.designator}
+                      facts={partFacts}
+                      boardDoc={doc}
+                      modelTitle={
+                        doc?.brandName && doc?.modelName
+                          ? `${doc.brandName} ${doc.modelName}`
+                          : 'الموديل'
+                      }
+                      modelHref={
+                        doc?.brandSlug && doc?.modelSlug
+                          ? `/boardviews/${doc.brandSlug}/${doc.modelSlug}`
+                          : '/boardviews'
+                      }
+                      chainHref={({ model, anchor }) => `/boardviews/${model}?tab=guide#guide-${anchor}`}
+                      partHref={(d) =>
+                        doc?.brandSlug && doc?.modelSlug
+                          ? partCardHref(doc.brandSlug, doc.modelSlug, d)
+                          : '/boardviews'
+                      }
+                      onOpenDesignator={(d) => {
+                        const target = doc?.components.find(
+                          (c) => c.designator.toUpperCase() === d.toUpperCase()
+                        );
+                        if (target) {
+                          jumpToComponent(target);
+                        } else if (doc?.brandSlug && doc?.modelSlug) {
+                          onNavigate(partCardHref(doc.brandSlug, doc.modelSlug, d));
+                        }
+                      }}
+                      onPinSelect={(comp, pin) => handleSelectPin(pin, comp)}
+                      onIsolateNet={handleToggleIsolateNet}
+                      onNavigate={onNavigate}
+                    />
                   )}
 
-                  {/* Power-Path Mode Card (for kind === 'power' nets) */}
-                  {availablePowerRails.length > 0 && activePowerChain && (
+                  {/* Power-Path Mode Card — shown when a net is inspected on its own.
+                      With a component selected, the diagnostic card carries the same
+                      path so the panel is not saying it twice. */}
+                  {!selectedComponent && availablePowerRails.length > 0 && activePowerChain && (
                     <div className="space-y-3 rounded-2xl border border-[var(--warning-border)] bg-[var(--bg)] p-4">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -1933,7 +1942,7 @@ export function BoardviewViewerPage({
                                       ({netName})
                                     </span>{' '}
                                     <span className="text-[10px] text-[var(--text-muted)]">
-                                      [{component.side.toUpperCase()}]
+                                      [{component.side === 'top' ? 'الوجه العلوي' : 'الوجه السفلي'}]
                                     </span>
                                   </div>
                                   <div className="truncate text-[11px] text-[var(--text-muted)]">

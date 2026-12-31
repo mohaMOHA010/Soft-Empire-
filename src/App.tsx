@@ -76,6 +76,7 @@ const BoardviewsCircuitSectionsPage = lazy(() =>
 const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
 );
+const BoardviewPartPage = lazy(() => import('./pages/BoardviewPartPage').then((m) => ({ default: m.BoardviewPartPage })));
 const BoardviewViewerPage = lazy(() =>
   import('./pages/BoardviewViewerPage').then((m) => ({
     default: m.BoardviewViewerPage,
@@ -573,18 +574,39 @@ export default function App() {
         </Suspense>
       );
     }
+    if (pathname.startsWith('/boardviews/part/')) {
+      const partSegments = pathname
+        .replace('/boardviews/part/', '')
+        .split('/')
+        .filter(Boolean)
+        .map((segment) => decodeURIComponent(segment));
+      if (partSegments.length >= 3) {
+        return (
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <BoardviewPartPage
+              brandSlug={partSegments[0]}
+              modelSlug={partSegments[1]}
+              designator={partSegments[2]}
+              onNavigate={navigate}
+            />
+          </Suspense>
+        );
+      }
+    }
     if (pathname.startsWith('/boardviews/viewer/')) {
       const boardId = decodeURIComponent(
         pathname.replace('/boardviews/viewer/', '').split('/')[0]
       );
       const sectionSlug = searchParams.get('section') || undefined;
       const compDesignator = searchParams.get('comp') || undefined;
+      const netName = searchParams.get('net') || undefined;
       return (
         <Suspense fallback={<RouteLoadingFallback viewer />}>
           <BoardviewViewerPage
             boardId={boardId}
             initialSectionSlug={sectionSlug}
             initialComponentDesignator={compDesignator}
+            initialNetName={netName}
             onNavigate={navigate}
           />
         </Suspense>
@@ -640,6 +662,8 @@ export default function App() {
             <BoardviewsModelDetailPage
               brandSlug={parts[0]}
               modelSlug={parts[1]}
+              initialTab={searchParams.get('tab') || undefined}
+              initialPartCode={searchParams.get('part') || undefined}
               onNavigate={navigate}
             />
           </Suspense>

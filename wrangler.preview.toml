@@ -1,0 +1,14 @@
+# Preview Worker for the Galaxy A12 guide build.
+# Separate from production (`wrangler.toml`), no D1 binding: the API runs on the
+# in-memory seed catalog so the preview can serve /api/boardviews/* without
+# touching the live database.
+name = "soft-empire-guide-preview"
+main = "worker.ts"
+compatibility_date = "2026-04-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/sitemap.xml", "/robots.txt"]

@@ -247,6 +247,7 @@ export const MODELS_BY_BRAND: Record<string, ModelSeedInput[]> = {
     { name: 'Galaxy A15 4G (SM-A155F)', slug: 'galaxy-a15-4g', series: 'Galaxy A', year: 2024, chipset: 'Helio G99', boardsCount: 2, accessLevel: 'free' },
     { name: 'Galaxy A14 4G (SM-A145F)', slug: 'galaxy-a14-4g', series: 'Galaxy A', year: 2023, chipset: 'Exynos 850', boardsCount: 2, accessLevel: 'free' },
     { name: 'Galaxy Z Fold 5 (SM-F946B)', slug: 'galaxy-z-fold-5', series: 'Galaxy Z', year: 2023, chipset: 'Snapdragon 8 Gen 2', boardsCount: 2, accessLevel: 'vip' },
+    { name: 'Galaxy A12 (SM-A127F)', slug: 'galaxy-a12', series: 'Galaxy A', year: 2021, chipset: 'Exynos 850 (S5E3830)', boardsCount: 2, accessLevel: 'free' },
   ],
   xiaomi: [
     { name: 'Xiaomi 14 Ultra', slug: 'xiaomi-14-ultra', series: 'Xiaomi Flagship', year: 2024, chipset: 'Snapdragon 8 Gen 3', boardsCount: 2, accessLevel: 'vip' },
@@ -350,6 +351,7 @@ export const MODELS_BY_BRAND: Record<string, ModelSeedInput[]> = {
     { name: 'iPhone 13 (A2633)', slug: 'iphone-13', series: 'iPhone 13', year: 2021, chipset: 'Apple A15 Bionic', boardsCount: 2, accessLevel: 'free' },
     { name: 'iPhone 12 Pro Max (A2411)', slug: 'iphone-12-pro-max', series: 'iPhone 12', year: 2020, chipset: 'Apple A14 Bionic', boardsCount: 2, accessLevel: 'free' },
     { name: 'iPhone 11 Pro Max (A2218)', slug: 'iphone-11-pro-max', series: 'iPhone 11', year: 2019, chipset: 'Apple A13 Bionic', boardsCount: 2, accessLevel: 'free' },
+    { name: 'iPhone 11 Pro (A2215)', slug: 'iphone-11-pro', series: 'iPhone 11', year: 2019, chipset: 'Apple A13 Bionic', boardsCount: 1, accessLevel: 'free' },
   ],
   motorola: [
     { name: 'Motorola Edge 50 Ultra', slug: 'motorola-edge-50-ultra', series: 'Edge', year: 2024, chipset: 'Snapdragon 8s Gen 3', boardsCount: 2, accessLevel: 'vip' },
@@ -376,6 +378,8 @@ export const MODELS_BY_BRAND: Record<string, ModelSeedInput[]> = {
 };
 
 export const MODEL_NUMBER_MAP: Record<string, string> = {
+  'iphone-11-pro': 'A2215',
+  'galaxy-a12': 'SM-A127F',
   'xiaomi-14-ultra': '24030PN60G',
   'xiaomi-13t-pro': '23078PND5G',
   'redmi-note-13-pro-plus': '23090RA98G',
@@ -497,6 +501,41 @@ export function deriveHardwareSpecs(
   let displayDriver = 'S2DOS05 / TPS65632';
   let audioCodec = 'WCD9385 Hi-Fi Audio';
   let memoryType = year >= 2024 ? 'UFS 4.0 · LPDDR5X' : 'UFS 3.1 · LPDDR5';
+  // Samsung Galaxy A12 (SM-A127F) — the designators come straight from the
+  // SM-A127F service manual this site carries the Arabic guide for.
+  if (modelNumber === 'SM-A127F') {
+    return {
+      pmic: 'U5000 — PMIC رئيسي (6 مخارج Buck)',
+      chargingIc: 'U6002 — حماية ومسار الشحن VBUS OVP/IF',
+      displayDriver: 'U6001 — مغذي شاشة TFT (VSN −5.9V / VSP 5.9V)',
+      audioCodec: 'كوديك داخل SoC + مكبر SUB PBA',
+      memoryType: 'eMMC 5.1 · LPDDR4X',
+      variantCodes: ['SM-A127F', 'SM-A127M', 'SM-A127F/DS (MEA)'],
+      repairCheckpoints: [
+        {
+          rail: 'TRST_N @ R3008 (زرار الباور مضغوط)',
+          diodeMode: '1.8V',
+          note: 'إشارة بدء التشغيل. لو مش موجودة العيب في مسار الباور مش في الشاشة.',
+        },
+        {
+          rail: 'L5001 / L5002 / L5003 (خرج U5000)',
+          diodeMode: '> 0.75V',
+          note: 'مخارج PMIC الأساسية. هامش ±10% على كل جهد خارج من U5000.',
+        },
+        {
+          rail: 'L5004 (تغذية الـ RF) / C5149 + C5144 (SIM)',
+          diodeMode: '1.35V / 1.8-3.0V',
+          note: 'لو جهد SIM سليم والعطل مستمر، الشك في UCP4000 وليس التغذية.',
+        },
+        {
+          rail: 'C6028 (VBUS_OVP) / C6029 (VBUS_IF)',
+          diodeMode: '5V أو 9V',
+          note: 'مدخل الشحن قبل وبعد الحماية. فرق القراءة يحدد مكان العطل في U6002.',
+        },
+      ],
+    };
+  }
+
 
   if (brandSlug === 'apple') {
     pmic = year >= 2023 ? 'Apple 338S00946 + 338S00942' : 'Apple 338S00819';

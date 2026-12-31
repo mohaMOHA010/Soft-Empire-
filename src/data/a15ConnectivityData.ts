@@ -1799,8 +1799,12 @@ export function buildConnectivityDocumentFromSeed(input: {
   modelName: string;
   modelSlug: string;
   boardVersion: string;
+  /** Override the A15 seed with a device-specific payload (e.g. Galaxy A12). */
+  payload?: ConnectivitySeedPayload;
+  /** Schematic blocks to use instead of the A15 ones. */
+  schematicBlocks?: SchematicBlock[];
 }): BoardviewDocument {
-  const payload = buildA15ConnectivityPayload();
+  const payload = input.payload ?? buildA15ConnectivityPayload();
   const netByName = new Map<string, BoardNet>(
     payload.nets.map((n, idx) => [
       n.name,
@@ -1893,7 +1897,7 @@ export function buildConnectivityDocumentFromSeed(input: {
     };
   });
 
-  const schematicBlocks: SchematicBlock[] = [
+  const defaultSchematicBlocks: SchematicBlock[] = [
     {
       id: 'sch-u201',
       designator: 'U201',
@@ -1955,6 +1959,8 @@ export function buildConnectivityDocumentFromSeed(input: {
       ],
     },
   ];
+
+  const schematicBlocks = input.schematicBlocks ?? defaultSchematicBlocks;
 
   return {
     id: String(input.boardId),
