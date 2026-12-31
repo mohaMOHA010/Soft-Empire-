@@ -152,15 +152,58 @@ export function HomePage({ onNavigate }: HomePageProps) {
       path: '/',
     });
     let scrollTimer: number | undefined;
+    let settleTimer: number | undefined;
+    let userInteracted = false;
+    const cancelAutoScroll = () => {
+      userInteracted = true;
+    };
     const pendingTarget = window.sessionStorage.getItem('se_scroll_to');
     if (pendingTarget === 'mobile-shop-system' || window.location.hash === '#mobile-shop-system') {
       if (pendingTarget) window.sessionStorage.removeItem('se_scroll_to');
+      window.addEventListener('touchstart', cancelAutoScroll, { passive: true, once: true });
+      window.addEventListener('wheel', cancelAutoScroll, { passive: true, once: true });
+
+      const scrollPrecisely = (behavior: ScrollBehavior) => {
+        if (userInteracted) return;
+        const target = document.getElementById('mobile-shop-system');
+        if (!target) return;
+        const header = document.querySelector('header');
+        const headerHeight = header
+          ? Math.min(header.getBoundingClientRect().height, 100)
+          : 68;
+        const targetPaddingTop =
+          Number.parseFloat(window.getComputedStyle(target).paddingTop) || 0;
+        const top =
+          target.getBoundingClientRect().top +
+          targetPaddingTop +
+          window.scrollY -
+          headerHeight -
+          12;
+        window.scrollTo({ top: Math.max(0, top), behavior });
+      };
+
+      // Wait for AnimatePresence route transition and sticky header collapse.
       scrollTimer = window.setTimeout(() => {
-        document.getElementById('mobile-shop-system')?.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center',
-        });
-      }, 120);
+        scrollPrecisely('smooth');
+        // Re-align once if async sections above shifted layout height.
+        settleTimer = window.setTimeout(() => {
+          const target = document.getElementById('mobile-shop-system');
+          if (!target || userInteracted) return;
+          const header = document.querySelector('header');
+          const headerHeight = header
+            ? Math.min(header.getBoundingClientRect().height, 100)
+            : 68;
+          const targetPaddingTop =
+            Number.parseFloat(window.getComputedStyle(target).paddingTop) || 0;
+          const delta =
+            target.getBoundingClientRect().top +
+            targetPaddingTop -
+            (headerHeight + 12);
+          if (Math.abs(delta) > 36) {
+            scrollPrecisely('smooth');
+          }
+        }, 550);
+      }, 280);
     }
     let mounted = true;
     Promise.all([
@@ -195,6 +238,9 @@ export function HomePage({ onNavigate }: HomePageProps) {
     return () => {
       mounted = false;
       if (scrollTimer !== undefined) window.clearTimeout(scrollTimer);
+      if (settleTimer !== undefined) window.clearTimeout(settleTimer);
+      window.removeEventListener('touchstart', cancelAutoScroll);
+      window.removeEventListener('wheel', cancelAutoScroll);
     };
   }, []);
 
@@ -584,7 +630,7 @@ export function HomePage({ onNavigate }: HomePageProps) {
       <section
         id="mobile-shop-system"
         aria-labelledby="mobile-shop-system-heading"
-        className="scroll-mt-24 mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8"
+        className="scroll-mt-[84px] mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8"
       >
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}

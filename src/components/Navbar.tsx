@@ -245,16 +245,45 @@ export function Navbar({ currentPath, onNavigate }: NavbarProps) {
   };
 
   const handleGoToSystemSection = () => {
+    const wasMobileOpen = mobileOpen;
     setMobileOpen(false);
     setMegaOpen(false);
     setMoreOpen(false);
     setUserMenuOpen(false);
     setSearchOpen(false);
-    if (currentPath === '/' || currentPath === '') {
-      document.getElementById('mobile-shop-system')?.scrollIntoView({
+
+    const scrollToTarget = () => {
+      const target = document.getElementById('mobile-shop-system');
+      if (!target) return;
+      const header = document.querySelector('header');
+      const headerHeight = header
+        ? Math.min(header.getBoundingClientRect().height, 100)
+        : 68;
+      const targetPaddingTop =
+        Number.parseFloat(window.getComputedStyle(target).paddingTop) || 0;
+      const targetTop =
+        target.getBoundingClientRect().top +
+        targetPaddingTop +
+        window.scrollY -
+        headerHeight -
+        12;
+      window.scrollTo({
+        top: Math.max(0, targetTop),
         behavior: 'smooth',
-        block: 'center',
       });
+    };
+
+    if (currentPath === '/' || currentPath === '') {
+      if (wasMobileOpen) {
+        // Wait for React to close and unmount the mobile drawer before measuring offsets.
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            window.setTimeout(scrollToTarget, 60);
+          });
+        });
+      } else {
+        scrollToTarget();
+      }
       return;
     }
     window.sessionStorage.setItem('se_scroll_to', 'mobile-shop-system');
