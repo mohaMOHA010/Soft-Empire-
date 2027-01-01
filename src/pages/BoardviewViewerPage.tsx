@@ -51,6 +51,7 @@ import { DEMO_BOARD_PRESETS } from '../data/boardviewDemoData';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError, apiRequest } from '../lib/api';
+import { photoSnapshot, paintProbe, reportZoom } from '../lib/zoomDiag';
 import {
   buildPowerPathChain,
   inferNetKind,
@@ -191,6 +192,40 @@ export function BoardviewViewerPage({
       'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
     );
     return () => meta.setAttribute('content', previous);
+  }, []);
+
+  // Temporary zoom diagnostics (removed with the rest of that surface). This is
+  // the page-level reporter: the per-canvas heartbeat only existed while the
+  // photo canvas was mounted, was silent whenever the tab was not visible, and
+  // could not tell a dead renderer apart from a technician who had left the
+  // page. This one beats from the viewer itself, in either mode, whatever the
+  // visibility, and says which mode it was in and what is painted on top of the
+  // board.
+  useEffect(() => {
+    const sc = () => document.querySelector<HTMLElement>('[data-photo-scroller]');
+    const im = () => document.querySelector<HTMLImageElement>('[data-photo-img]');
+    const zoomNow = () => {
+      const a = sc();
+      const b = im();
+      return a && b && b.naturalWidth ? a.scrollWidth / b.naturalWidth : Number.NaN;
+    };
+    const snap = () => ({
+      mode: sc() ? 'photo' : 'schematic',
+      ...photoSnapshot(sc(), im(), zoomNow()),
+      ...paintProbe(),
+    });
+    reportZoom('viewer-boot', snap, true);
+    const beat = window.setInterval(() => reportZoom('viewer-beat', snap), 5000);
+    const probe = window.setInterval(() => reportZoom('paint', snap), 15000);
+    const onVis = () => reportZoom('viewer-vis', snap, true);
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', onVis);
+    return () => {
+      window.clearInterval(beat);
+      window.clearInterval(probe);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pagehide', onVis);
+    };
   }, []);
 
   const [doc, setDoc] = useState<BoardviewDocument | null>(null);

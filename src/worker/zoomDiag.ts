@@ -13,7 +13,7 @@ const READ_KEY = 'se-diag-7Q4m2x';
 const MAX_BODY = 8192;
 const MAX_KEYS = 40;
 const WINDOW_MS = 10 * 60 * 1000;
-const MAX_PER_WINDOW = 60;
+const MAX_PER_WINDOW = 600;
 const MAX_ROWS = 20000;
 
 function json(body: unknown, status = 200): Response {

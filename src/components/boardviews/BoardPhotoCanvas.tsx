@@ -313,6 +313,7 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
       <div className="absolute inset-0 overflow-hidden bg-[#05070E]">
         <div
           ref={scrollerRef}
+          data-photo-scroller
           dir="ltr"
           className="h-full w-full select-none overflow-auto"
           style={{
@@ -335,6 +336,7 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
           >
             <img
               ref={imgRef}
+              data-photo-img
               src={side.src}
               alt="صورة اللوحة"
               draggable={false}
