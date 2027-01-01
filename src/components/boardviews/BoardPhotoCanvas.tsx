@@ -241,20 +241,29 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
         onPointerUp={endPointer}
         onPointerCancel={endPointer}
       >
+        {/*
+         * The photograph keeps its natural pixel size and is scaled only by the
+         * CSS transform. Sizing the element itself (width = side.w * scale) grew
+         * it to thousands of CSS pixels at high zoom, and iOS Safari stops
+         * painting an image that large, so the board went blank on the phone
+         * while every other layer stayed visible.
+         */}
         <img
           src={side.src}
           alt="صورة اللوحة"
           draggable={false}
+          width={side.w}
+          height={side.h}
           className="pointer-events-none absolute origin-top-left"
           style={{
             left: 0,
             top: 0,
-            width: side.w * scale,
-            height: side.h * scale,
+            width: side.w,
+            height: side.h,
             maxWidth: 'none',
             maxHeight: 'none',
-            transform: `translate3d(${view.x}px, ${view.y}px, 0)`,
-            imageRendering: scale > 2.2 ? 'pixelated' : 'auto',
+            transformOrigin: '0 0',
+            transform: `translate(${view.x}px, ${view.y}px) scale(${scale})`,
           }}
         />
 
