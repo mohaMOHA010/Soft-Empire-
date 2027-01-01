@@ -44,6 +44,17 @@ export function BoardPhotoTestPage() {
     };
   }, []);
 
+  // Heartbeat: proves whether the page is still running while the screen is black.
+  useEffect(() => {
+    const beat = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      reportZoom('heartbeat', () =>
+        photoSnapshot(scrollerRef.current, imgRef.current, scale)
+      );
+    }, 5000);
+    return () => window.clearInterval(beat);
+  }, [scale]);
+
   useEffect(() => {
     reportZoom('test-page', () =>
       photoSnapshot(scrollerRef.current, imgRef.current, scale)

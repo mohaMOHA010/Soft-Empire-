@@ -28,6 +28,9 @@ function post(kind: string, snapshot: Snapshot): void {
     vvHeight: vv ? vv.height : null,
     vvOffsetTop: vv ? vv.offsetTop : null,
     vvOffsetLeft: vv ? vv.offsetLeft : null,
+    bodyBg: getComputedStyle(document.body).backgroundColor,
+    prefersDark: window.matchMedia('(prefers-color-scheme: dark)').matches,
+    visibility: document.visibilityState,
     ...snapshot(),
   };
   try {
