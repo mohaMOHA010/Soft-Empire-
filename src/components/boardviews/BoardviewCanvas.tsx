@@ -53,6 +53,12 @@ export interface BoardviewCanvasProps {
   onSelectNet: (netName: string, originPin?: BoardPin | null) => void;
   onClearSelection: () => void;
   onViewChange?: (view: { scale: number; x: number; y: number }) => void;
+  /**
+   * Pixels of the canvas that are hidden behind the mobile bottom sheet.
+   * Fit, section-fit and focus all centre inside the area above it, so a
+   * component the technician taps never lands under the sheet.
+   */
+  bottomInset?: number;
 }
 
 const MIN_SCALE = 0.25;
@@ -87,6 +93,7 @@ export const BoardviewCanvas = forwardRef<
     onSelectNet,
     onClearSelection,
     onViewChange,
+    bottomInset = 0,
   },
   ref
 ) {
@@ -98,6 +105,14 @@ export const BoardviewCanvas = forwardRef<
   const stageRef = useRef<Konva.Stage | null>(null);
   const worldGroupRef = useRef<Konva.Group | null>(null);
   const boardLayerRef = useRef<Konva.Layer | null>(null);
+  const bottomInsetRef = useRef(bottomInset);
+  bottomInsetRef.current = bottomInset;
+
+  // Height of the canvas that is actually visible (above the mobile sheet).
+  const visibleHeight = useCallback((stageHeight: number) => {
+    const inset = Math.max(0, bottomInsetRef.current || 0);
+    return Math.max(140, stageHeight - inset);
+  }, []);
 
   // Pre-compute derived orthogonal traces per side & net from pin coordinates
   const derivedTracesBySide = useMemo(() => {
@@ -200,21 +215,31 @@ export const BoardviewCanvas = forwardRef<
     const stage = stageRef.current;
     if (!stage) return null;
     const vw = stage.width();
-    const vh = stage.height();
+    const vh = visibleHeight(stage.height());
     const currentRot = propsRef.current.rotation;
     const isRotated = currentRot === 90 || currentRot === 270;
     const contentW = isRotated ? doc.height : doc.width;
     const contentH = isRotated ? doc.width : doc.height;
-    const padding = 48;
+    const padding = vw < 520 ? 24 : 48;
+    const containScale = Math.min((vw - padding) / contentW, (vh - padding) / contentH);
+    // A wide board on a phone: fitting the whole width leaves a thin strip in a
+    // black field, with labels too small to read. Fill the screen height instead
+    // and let the technician pan sideways. Capped so a very wide board still
+    // shows a sensible slice rather than a zoomed-in corner.
+    const isNarrow = vw < 560;
+    const isLandscapeBoard = contentW / contentH >= 1.15;
+    const fillScale = ((vh - padding) / contentH) * 0.82;
     const scale = clamp(
-      Math.min((vw - padding) / contentW, (vh - padding) / contentH),
+      isNarrow && isLandscapeBoard
+        ? Math.min(fillScale, containScale * 2.2)
+        : containScale,
       MIN_SCALE,
       2.5
     );
     const x = (vw - doc.width * scale) / 2;
     const y = (vh - doc.height * scale) / 2;
     return { scale, x, y };
-  }, [doc.height, doc.width]);
+  }, [doc.height, doc.width, visibleHeight]);
 
   const fitToScreen = useCallback(() => {
     const stage = stageRef.current;
@@ -233,7 +258,7 @@ export const BoardviewCanvas = forwardRef<
       if (!stage || !worldGroup) return;
 
       const vw = stage.width();
-      const vh = stage.height();
+      const vh = visibleHeight(stage.height());
       const pad = 76;
       const currentRot = propsRef.current.rotation;
       const isRotated = currentRot === 90 || currentRot === 270;
@@ -259,7 +284,7 @@ export const BoardviewCanvas = forwardRef<
       boardLayerRef.current?.batchDraw();
       notifyViewChange();
     },
-    [notifyViewChange]
+    [notifyViewChange, visibleHeight]
   );
 
   const zoomAtPoint = useCallback(
@@ -270,7 +295,7 @@ export const BoardviewCanvas = forwardRef<
       const newScale = clamp(oldScale * factor, MIN_SCALE, MAX_SCALE);
       const center = clientPt ?? {
         x: stage.width() / 2,
-        y: stage.height() / 2,
+        y: visibleHeight(stage.height()) / 2,
       };
       const mousePointTo = {
         x: (center.x - stage.x()) / oldScale,
@@ -285,7 +310,7 @@ export const BoardviewCanvas = forwardRef<
       boardLayerRef.current?.batchDraw();
       notifyViewChange();
     },
-    [notifyViewChange]
+    [notifyViewChange, visibleHeight]
   );
 
   const focusOnPoint = useCallback(
@@ -301,13 +326,13 @@ export const BoardviewCanvas = forwardRef<
       const localTransform = worldGroup.getTransform();
       const transformed = localTransform.point({ x: wx, y: wy });
       const newX = stage.width() / 2 - transformed.x * clampedScale;
-      const newY = stage.height() / 2 - transformed.y * clampedScale;
+      const newY = visibleHeight(stage.height()) / 2 - transformed.y * clampedScale;
       stage.scale({ x: clampedScale, y: clampedScale });
       stage.position({ x: newX, y: newY });
       boardLayerRef.current?.batchDraw();
       notifyViewChange();
     },
-    [notifyViewChange]
+    [notifyViewChange, visibleHeight]
   );
 
   useImperativeHandle(

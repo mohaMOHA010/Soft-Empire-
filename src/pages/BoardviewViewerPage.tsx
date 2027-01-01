@@ -212,7 +212,21 @@ export function BoardviewViewerPage({
   const [selectedNets, setSelectedNets] = useState<string[]>([]);
   const [partFacts, setPartFacts] = useState<PartFacts | null>(null);
   // Mobile: the inspect sheet is resizable so the board stays visible while reading pins.
-  const [sheetH, setSheetH] = useState(46);
+  const [sheetH, setSheetH] = useState(30);
+  const [viewportH, setViewportH] = useState(() =>
+    typeof window === 'undefined' ? 800 : window.innerHeight
+  );
+  const [isNarrowScreen, setIsNarrowScreen] = useState(() =>
+    typeof window === 'undefined' ? false : window.innerWidth < 768
+  );
+  useEffect(() => {
+    const onResize = () => {
+      setViewportH(window.innerHeight);
+      setIsNarrowScreen(window.innerWidth < 768);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
   const sheetDrag = useRef<{ startY: number; startH: number } | null>(null);
   const [isolatedNet, setIsolatedNet] = useState<string | null>(null);
   const [activePowerNet, setActivePowerNet] = useState<string | null>(null);
@@ -672,7 +686,19 @@ export function BoardviewViewerPage({
     setSelectedNets(netsList);
     setIsolatedNet(null);
     setDrawer('inspect');
-  }, []);
+    // Tapped on the board itself: on a phone, pull the sheet back and lift the
+    // part into the visible strip so the finger target is not covered.
+    if (window.innerWidth < 768) {
+      if (sheetH > 34) setSheetH(30);
+      window.setTimeout(() => {
+        canvasRef.current?.focusOnPoint(
+          comp.x + comp.w / 2,
+          comp.y + comp.h / 2,
+          Math.max(cameraRef.current.scale, 1.4)
+        );
+      }, 90);
+    }
+  }, [sheetH]);
 
   const handleSelectPin = useCallback((pin: BoardPin, comp: BoardComponent) => {
     setSelectedComponent(comp);
@@ -718,7 +744,7 @@ export function BoardviewViewerPage({
     const start = sheetDrag.current;
     if (!start) return;
     const deltaVh = ((start.startY - e.clientY) / window.innerHeight) * 100;
-    setSheetH(Math.min(88, Math.max(26, start.startH + deltaVh)));
+    setSheetH(Math.min(88, Math.max(22, start.startH + deltaVh)));
   };
   const onSheetDragEnd = () => {
     sheetDrag.current = null;
@@ -732,6 +758,10 @@ export function BoardviewViewerPage({
     const targetX = pin ? comp.x + pin.rx + pin.rw / 2 : comp.x + comp.w / 2;
     const targetY = pin ? comp.y + pin.ry + pin.rh / 2 : comp.y + comp.h / 2;
     setSelectedComponent(comp);
+    // On a phone the sheet covers the bottom of the board, so collapse it back
+    // to the compact height before centring the part in the space that is left.
+    const collapseSheet = window.innerWidth < 768 && sheetH > 34;
+    if (collapseSheet) setSheetH(30);
     if (pin) {
       setSelectedPin(pin);
       if (!isolatedNet) {
@@ -748,7 +778,7 @@ export function BoardviewViewerPage({
       () => {
         canvasRef.current?.focusOnPoint(targetX, targetY, pin ? 2.5 : 1.9);
       },
-      needsSideFlip ? 40 : 16
+      (needsSideFlip ? 40 : 16) + (collapseSheet ? 90 : 0)
     );
   };
 
@@ -1171,6 +1201,11 @@ export function BoardviewViewerPage({
           isolatedNet={isolatedNet}
           customPinData={customPinData}
           initialView={savedInitialView}
+          bottomInset={
+            isNarrowScreen && drawer !== 'none'
+              ? Math.round((sheetH / 100) * viewportH)
+              : 0
+          }
           onSelectComponent={handleSelectComponent}
           onSelectPin={handleSelectPin}
           onSelectNet={(net) => handleSelectNet(net)}
