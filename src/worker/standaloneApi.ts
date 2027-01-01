@@ -56,6 +56,7 @@ import {
   toNumericBridgeId,
   verifySameOrigin,
 } from './authD1.ts';
+import { handleZoomDiag } from './zoomDiag.ts';
 import { gateCheck } from './accessGate.ts';
 import {
   GUEST_ORDER_STATUS_LABELS,
@@ -1012,6 +1013,12 @@ export async function handleStandaloneApi(
         'Access-Control-Allow-Headers': 'Content-Type, Authorization',
       },
     });
+  }
+
+  // Board-viewer zoom diagnostics (see src/worker/zoomDiag.ts)
+  const zoomDiagResponse = await handleZoomDiag(request, env?.DB);
+  if (zoomDiagResponse) {
+    return zoomDiagResponse;
   }
 
   // Accounts, RBAC, Sessions & Audit Log endpoints

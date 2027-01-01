@@ -77,6 +77,12 @@ const AdminPage = lazy(() =>
   import('./pages/AdminPage').then((m) => ({ default: m.AdminPage }))
 );
 const BoardviewPartPage = lazy(() => import('./pages/BoardviewPartPage').then((m) => ({ default: m.BoardviewPartPage })));
+const BoardPhotoTestPage = lazy(() =>
+  import('./pages/BoardPhotoTestPage').then((m) => ({
+    default: m.BoardPhotoTestPage,
+  }))
+);
+
 const BoardviewViewerPage = lazy(() =>
   import('./pages/BoardviewViewerPage').then((m) => ({
     default: m.BoardviewViewerPage,
@@ -239,6 +245,8 @@ export default function App() {
   const pathname = url.pathname;
   const searchParams = url.searchParams;
   const isViewerRoute = pathname.startsWith('/boardviews/viewer/');
+  const isPhotoTestRoute = pathname === '/photo-test' || pathname === '/photo-test/';
+  const isBareRoute = isViewerRoute || isPhotoTestRoute;
 
   const renderPage = () => {
     if (pathname === '/' || pathname === '') {
@@ -593,6 +601,13 @@ export default function App() {
         );
       }
     }
+    if (pathname === '/photo-test' || pathname === '/photo-test/') {
+      return (
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <BoardPhotoTestPage />
+        </Suspense>
+      );
+    }
     if (pathname.startsWith('/boardviews/viewer/')) {
       const boardId = decodeURIComponent(
         pathname.replace('/boardviews/viewer/', '').split('/').slice(0, 2).join('/')
@@ -680,7 +695,7 @@ export default function App() {
         <AuthProvider>
           <ToastProvider>
             <div className="se-theme-transition min-h-screen w-full min-w-0 overflow-x-clip flex flex-col bg-[var(--bg)] text-[var(--ink)]">
-              {!isViewerRoute && (
+              {!isBareRoute && (
                 <Navbar currentPath={pathname} onNavigate={navigate} />
               )}
 
@@ -698,8 +713,8 @@ export default function App() {
                 </AnimatePresence>
               </main>
 
-              {!isViewerRoute && <Footer onNavigate={navigate} />}
-              {!isViewerRoute && <FloatingWhatsApp />}
+              {!isBareRoute && <Footer onNavigate={navigate} />}
+              {!isBareRoute && <FloatingWhatsApp />}
             </div>
           </ToastProvider>
         </AuthProvider>

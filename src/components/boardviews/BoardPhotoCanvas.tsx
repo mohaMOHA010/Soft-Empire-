@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import type { BoardPhotoSide } from '../../data/a12BoardPhotoMap';
+import { photoSnapshot, reportZoom } from '../../lib/zoomDiag';
 
 export interface BoardPhotoCanvasHandle {
   zoomIn: () => void;
@@ -67,6 +68,7 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
     ref
   ) {
     const scrollerRef = useRef<HTMLDivElement | null>(null);
+    const imgRef = useRef<HTMLImageElement | null>(null);
     const [box, setBox] = useState({ w: 0, h: 0 });
     const [scale, setScale] = useState(1);
     const scaleRef = useRef(scale);
@@ -248,6 +250,45 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
       };
     }, [zoomTo]);
 
+    // A crash or a failed paint often shows up as a window error first.
+    useEffect(() => {
+      const onError = (e: ErrorEvent) => {
+        reportZoom(
+          'window-error',
+          () => ({
+            message: String(e.message || '').slice(0, 200),
+            source: e.filename,
+            line: e.lineno,
+            ...photoSnapshot(scrollerRef.current, imgRef.current, scaleRef.current),
+          }),
+          true
+        );
+      };
+      const onRejection = (e: PromiseRejectionEvent) => {
+        reportZoom(
+          'rejection',
+          () => ({
+            message: String(e.reason || '').slice(0, 200),
+            ...photoSnapshot(scrollerRef.current, imgRef.current, scaleRef.current),
+          }),
+          true
+        );
+      };
+      window.addEventListener('error', onError);
+      window.addEventListener('unhandledrejection', onRejection);
+      return () => {
+        window.removeEventListener('error', onError);
+        window.removeEventListener('unhandledrejection', onRejection);
+      };
+    }, []);
+
+    // Diagnostics: the numbers the phone cannot show us when its screen is black.
+    useEffect(() => {
+      reportZoom('zoom', () =>
+        photoSnapshot(scrollerRef.current, imgRef.current, scaleRef.current)
+      );
+    }, [scale]);
+
     const contentW = side.w * scale;
     const contentH = side.h * scale;
     const showLabels = scale >= 0.5;
@@ -282,9 +323,17 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
             }}
           >
             <img
+              ref={imgRef}
               src={side.src}
               alt="صورة اللوحة"
               draggable={false}
+              onError={() =>
+                reportZoom(
+                  'img-error',
+                  () => photoSnapshot(scrollerRef.current, imgRef.current, scaleRef.current),
+                  true
+                )
+              }
               style={{
                 display: 'block',
                 width: '100%',
