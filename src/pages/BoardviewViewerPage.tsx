@@ -51,7 +51,7 @@ import { DEMO_BOARD_PRESETS } from '../data/boardviewDemoData';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ApiError, apiRequest } from '../lib/api';
-import { photoSnapshot, paintProbe, reportZoom } from '../lib/zoomDiag';
+import { photoSnapshot, paintProbe, reportZoom, startRafSampler } from '../lib/zoomDiag';
 import {
   buildPowerPathChain,
   inferNetKind,
@@ -214,6 +214,7 @@ export function BoardviewViewerPage({
       ...photoSnapshot(sc(), im(), zoomNow()),
       ...paintProbe(),
     });
+    startRafSampler();
     reportZoom('viewer-boot', snap, true);
     const beat = window.setInterval(() => reportZoom('viewer-beat', snap), 5000);
     const probe = window.setInterval(() => reportZoom('paint', snap), 15000);

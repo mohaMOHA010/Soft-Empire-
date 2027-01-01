@@ -27,6 +27,30 @@ const SID = (() => {
   }
 })();
 let seq = 0;
+/**
+ * Frames the page is actually drawing, sampled for half a second every 15s.
+ * A page whose timers still fire but which draws no frames is a compositor that
+ * has stopped, which is a different failure from a page that is drawing fine
+ * onto a screen that looks black.
+ */
+let rafHz = -1;
+export function startRafSampler(): void {
+  const sample = () => {
+    let n = 0;
+    const t0 = performance.now();
+    const step = () => {
+      n += 1;
+      if (performance.now() - t0 < 500) {
+        requestAnimationFrame(step);
+      } else {
+        rafHz = Math.round(n * 2);
+      }
+    };
+    requestAnimationFrame(step);
+    window.setTimeout(sample, 15000);
+  };
+  window.setTimeout(sample, 2000);
+}
 /** How many reports this tab failed to store, so a silent 429 cannot look like a dead page. */
 let postFails = 0;
 
@@ -142,6 +166,7 @@ export function photoSnapshot(
 export function paintProbe(): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const img = document.querySelector<HTMLImageElement>('[data-photo-img]');
+  out.rafHz = rafHz;
   out.hasImg = !!img;
   if (!img) return out;
   out.imgDecoded = img.complete && img.naturalWidth > 0;
