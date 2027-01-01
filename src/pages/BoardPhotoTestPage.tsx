@@ -35,6 +35,16 @@ export function BoardPhotoTestPage() {
   };
 
   useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow, noarchive';
+    document.head.appendChild(meta);
+    return () => {
+      meta.remove();
+    };
+  }, []);
+
+  useEffect(() => {
     reportZoom('test-page', () =>
       photoSnapshot(scrollerRef.current, imgRef.current, scale)
     );

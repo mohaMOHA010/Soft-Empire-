@@ -245,7 +245,7 @@ export default function App() {
   const pathname = url.pathname;
   const searchParams = url.searchParams;
   const isViewerRoute = pathname.startsWith('/boardviews/viewer/');
-  const isPhotoTestRoute = pathname === '/photo-test' || pathname === '/photo-test/';
+  const isPhotoTestRoute = pathname === '/photo-test/jjqv7bb6h3lvbeiqlgd4';
   const isBareRoute = isViewerRoute || isPhotoTestRoute;
 
   const renderPage = () => {
@@ -601,7 +601,7 @@ export default function App() {
         );
       }
     }
-    if (pathname === '/photo-test' || pathname === '/photo-test/') {
+    if (pathname === '/photo-test/jjqv7bb6h3lvbeiqlgd4') {
       return (
         <Suspense fallback={<RouteLoadingFallback />}>
           <BoardPhotoTestPage />

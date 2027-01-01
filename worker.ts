@@ -122,6 +122,9 @@ export default {
     }
 
     const assetResponse = await env.ASSETS.fetch(request);
+    const noIndex =
+      url.pathname.startsWith('/photo-test/') ||
+      url.pathname.startsWith('/api/diag/');
     const contentType = assetResponse.headers.get('content-type') || '';
     if (!contentType.includes('text/html')) {
       return assetResponse;
@@ -130,6 +133,7 @@ export default {
     // stale copy silently keeps a browser on an old build.
     const htmlHeaders = new Headers(assetResponse.headers);
     htmlHeaders.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+    if (noIndex) htmlHeaders.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
     htmlHeaders.delete('ETag');
     htmlHeaders.delete('Last-Modified');
     htmlHeaders.delete('Expires');
