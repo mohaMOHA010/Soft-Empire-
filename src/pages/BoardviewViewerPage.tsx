@@ -40,6 +40,7 @@ import {
 import {
   BoardPhotoCanvas,
   type BoardPhotoCanvasHandle,
+  type PhotoPath,
 } from '../components/boardviews/BoardPhotoCanvas';
 import { A12_BOARD_PHOTO } from '../data/a12BoardPhotoMap';
 import { BoardviewsPaywallModal } from '../components/boardviews/BoardviewsPaywallModal';
@@ -615,6 +616,39 @@ export function BoardviewViewerPage({
     }
     return entries;
   }, [doc, effectiveHighlightNets]);
+
+  // What the tapped part connects to, expressed on the photograph: the parts
+  // that share a net with it and are themselves placed on the photo. The rest
+  // of the net is counted but cannot be drawn, because the manual photograph
+  // only gives positions for the designators it labels.
+  const photoPath = useMemo<PhotoPath | null>(() => {
+    if (!photoSide || !selectedComponent) return null;
+    const placed = new Map(photoSide.hotspots.map((h) => [h.designator, h]));
+    const self = placed.get(selectedComponent.designator);
+    const nodes = new Map<string, { designator: string; x: number; y: number; nets: Set<string> }>();
+    const others = new Set<string>();
+    for (const entry of connectedNetEntries) {
+      const d = entry.component.designator;
+      if (!d || d === selectedComponent.designator) continue;
+      others.add(entry.component.id);
+      const spot = placed.get(d);
+      if (!spot) continue;
+      const node = nodes.get(d) ?? { designator: d, x: spot.x, y: spot.y, nets: new Set<string>() };
+      node.nets.add(entry.netName);
+      nodes.set(d, node);
+    }
+    return {
+      self: self ? { x: self.x, y: self.y } : null,
+      nodes: [...nodes.values()].map((n) => ({
+        designator: n.designator,
+        x: n.x,
+        y: n.y,
+        nets: [...n.nets],
+      })),
+      totalComponents: others.size,
+      netNames: effectiveHighlightNets.slice(0, 3),
+    };
+  }, [photoSide, selectedComponent, connectedNetEntries, effectiveHighlightNets]);
 
   // Available power rails among currently highlighted nets
   const availablePowerRails = useMemo(() => {
@@ -1266,6 +1300,7 @@ export function BoardviewViewerPage({
                 : 0
             }
             selectedDesignator={selectedComponent?.designator ?? null}
+            path={photoPath}
             onSelect={handlePhotoSelect}
             onBackgroundTap={handleClearSelection}
           />
@@ -1314,6 +1349,33 @@ export function BoardviewViewerPage({
 
         {/* Top HUD: Active Section Banner or Highlighted Net Banner */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-center gap-2">
+          {photoSide && selectedComponent && photoPath && (
+            <div className="pointer-events-auto flex max-w-full flex-col items-center gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 px-3 py-1.5 text-[11px] shadow-[var(--shadow)]">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <span className="font-bold text-[var(--link-and-active)]">
+                  {photoPath.netNames.length > 0
+                    ? photoPath.netNames.join(' · ')
+                    : 'بدون شبكة'}
+                </span>
+                <span className="text-[var(--ink)]">
+                  {photoPath.totalComponents} مكوّن على الشبكة
+                </span>
+                <span className="font-bold text-[#0d7d92]">
+                  {photoPath.nodes.length} منها على الصورة
+                </span>
+                {photoPath.nodes.length > 0 && (
+                  <span className="text-[var(--ink-muted,#6b7280)]">
+                    · المكوّنات المحددة بالسماوي متصلة، اضغط أي واحد للتنقل
+                  </span>
+                )}
+              </div>
+              {photoPath.nodes.length > 0 && (
+                <div className="text-[10px] text-[var(--ink-muted,#6b7280)]">
+                  الخطوط المنقّطة توصيل منطقي بين المكوّنات، وليست مسارًا نحاسيًا على اللوحة
+                </div>
+              )}
+            </div>
+          )}
           {activeSection && effectiveHighlightNets.length === 0 && (
             <div className="pointer-events-auto flex items-center gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs shadow-[var(--shadow)]">
               <span className="font-bold text-[var(--link-and-active)]">القسم:</span>

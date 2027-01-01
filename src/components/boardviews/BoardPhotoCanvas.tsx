@@ -16,8 +16,24 @@ export interface BoardPhotoCanvasHandle {
   focusDesignator: (designator: string) => void;
 }
 
+export interface PhotoPathNode {
+  designator: string;
+  x: number;
+  y: number;
+  nets: string[];
+}
+
+export interface PhotoPath {
+  self: { x: number; y: number } | null;
+  nodes: PhotoPathNode[];
+  totalComponents: number;
+  netNames: string[];
+}
+
 interface Props {
   side: BoardPhotoSide;
+  /** Nets of the tapped component, and the other parts on them that the photo can place. */
+  path?: PhotoPath | null;
   /** Height (px) of the inspect sheet covering the bottom of the stage. */
   bottomInset?: number;
   selectedDesignator?: string | null;
@@ -37,7 +53,7 @@ const MAX_SCALE = 8;
  */
 export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
   function BoardPhotoCanvas(
-    { side, bottomInset = 0, selectedDesignator, onSelect, onBackgroundTap },
+    { side, bottomInset = 0, selectedDesignator, onSelect, onBackgroundTap, path },
     ref
   ) {
     const stageRef = useRef<HTMLDivElement | null>(null);
@@ -242,11 +258,35 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
           }}
         />
 
+        {path?.self && path.nodes.length > 0 && (
+          <svg
+            className="pointer-events-none absolute inset-0 z-[5]"
+            width={stage.w}
+            height={vh}
+            aria-hidden="true"
+          >
+            {path.nodes.map((n) => (
+              <line
+                key={n.designator}
+                x1={view.x + path.self!.x * scale}
+                y1={view.y + path.self!.y * scale}
+                x2={view.x + n.x * scale}
+                y2={view.y + n.y * scale}
+                stroke="#38e8ff"
+                strokeWidth={2}
+                strokeDasharray="6 4"
+                opacity={0.9}
+              />
+            ))}
+          </svg>
+        )}
+
         {side.hotspots.map((spot) => {
           const sx = view.x + spot.x * scale;
           const sy = view.y + spot.y * scale;
           if (sx < -60 || sy < -60 || sx > stage.w + 60 || sy > vh + 60) return null;
           const active = selectedDesignator === spot.designator;
+          const linked = !active && !!path?.nodes.some((n) => n.designator === spot.designator);
           return (
             <button
               key={spot.designator}
@@ -265,7 +305,9 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
                 className={`block rounded-full border-2 transition ${
                   active
                     ? 'h-[22px] w-[22px] border-white bg-[#ff3d9a] shadow-[0_0_0_6px_rgba(255,61,154,0.28)]'
-                    : 'h-[16px] w-[16px] border-[#ffd166] bg-[#0b1220]/80 hover:bg-[#ffd166]/70'
+                    : linked
+                      ? 'h-[18px] w-[18px] border-white bg-[#38e8ff] shadow-[0_0_0_5px_rgba(56,232,255,0.25)]'
+                      : 'h-[16px] w-[16px] border-[#ffd166] bg-[#0b1220]/80 hover:bg-[#ffd166]/70'
                 }`}
               />
               {(showLabels || active) && (
@@ -273,7 +315,9 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
                   className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-none ${
                     active
                       ? 'bg-[#ff3d9a] text-white'
-                      : 'bg-black/70 text-[#ffe9b0]'
+                      : linked
+                        ? 'bg-[#38e8ff] text-[#04212b]'
+                        : 'bg-black/70 text-[#ffe9b0]'
                   }`}
                   dir="ltr"
                 >
