@@ -14,6 +14,7 @@ import {
   FlipHorizontal2,
   Focus,
   Hand,
+  Image as ImageIcon,
   HardDriveDownload,
   Layers,
   Lock,
@@ -36,6 +37,11 @@ import {
   BoardviewCanvas,
   type BoardviewCanvasHandle,
 } from '../components/boardviews/BoardviewCanvas';
+import {
+  BoardPhotoCanvas,
+  type BoardPhotoCanvasHandle,
+} from '../components/boardviews/BoardPhotoCanvas';
+import { A12_BOARD_PHOTO } from '../data/a12BoardPhotoMap';
 import { BoardviewsPaywallModal } from '../components/boardviews/BoardviewsPaywallModal';
 import { PartDiagnosticCard } from '../components/boardviews/PartDiagnosticCard';
 import { loadPartFacts, partCardHref, type PartFacts } from '../lib/partFacts';
@@ -169,6 +175,7 @@ export function BoardviewViewerPage({
   const { firebaseUser, getToken } = useAuth();
   const { showToast } = useToast();
   const canvasRef = useRef<BoardviewCanvasHandle | null>(null);
+  const photoRef = useRef<BoardPhotoCanvasHandle | null>(null);
 
   const [doc, setDoc] = useState<BoardviewDocument | null>(null);
   const [loading, setLoading] = useState(true);
@@ -193,6 +200,9 @@ export function BoardviewViewerPage({
   // Viewer states
   const [side, setSide] = useState<BoardSide>('top');
   const [mode, setMode] = useState<ViewerMode>('pcb');
+  // Photo-first board map (prototype): the service-manual PBA photograph with
+  // tappable designators, with the abstract schematic kept as the second mode.
+  const [photoMode, setPhotoMode] = useState(false);
   const [tool, setTool] = useState<ViewerTool>('select');
   const [rotation, setRotation] = useState<0 | 90 | 180 | 270>(0);
   const [layers, setLayers] = useState<ViewerLayers>(DEFAULT_LAYERS);
@@ -227,6 +237,10 @@ export function BoardviewViewerPage({
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+  const photoSide = photoMode ? A12_BOARD_PHOTO[side] ?? null : null;
+  useEffect(() => {
+    if (doc?.modelSlug === 'galaxy-a12') setPhotoMode(true);
+  }, [doc?.modelSlug]);
   const sheetDrag = useRef<{ startY: number; startH: number } | null>(null);
   const [isolatedNet, setIsolatedNet] = useState<string | null>(null);
   const [activePowerNet, setActivePowerNet] = useState<string | null>(null);
@@ -700,6 +714,40 @@ export function BoardviewViewerPage({
     }
   }, [sheetH]);
 
+  // Tapping a marker on the board photograph. Designators the manual labels but
+  // the connectivity document does not carry get a stand-in component so the
+  // diagnostic card still opens with what we actually know about them.
+  const handlePhotoSelect = useCallback(
+    (designator: string) => {
+      const existing = doc?.components.find((c) => c.designator === designator);
+      if (existing) {
+        handleSelectComponent(existing);
+        return;
+      }
+      const spot = A12_BOARD_PHOTO[side]?.hotspots.find((h) => h.designator === designator);
+      if (!spot) return;
+      handleSelectComponent({
+        id: `photo-${designator}`,
+        designator,
+        kind: 'ic',
+        side,
+        x: spot.x,
+        y: spot.y,
+        w: 40,
+        h: 40,
+        value: '',
+        package: '',
+        description: spot.ar,
+        sectionId: null,
+        sectionSlug: null,
+        circuitSlug: null,
+        isKey: false,
+        pins: [],
+      } as BoardComponent);
+    },
+    [doc, side, handleSelectComponent]
+  );
+
   const handleSelectPin = useCallback((pin: BoardPin, comp: BoardComponent) => {
     setSelectedComponent(comp);
     setSelectedPin(pin);
@@ -1092,9 +1140,28 @@ export function BoardviewViewerPage({
 
           <ToolbarIconButton
             label="عرض كامل اللوحة"
-            onClick={() => canvasRef.current?.fitToScreen()}
+            onClick={() =>
+              photoSide ? photoRef.current?.reset() : canvasRef.current?.fitToScreen()
+            }
             icon={<Maximize2 className="h-4 w-4" />}
           />
+
+          {A12_BOARD_PHOTO[side] && (
+            <button
+              type="button"
+              onClick={() => setPhotoMode((v) => !v)}
+              title={photoMode ? 'التبديل إلى المخطط' : 'التبديل إلى صورة اللوحة'}
+              aria-pressed={photoMode}
+              className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[11px] font-bold transition ${
+                photoMode
+                  ? 'border-[var(--brand)] bg-[var(--brand)] text-white'
+                  : 'border-[var(--border)] bg-[var(--surface-muted)] text-[var(--ink)] hover:border-[var(--brand)]'
+              }`}
+            >
+              <ImageIcon className="h-4 w-4 shrink-0" />
+              <span>{photoMode ? 'صورة اللوحة' : 'المخطط'}</span>
+            </button>
+          )}
 
           <div className="mx-0.5 h-6 w-px bg-[var(--border)]" aria-hidden="true" />
 
@@ -1115,12 +1182,16 @@ export function BoardviewViewerPage({
 
           <ToolbarIconButton
             label="تكبير"
-            onClick={() => canvasRef.current?.zoomIn()}
+            onClick={() =>
+              photoSide ? photoRef.current?.zoomIn() : canvasRef.current?.zoomIn()
+            }
             icon={<ZoomIn className="h-4 w-4" />}
           />
           <ToolbarIconButton
             label="تصغير"
-            onClick={() => canvasRef.current?.zoomOut()}
+            onClick={() =>
+              photoSide ? photoRef.current?.zoomOut() : canvasRef.current?.zoomOut()
+            }
             icon={<ZoomOut className="h-4 w-4" />}
           />
           <ToolbarIconButton
@@ -1185,6 +1256,20 @@ export function BoardviewViewerPage({
 
       {/* Main Viewport Area - PCB Canvas stays dark in both modes */}
       <div className="relative flex-1 overflow-hidden bg-[#05070E]">
+        {photoSide ? (
+          <BoardPhotoCanvas
+            ref={photoRef}
+            side={photoSide}
+            bottomInset={
+              isNarrowScreen && drawer !== 'none'
+                ? Math.round((sheetH / 100) * viewportH)
+                : 0
+            }
+            selectedDesignator={selectedComponent?.designator ?? null}
+            onSelect={handlePhotoSelect}
+            onBackgroundTap={handleClearSelection}
+          />
+        ) : (
         <BoardviewCanvas
           ref={canvasRef}
           doc={doc}
@@ -1225,6 +1310,7 @@ export function BoardviewViewerPage({
             });
           }}
         />
+        )}
 
         {/* Top HUD: Active Section Banner or Highlighted Net Banner */}
         <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-center gap-2">
