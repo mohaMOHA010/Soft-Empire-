@@ -178,6 +178,21 @@ export function BoardviewViewerPage({
   const canvasRef = useRef<BoardviewCanvasHandle | null>(null);
   const photoRef = useRef<BoardPhotoCanvasHandle | null>(null);
 
+  // Pinch inside the viewer belongs to the board, never to the browser. The
+  // stage already refuses page gestures, but a pinch that starts on the toolbar
+  // or the inspect sheet used to zoom the whole page, which on Android Chrome
+  // leaves a blank (black) page behind the fixed full-screen layout.
+  useEffect(() => {
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!meta) return;
+    const previous = meta.getAttribute('content') ?? '';
+    meta.setAttribute(
+      'content',
+      'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover'
+    );
+    return () => meta.setAttribute('content', previous);
+  }, []);
+
   const [doc, setDoc] = useState<BoardviewDocument | null>(null);
   const [loading, setLoading] = useState(true);
   const [returnPath, setReturnPath] = useState('/boardviews');
@@ -1092,7 +1107,10 @@ export function BoardviewViewerPage({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[var(--bg)] text-[var(--ink)]">
+    <div
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[var(--bg)] text-[var(--ink)]"
+      style={{ touchAction: 'pan-y', overscrollBehavior: 'contain' }}
+    >
       {/* Top Professional CAD Toolbar */}
       <header className="z-30 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 sm:px-4">
         {/* Back + Mode Toggle + Active Section Indicator */}

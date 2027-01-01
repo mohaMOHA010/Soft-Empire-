@@ -42,7 +42,13 @@ interface Props {
 }
 
 const MIN_SCALE = 0.15;
-const MAX_SCALE = 8;
+/**
+ * The manual photograph is 978px wide, so anything past ~3x is pure
+ * interpolation. The cap also keeps the painted board small: every pixel of
+ * extra scale is raster the phone's GPU has to allocate, and Android Chrome
+ * stops painting the page when that allocation fails (the black screen).
+ */
+const MAX_SCALE = 3;
 
 /**
  * Photo-first board map: the service manual's own PBA photograph, pannable and
@@ -110,6 +116,9 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
         const marginY = Math.min(vh, h) * 0.5;
         const minX = Math.min(stage.w - w, 0) - marginX * 0;
         const maxX = Math.max(stage.w - w, 0) + marginX * 0;
+        if (![next.scale, next.x, next.y].every(Number.isFinite)) {
+          return { scale: next.scale, x: next.x, y: next.y };
+        }
         return {
           scale: next.scale,
           x: Math.min(Math.max(next.x, minX - marginX), maxX + marginX),
@@ -123,12 +132,16 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
       (factor: number, cx: number, cy: number) => {
         setView((prev) => {
           const nextScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, prev.scale * factor));
+          if (!Number.isFinite(nextScale) || !Number.isFinite(prev.scale) || prev.scale <= 0) return prev;
           const k = nextScale / prev.scale;
-          return clampPan({
+          const next = clampPan({
             scale: nextScale,
             x: cx - (cx - prev.x) * k,
             y: cy - (cy - prev.y) * k,
           });
+          // A degenerate gesture (zero finger distance, lost pointer) can produce
+          // a non-finite view; keep the last good one instead of blanking the board.
+          return [next.scale, next.x, next.y].every(Number.isFinite) ? next : prev;
         });
       },
       [clampPan]
@@ -179,7 +192,13 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
     };
 
     const onPointerDown = (e: React.PointerEvent) => {
-      (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+      // A pointer that already ended throws here on real devices, and the throw
+      // would abort the whole handler and drop the gesture.
+      try {
+        (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+      } catch {
+        /* pointer already released */
+      }
       pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.current.size === 2) {
         const [a, b] = Array.from(pointers.current.values());
@@ -206,8 +225,12 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
         const cx = (a.x + b.x) / 2 - rect.left;
         const cy = (a.y + b.y) / 2 - rect.top;
         const target = Math.max(MIN_SCALE, Math.min(MAX_SCALE, (pinch.current.scale * dist) / (pinch.current.dist || 1)));
+        if (!Number.isFinite(target) || target <= 0) return;
         const k = target / viewRef.current.scale;
-        setView((prev) => clampPan({ scale: target, x: cx - (cx - prev.x) * k, y: cy - (cy - prev.y) * k }));
+        setView((prev) => {
+          const next = clampPan({ scale: target, x: cx - (cx - prev.x) * k, y: cy - (cy - prev.y) * k });
+          return [next.scale, next.x, next.y].every(Number.isFinite) ? next : prev;
+        });
         return;
       }
       if (drag.current) {
