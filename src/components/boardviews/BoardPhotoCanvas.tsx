@@ -250,6 +250,17 @@ export const BoardPhotoCanvas = forwardRef<BoardPhotoCanvasHandle, Props>(
       };
     }, [zoomTo]);
 
+    // Heartbeat: if the screen goes black and the page dies, this stops.
+    useEffect(() => {
+      const beat = window.setInterval(() => {
+        if (document.visibilityState !== 'visible') return;
+        reportZoom('heartbeat', () =>
+          photoSnapshot(scrollerRef.current, imgRef.current, scaleRef.current)
+        );
+      }, 5000);
+      return () => window.clearInterval(beat);
+    }, []);
+
     // A crash or a failed paint often shows up as a window error first.
     useEffect(() => {
       const onError = (e: ErrorEvent) => {

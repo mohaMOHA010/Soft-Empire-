@@ -8,9 +8,11 @@
  */
 type Snapshot = () => Record<string, unknown>;
 
-let timer: number | null = null;
-let latest: { kind: string; snapshot: Snapshot } | null = null;
+/** At most one report per second per tab, with a guaranteed trailing send. */
+const MIN_GAP_MS = 1000;
 let lastSentAt = 0;
+let trailingTimer: number | null = null;
+let latest: { kind: string; snapshot: Snapshot } | null = null;
 
 function post(kind: string, snapshot: Snapshot): void {
   lastSentAt = Date.now();
@@ -45,17 +47,29 @@ function post(kind: string, snapshot: Snapshot): void {
   }
 }
 
+/**
+ * Send now unless a report went out in the last second; if one did, keep the
+ * newest snapshot and send it as soon as the gap allows. That guarantees the
+ * final state of a gesture is always reported, which a plain debounce does not:
+ * a debounced send is exactly the one lost when the page dies mid-gesture.
+ */
 export function reportZoom(kind: string, snapshot: Snapshot, immediate = false): void {
   if (immediate) {
     post(kind, snapshot);
     return;
   }
   latest = { kind, snapshot };
-  if (timer !== null) return;
-  timer = window.setTimeout(() => {
-    timer = null;
-    if (latest && Date.now() - lastSentAt > 400) post(latest.kind, latest.snapshot);
-  }, 700);
+  const wait = MIN_GAP_MS - (Date.now() - lastSentAt);
+  if (wait <= 0) {
+    post(kind, snapshot);
+    return;
+  }
+  if (trailingTimer === null) {
+    trailingTimer = window.setTimeout(() => {
+      trailingTimer = null;
+      if (latest) post(latest.kind, latest.snapshot);
+    }, wait);
+  }
 }
 
 /** The numbers the viewer can report about the board scroller and the photo. */
