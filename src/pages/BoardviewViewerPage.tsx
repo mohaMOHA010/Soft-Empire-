@@ -1351,6 +1351,13 @@ export function BoardviewViewerPage({
         <div className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-wrap items-center justify-center gap-2">
           {photoSide && selectedComponent && photoPath && (
             <div className="pointer-events-auto flex max-w-full flex-col items-center gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)]/95 px-3 py-1.5 text-[11px] shadow-[var(--shadow)]">
+              {photoPath.totalComponents === 0 && photoPath.netNames.length === 0 ? (
+                <div className="text-[var(--ink-muted,#6b7280)]">
+                  لا توجد بيانات شبكة لهذا المكوّن في الدليل، فالمخطط لا يسجّل أطرافًا
+                  له.
+                </div>
+              ) : (
+                <>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <span className="font-bold text-[var(--link-and-active)]">
                   {photoPath.netNames.length > 0
@@ -1373,6 +1380,8 @@ export function BoardviewViewerPage({
                 <div className="text-[10px] text-[var(--ink-muted,#6b7280)]">
                   الخطوط المنقّطة توصيل منطقي بين المكوّنات، وليست مسارًا نحاسيًا على اللوحة
                 </div>
+              )}
+                </>
               )}
             </div>
           )}
